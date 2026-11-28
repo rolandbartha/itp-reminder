@@ -138,6 +138,7 @@ public class EntriesController {
         if (!dataEntry.getTag().equals(entry.getTag())) {
             if (dataEntryService.findByTag(entry.getTag()).isPresent()) {
                 result.rejectValue("tag", "error.entry.tag", "Tag already registered!");
+                model.addAttribute("entryId", id);
                 return "entries/edit";
             }
             dataEntry.setTag(entry.getTag());
