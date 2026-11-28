@@ -82,6 +82,22 @@ cd itp-reminder/web
 
 Then visit: `http://localhost:8000`
 
+### 📲 Mobile release build
+
+Every APK that goes on the reminder phone must be signed with the same release key. With another key, Android refuses the update, the old app must be uninstalled, and its settings (API URL, header, key, SMS text) are lost.
+
+1. Put `keystore.properties` in `mobile/` (it is git-ignored):
+   ```properties
+   storeFile=C:/path/to/itp-notifier-release.p12
+   storePassword=...
+   keyAlias=itp-notifier
+   keyPassword=...
+   ```
+2. Raise `versionCode` (and `versionName`) in `mobile/app/build.gradle.kts`.
+3. Build: `cd mobile && ./gradlew assembleRelease`, then install `mobile/app/build/outputs/apk/release/app-release.apk`.
+
+Keep a backup of the keystore and of `keystore.properties` outside the repository.
+
 ---
 
 ## 🔐 Login Credentials (Demo)
