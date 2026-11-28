@@ -94,9 +94,21 @@ public class LanguageTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
+    /** The recreated screen appears a moment after the switch; retry for up to 5 seconds. */
     private static void assertSettingsTexts(String save, String display) {
-        onView(withId(R.id.btnSaveSettings)).check(matches(withText(save)));
-        onView(withText(display)).check(matches(withText(display)));
+        long end = SystemClock.uptimeMillis() + 5000;
+        while (true) {
+            try {
+                onView(withId(R.id.btnSaveSettings)).check(matches(withText(save)));
+                onView(withText(display)).check(matches(withText(display)));
+                return;
+            } catch (Throwable notYet) {
+                if (SystemClock.uptimeMillis() > end) {
+                    throw notYet;
+                }
+                SystemClock.sleep(100);
+            }
+        }
     }
 
     @Test
