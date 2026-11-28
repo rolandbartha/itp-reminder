@@ -108,6 +108,7 @@ public class TrafficFilter extends OncePerRequestFilter {
                 path.startsWith("/css") ||
                 path.startsWith("/js") ||
                 path.startsWith("/images") ||
+                path.startsWith("/webjars/") ||
                 ("/error".equals(path) && "POST".equalsIgnoreCase(method));
     }
 }

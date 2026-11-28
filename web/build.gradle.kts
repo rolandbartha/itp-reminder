@@ -47,6 +47,11 @@ dependencies {
     implementation("com.google.zxing:core:3.5.1")
     implementation("com.google.zxing:javase:3.5.1")
 
+    // Front-end libraries, served from the jar under /webjars (no CDN at run time)
+    implementation("org.webjars:bootstrap:5.3.8")
+    implementation("org.webjars.npm:bootstrap-icons:1.13.2")
+    implementation("org.webjars:webjars-locator-lite")
+
     runtimeOnly("org.mariadb.jdbc:mariadb-java-client")
     implementation("org.springframework.boot:spring-boot-starter-log4j2")
     implementation("org.springframework.boot:spring-boot-starter-data-jpa")
