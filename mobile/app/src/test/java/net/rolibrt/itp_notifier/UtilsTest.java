@@ -1,8 +1,12 @@
 package net.rolibrt.itp_notifier;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
+
+import java.time.LocalDate;
+import java.util.Locale;
 
 public class UtilsTest {
 
@@ -11,6 +15,15 @@ public class UtilsTest {
         assertEquals("itp.example.ro", Utils.serverName("https://itp.example.ro/api"));
         assertEquals("192.0.2.10", Utils.serverName("http://192.0.2.10:8000/api"));
         assertEquals("localhost", Utils.serverName(" http://localhost/api "));
+    }
+
+    @Test
+    public void datesUseTheFormatOfTheLanguage() {
+        LocalDate date = LocalDate.of(2026, 12, 2);
+
+        assertEquals("Dec 2, 2026", Utils.dateFormatter(Locale.ENGLISH).format(date));
+        assertTrue(Utils.dateFormatter(new Locale("ro")).format(date).startsWith("2 dec"));
+        assertTrue(Utils.dateFormatter(new Locale("hu")).format(date).startsWith("2026."));
     }
 
     @Test
