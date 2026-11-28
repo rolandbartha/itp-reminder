@@ -2,6 +2,7 @@ package net.rolibrt.itp_notifier;
 
 import android.Manifest;
 
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
@@ -11,7 +12,10 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.View;
 import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.result.ActivityResultLauncher;
@@ -24,6 +28,11 @@ import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.chip.Chip;
+import com.google.android.material.chip.ChipGroup;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -47,15 +56,23 @@ import okhttp3.Response;
 public class MainActivity extends AppCompatActivity {
     private static final int SMS_PERMISSION_CODE = 1001;
 
+    private static final int SHEET_MAX_ROWS = 5;
+
     private final OkHttpClient client = new OkHttpClient();
-    private DataEntryAdapter adapter;
+    private RecyclerView.Adapter<?> adapter;
     private Button selectAllButton;
     private Button sendAllButton;
     private SwipeRefreshLayout swipeRefreshLayout;
     private ActivityResultLauncher<Intent> settingsLauncher;
     private boolean allSelected = false;
 
+    private boolean newDesign;      // the look this screen was created with
+    private DueDates.Filter filter = DueDates.Filter.ALL; // only the new design changes it
+    private TextView titleCount, emptyText;
+    private Chip filterAll, filterToday, filterWeek;
+
     private final List<DataEntry> dataEntryList = new ArrayList<>();
+    private final List<DataEntry> visibleEntries = new ArrayList<>(); // dataEntryList through the filter
     private final Queue<DataEntry> entryQueue = new LinkedList<>();
     private JSONArray jsonArray = new JSONArray();
     private boolean sendingSms = false;
@@ -65,15 +82,31 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        newDesign = DisplaySettings.applyDesign(this);
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_main);
+        setContentView(newDesign ? R.layout.activity_main_clarity : R.layout.activity_main);
         RecyclerView recyclerView = findViewById(R.id.dataEntryList);
         selectAllButton = findViewById(R.id.selectAllButton);
         sendAllButton = findViewById(R.id.sendAllButton);
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout);
 
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new DataEntryAdapter(dataEntryList);
+        if (newDesign) {
+            adapter = new ClarityEntryAdapter(visibleEntries, new ClarityEntryAdapter.Listener() {
+                @Override
+                public void onSelectionChanged() {
+                    showSelectionState();
+                }
+
+                @Override
+                public void onCall(DataEntry entry) {
+                    callOwner(entry);
+                }
+            });
+            setUpNewDesignHeader();
+        } else {
+            adapter = new DataEntryAdapter(visibleEntries);
+        }
         recyclerView.setAdapter(adapter);
 
         swipeRefreshLayout.setOnRefreshListener(() -> {
@@ -92,6 +125,10 @@ public class MainActivity extends AppCompatActivity {
                 );
                 return;
             }
+            if (newDesign) {
+                showSendSheet();
+                return;
+            }
             String message = getResources().getQuantityString(R.plurals.send_dialog_message, selectedCount, selectedCount);
             if (!isSmsServiceOn()) {
                 message += "\n\n" + getString(R.string.send_dialog_test_mode);
@@ -99,15 +136,7 @@ public class MainActivity extends AppCompatActivity {
             new AlertDialog.Builder(MainActivity.this)
                     .setTitle(R.string.send_dialog_title)
                     .setMessage(message)
-                    .setPositiveButton(R.string.yes, (dialog, which) -> {
-                        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS)
-                                != PackageManager.PERMISSION_GRANTED) {
-                            ActivityCompat.requestPermissions(this,
-                                    new String[]{Manifest.permission.SEND_SMS}, SMS_PERMISSION_CODE);
-                        } else {
-                            sendSelectedSms();
-                        }
-                    })
+                    .setPositiveButton(R.string.yes, (dialog, which) -> confirmSend())
                     .setNegativeButton(R.string.cancel, null)
                     .show();
         });
@@ -124,19 +153,145 @@ public class MainActivity extends AppCompatActivity {
             settingsLauncher.launch(intent);
         });
         selectAllButton.setOnClickListener(v -> {
-            if (dataEntryList.isEmpty()) return;
+            if (visibleEntries.isEmpty()) return;
             setSelected(!allSelected, true);
         });
         fetchData();
     }
 
+    /** Selects or clears the vehicles on screen; with a filter, hidden vehicles stay unselected. */
     private void setSelected(boolean value, boolean notify) {
         allSelected = value;
-        for (DataEntry entry : dataEntryList) {
+        for (DataEntry entry : visibleEntries) {
             entry.setSelected(allSelected);
         }
         selectAllButton.setText(allSelected ? R.string.deselect_all : R.string.select_all);
         if (notify) adapter.notifyDataSetChanged();
+        showSendMode();
+    }
+
+    /** After a tap on one vehicle: the "select all" text and the count on the send button. */
+    private void showSelectionState() {
+        allSelected = !visibleEntries.isEmpty() && visibleEntries.stream().allMatch(DataEntry::isSelected);
+        selectAllButton.setText(allSelected ? R.string.deselect_all : R.string.select_all);
+        showSendMode();
+    }
+
+    private void setUpNewDesignHeader() {
+        titleCount = findViewById(R.id.titleCount);
+        emptyText = findViewById(R.id.emptyText);
+        filterAll = findViewById(R.id.filterAll);
+        filterToday = findViewById(R.id.filterToday);
+        filterWeek = findViewById(R.id.filterWeek);
+        ChipGroup filterGroup = findViewById(R.id.filterGroup);
+        filterGroup.setOnCheckedStateChangeListener((group, checkedIds) -> {
+            int checked = checkedIds.isEmpty() ? R.id.filterAll : checkedIds.get(0);
+            applyFilter(checked == R.id.filterToday ? DueDates.Filter.TODAY
+                    : checked == R.id.filterWeek ? DueDates.Filter.THIS_WEEK
+                    : DueDates.Filter.ALL);
+        });
+    }
+
+    private void applyFilter(DueDates.Filter newFilter) {
+        filter = newFilter;
+        // Never send to a vehicle that is not on screen
+        LocalDate today = LocalDate.now();
+        for (DataEntry entry : dataEntryList) {
+            if (!filter.matches(DueDates.daysLeft(entry.getExpiry(), today))) {
+                entry.setSelected(false);
+            }
+        }
+        refreshVisible();
+        showSelectionState();
+    }
+
+    /** Rebuilds the list on screen from dataEntryList and the filter, with the counts of the new design. */
+    private void refreshVisible() {
+        LocalDate today = LocalDate.now();
+        int dueToday = 0, dueThisWeek = 0;
+        visibleEntries.clear();
+        for (DataEntry entry : dataEntryList) {
+            long daysLeft = DueDates.daysLeft(entry.getExpiry(), today);
+            if (DueDates.Filter.TODAY.matches(daysLeft)) dueToday++;
+            if (DueDates.Filter.THIS_WEEK.matches(daysLeft)) dueThisWeek++;
+            if (filter.matches(daysLeft)) visibleEntries.add(entry);
+        }
+        adapter.notifyDataSetChanged();
+        if (newDesign) {
+            titleCount.setText(String.valueOf(dataEntryList.size()));
+            filterAll.setText(getString(R.string.filter_all, dataEntryList.size()));
+            filterToday.setText(getString(R.string.filter_today, dueToday));
+            filterWeek.setText(getString(R.string.filter_week, dueThisWeek));
+            emptyText.setVisibility(visibleEntries.isEmpty() ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /** Opens the phone app with the owner's number; the user starts the call. */
+    private void callOwner(DataEntry entry) {
+        Intent dial = new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Utils.dialNumber(entry.getPhone())));
+        try {
+            startActivity(dial);
+        } catch (ActivityNotFoundException e) {
+            Toast.makeText(this, R.string.no_dialer, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    /** Asks for the SMS permission if needed, then sends to the selected vehicles. */
+    private void confirmSend() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS)
+                != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this,
+                    new String[]{Manifest.permission.SEND_SMS}, SMS_PERMISSION_CODE);
+        } else {
+            sendSelectedSms();
+        }
+    }
+
+    /** New design: a bottom sheet with the selected vehicles and what will happen. */
+    private void showSendSheet() {
+        List<DataEntry> selected = new ArrayList<>();
+        for (DataEntry entry : dataEntryList) {
+            if (entry.isSelected()) selected.add(entry);
+        }
+        boolean real = isSmsServiceOn();
+        BottomSheetDialog sheet = new BottomSheetDialog(this);
+        View view = getLayoutInflater().inflate(R.layout.sheet_send_confirm, null);
+
+        ((TextView) view.findViewById(R.id.sheetTitle)).setText(
+                getResources().getQuantityString(R.plurals.sheet_title, selected.size(), selected.size()));
+        LinearLayout list = view.findViewById(R.id.sheetList);
+        for (DataEntry entry : selected.subList(0, Math.min(SHEET_MAX_ROWS, selected.size()))) {
+            View row = getLayoutInflater().inflate(R.layout.item_sheet_vehicle, list, false);
+            ((TextView) row.findViewById(R.id.sheetPlate)).setText(entry.getTag());
+            ((TextView) row.findViewById(R.id.sheetPhone)).setText(entry.getPhone());
+            list.addView(row);
+        }
+        if (selected.size() > SHEET_MAX_ROWS) {
+            TextView more = view.findViewById(R.id.sheetMore);
+            more.setText(getString(R.string.sheet_more, selected.size() - SHEET_MAX_ROWS));
+            more.setVisibility(View.VISIBLE);
+        }
+        TextView info = view.findViewById(R.id.sheetInfo);
+        info.setText(real ? R.string.sheet_info_real : R.string.sheet_info_test);
+        info.setTextColor(color(real ? R.color.clarity_info : R.color.clarity_test_ink));
+        info.setBackgroundTintList(ColorStateList.valueOf(color(real ? R.color.clarity_info_soft : R.color.clarity_test_soft)));
+
+        MaterialButton confirm = view.findViewById(R.id.sheetConfirm);
+        confirm.setText(getString(real ? R.string.send_sms_count : R.string.test_send_count, selected.size()));
+        confirm.setTextColor(color(real ? R.color.clarity_accent_text : R.color.clarity_test_text));
+        confirm.setBackgroundTintList(ColorStateList.valueOf(color(real ? R.color.clarity_accent : R.color.clarity_test)));
+        confirm.setOnClickListener(v -> {
+            sheet.dismiss();
+            confirmSend();
+        });
+        view.findViewById(R.id.sheetCancel).setOnClickListener(v -> sheet.dismiss());
+
+        sheet.setContentView(view);
+        sheet.show();
+    }
+
+    private int color(int colorRes) {
+        return ContextCompat.getColor(this, colorRes);
     }
 
     private void fetchData() {
@@ -205,6 +360,7 @@ public class MainActivity extends AppCompatActivity {
                     runOnUiThread(() -> {
                         dataEntryList.clear();
                         dataEntryList.addAll(fetched);
+                        refreshVisible();
                         setSelected(false, true);
                     });
                 } catch (JSONException e) {
@@ -325,6 +481,7 @@ public class MainActivity extends AppCompatActivity {
             entry.setReminded(true);
             jsonArray.put(entry.getId());
             dataEntryList.remove(entry);
+            refreshVisible();
         } else {
             // Test mode: nothing is sent, so the entry stays unreminded, on the server and in the list
             Log.d("MockSMS", "Would send SMS to: " + entry.getPhone());
@@ -343,14 +500,27 @@ public class MainActivity extends AppCompatActivity {
     // Make test mode obvious, so nobody believes that the reminders went out
     private void showSendMode() {
         boolean real = isSmsServiceOn();
+        if (newDesign) {
+            int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
+            sendAllButton.setText(getString(real ? R.string.send_sms_count : R.string.test_send_count, selectedCount));
+            sendAllButton.setTextColor(color(real ? R.color.clarity_accent_text : R.color.clarity_test_text));
+            sendAllButton.setBackgroundTintList(ColorStateList.valueOf(
+                    color(real ? R.color.clarity_accent : R.color.clarity_test)));
+            return;
+        }
         sendAllButton.setText(real ? R.string.send_sms : R.string.test_send);
         sendAllButton.setBackgroundTintList(ColorStateList.valueOf(
-                ContextCompat.getColor(this, real ? R.color.classic_send : R.color.classic_test_send)));
+                color(real ? R.color.classic_send : R.color.classic_test_send)));
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        // The look was changed in Settings: rebuild the screen (never in the middle of a send)
+        if (!sendingSms && newDesign != DisplaySettings.newDesign(this)) {
+            recreate();
+            return;
+        }
         showSendMode();
 
         // Back from the SMS app during a real send: go on with the next entry. Only then: a test send

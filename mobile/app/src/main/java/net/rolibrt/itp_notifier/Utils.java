@@ -26,6 +26,16 @@ public final class Utils {
         return dateFormatter(firstLocale(context.getResources().getConfiguration()));
     }
 
+    /** Short dates on screen, in the app's language ("2 dec."). */
+    public static DateTimeFormatter shortScreenDates(Context context) {
+        return DateTimeFormatter.ofPattern("d MMM", firstLocale(context.getResources().getConfiguration()));
+    }
+
+    /** The phone number for the dialer: digits and a leading plus only ("+40 744 123 456" → "+40744123456"). */
+    public static String dialNumber(String phone) {
+        return phone.replaceAll("[^0-9+]", "");
+    }
+
     /**
      * Dates in the SMS text, in the phone's own language, as before. The customer gets the same SMS
      * whatever language the app uses.

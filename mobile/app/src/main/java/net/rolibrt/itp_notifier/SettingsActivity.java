@@ -19,7 +19,7 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 public class SettingsActivity extends AppCompatActivity {
 
     private EditText editApiUrl, editApiHeader, editApiKey, editSmsText;
-    private CompoundButton toggleSms;
+    private CompoundButton toggleSms, designSwitch;
     private MaterialButtonToggleGroup themeToggle;
     private View connectionFields, connectionChevron;
     private TextView connectionSummary, languageValue;
@@ -43,6 +43,7 @@ public class SettingsActivity extends AppCompatActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        DisplaySettings.applyDesign(this);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
 
@@ -51,6 +52,7 @@ public class SettingsActivity extends AppCompatActivity {
         editApiKey = findViewById(R.id.editApiKey);
         editSmsText = findViewById(R.id.editSmsText);
         toggleSms = findViewById(R.id.toggle_sms_service);
+        designSwitch = findViewById(R.id.designSwitch);
         themeToggle = findViewById(R.id.themeToggle);
         connectionFields = findViewById(R.id.connectionFields);
         connectionChevron = findViewById(R.id.connectionChevron);
@@ -80,6 +82,7 @@ public class SettingsActivity extends AppCompatActivity {
         editSmsText.setText(prefs.getString(KEY_SMS_TEXT, VALUE_SMS_TEXT));
         toggleSms.setChecked(prefs.getBoolean(KEY_SMS_SERVICE, false));
         themeToggle.check(themeButton(DisplaySettings.theme(this)));
+        designSwitch.setChecked(DisplaySettings.newDesign(this));
         connectionSummary.setText(getString(R.string.settings_connection_summary,
                 Utils.serverName(savedApiUrl), savedApiHeader));
         // A new install has no API key yet: show the fields at once
@@ -115,6 +118,7 @@ public class SettingsActivity extends AppCompatActivity {
                     .putString(KEY_SMS_TEXT, smsText)
                     .putBoolean(KEY_SMS_SERVICE, smsService)
                     .putString(DisplaySettings.KEY_THEME, theme.value())
+                    .putBoolean(DisplaySettings.KEY_NEW_DESIGN, designSwitch.isChecked())
                     .apply();
             Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show();
             setResult(RESULT_OK);
