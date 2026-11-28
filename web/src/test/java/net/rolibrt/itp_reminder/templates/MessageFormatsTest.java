@@ -1,0 +1,68 @@
+package net.rolibrt.itp_reminder.templates;
+
+import net.rolibrt.itp_reminder.display.SupportedLocales;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.context.support.ResourceBundleMessageSource;
+
+import java.util.Locale;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** The texts with numbers: the plural forms differ in English, Romanian and Hungarian. */
+class MessageFormatsTest {
+
+    private static final ResourceBundleMessageSource MESSAGES = new ResourceBundleMessageSource();
+
+    static {
+        // The same settings as the application (spring.messages.*)
+        MESSAGES.setBasename("messages");
+        MESSAGES.setDefaultEncoding("UTF-8");
+        MESSAGES.setFallbackToSystemLocale(false);
+    }
+
+    private static String text(String language, String key, Object... args) {
+        Locale locale = SupportedLocales.parse(language).orElseThrow();
+        return MESSAGES.getMessage(key, args, locale);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "en | expiry.daysLeft         | 1  | 1 day",
+            "en | expiry.daysLeft         | 4  | 4 days",
+            "en | expiry.monthsLeft       | 1  | 1 month",
+            "en | expiry.expiredDaysAgo   | 3  | Expired 3 days ago",
+            "en | expiry.expiredMonthsAgo | 1  | Expired 1 month ago",
+            "ro | expiry.daysLeft         | 1  | o zi",
+            "ro | expiry.daysLeft         | 4  | 4 zile",
+            "ro | expiry.daysLeft         | 19 | 19 zile",
+            "ro | expiry.daysLeft         | 20 | 20 de zile",
+            "ro | expiry.monthsLeft       | 27 | 27 de luni",
+            "ro | expiry.expiredDaysAgo   | 1  | Expirat de o zi",
+            "ro | expiry.expiredDaysAgo   | 13 | Expirat de 13 zile",
+            "hu | expiry.daysLeft         | 4  | 4 nap",
+            "hu | expiry.monthsLeft       | 7  | 7 hónap",
+            "hu | expiry.expiredDaysAgo   | 3  | Lejárt 3 napja"})
+    void daysAndMonthsUseTheRightPluralForm(String language, String key, long number, String expected) {
+        assertThat(text(language, key, number)).isEqualTo(expected);
+    }
+
+    @Test
+    void theHomeSubtitleShowsTheDateAndTheReminderWindow() {
+        assertThat(text("en", "home.subtitle", "Sunday, 29 November 2026", 10))
+                .isEqualTo("Sunday, 29 November 2026 · reminder window: 10 days");
+        assertThat(text("ro", "home.subtitle", "duminică, 29 noiembrie 2026", 1))
+                .isEqualTo("duminică, 29 noiembrie 2026 · fereastra de reamintire: o zi");
+        assertThat(text("ro", "home.subtitle", "x", 30)).endsWith("30 de zile");
+        assertThat(text("hu", "home.subtitle", "2026. november 29., vasárnap", 10))
+                .isEqualTo("2026. november 29., vasárnap · emlékeztetési időszak: 10 nap");
+    }
+
+    @Test
+    void aTextWithoutATranslationFallsBackToEnglishNotToTheServerLanguage() {
+        Locale german = Locale.GERMAN;
+
+        assertThat(MESSAGES.getMessage("expiry.today", null, german)).isEqualTo("Today");
+    }
+}

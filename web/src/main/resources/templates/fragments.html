@@ -15,18 +15,72 @@
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/font/bootstrap-icons.min.css}">
     <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/clarity.css}">
 </th:block>
 
-<div th:fragment="header">
+<div th:fragment="header" th:with="authenticated=${#authorization.expression('isAuthenticated()')}">
 
-    <header class="bg-light border-bottom py-3">
+    <!--/* The new design. On phones and tablets the main menu folds into the menu button. */-->
+    <header th:if="${display.clarity()}" class="clarity-header">
+        <nav class="navbar navbar-expand-lg container-xl px-3 px-lg-4" th:aria-label="#{nav.main}">
+            <a class="clarity-brand me-3" th:href="@{/home}">
+                <span class="clarity-logo" aria-hidden="true">ITP</span>
+                <span>ITP Reminder</span>
+            </a>
+            <div class="d-flex align-items-center gap-2 ms-auto order-lg-last">
+                <div th:replace="~{fragments :: display-menus}"></div>
+                <button th:if="${authenticated}" class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#main-menu" aria-controls="main-menu" aria-expanded="false"
+                        th:aria-label="#{nav.menu}">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+            </div>
+            <div th:if="${authenticated}" class="collapse navbar-collapse" id="main-menu">
+                <ul class="navbar-nav gap-lg-1 me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" th:href="@{/home}" th:text="#{nav.home}"
+                           th:classappend="${#strings.startsWith(returnTo, '/home')} ? 'active'"
+                           th:attr="aria-current=${#strings.startsWith(returnTo, '/home')} ? 'page'">Home</a>
+                    </li>
+                    <li class="nav-item" th:if="${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}">
+                        <a class="nav-link" th:href="@{/entries}" th:text="#{nav.vehicles}"
+                           th:classappend="${#strings.startsWith(returnTo, '/entries')} ? 'active'"
+                           th:attr="aria-current=${#strings.startsWith(returnTo, '/entries')} ? 'page'">Vehicles</a>
+                    </li>
+                    <li class="nav-item" th:if="${#authorization.expression('hasRole(''ADMIN'')')}">
+                        <a class="nav-link" th:href="@{/users}" th:text="#{nav.users}"
+                           th:classappend="${#strings.startsWith(returnTo, '/users')} ? 'active'"
+                           th:attr="aria-current=${#strings.startsWith(returnTo, '/users')} ? 'page'">Users</a>
+                    </li>
+                    <li class="nav-item" th:if="${#authorization.expression('hasRole(''ADMIN'')')}">
+                        <a class="nav-link" th:href="@{/admin/settings}" th:text="#{nav.settings}"
+                           th:classappend="${#strings.startsWith(returnTo, '/admin')} ? 'active'"
+                           th:attr="aria-current=${#strings.startsWith(returnTo, '/admin')} ? 'page'">Settings</a>
+                    </li>
+                </ul>
+                <div class="clarity-account d-flex align-items-center gap-3 me-lg-3">
+                    <a class="clarity-user" th:href="@{/profile}" th:title="#{nav.profile}">
+                        <span class="clarity-avatar" aria-hidden="true"
+                              th:text="${#strings.toUpperCase(#strings.substring(#authentication.name, 0, 1))}">A</span>
+                        <span th:text="${#authentication.name}">admin</span>
+                    </a>
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" th:text="#{nav.logout}">Log out</button>
+                    </form>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!--/* The classic design: the original header, unchanged apart from the display menus. */-->
+    <header th:unless="${display.clarity()}" class="bg-light border-bottom py-3">
         <div class="container d-flex flex-wrap align-items-center justify-content-between">
             <h1 class="h4 mb-0">
                 <img th:src="@{/images/logo.png}" alt="Logo" style="height: 40px;" />
             </h1>
 
             <div class="d-flex align-items-center flex-wrap gap-3">
-            <th:block th:if="${#authorization.expression('isAuthenticated()')}">
+            <th:block th:if="${authenticated}">
 
                 <nav class="nav">
                     <a class="nav-link px-2 text-dark" th:href="@{/home}">Home</a>
@@ -102,8 +156,26 @@
     </form>
 </li>
 
+<!--/* How long until the expiry, as a coloured pill (new design): "Today", "4 days", "7 months",
+     "Expired 3 days ago". The texts use choice formats, because the plural forms differ by language. */-->
+<span th:fragment="days-left(entry)" class="days-pill" th:classappend="'tone-' + ${entry.tone}">
+    <th:block th:if="${entry.daysLeft == 0}" th:text="#{expiry.today}">Today</th:block>
+    <th:block th:if="${entry.daysLeft > 0 and entry.daysLeft <= 60}" th:text="#{expiry.daysLeft(${entry.daysLeft})}">4 days</th:block>
+    <th:block th:if="${entry.daysLeft > 60}" th:text="#{expiry.monthsLeft(${entry.monthsLeft})}">7 months</th:block>
+    <th:block th:if="${entry.daysLeft < 0 and entry.daysLeft >= -60}" th:text="#{expiry.expiredDaysAgo(${-entry.daysLeft})}">Expired 3 days ago</th:block>
+    <th:block th:if="${entry.daysLeft < -60}" th:text="#{expiry.expiredMonthsAgo(${-entry.monthsLeft})}">Expired 2 months ago</th:block>
+</span>
+
+<!--/* The note button next to a plate when the vehicle has details (new design). */-->
+<button th:fragment="details-button(entry)" type="button" th:if="${entry.details != null}"
+        class="btn btn-link p-0 align-baseline" data-bs-toggle="popover" data-bs-trigger="hover focus"
+        data-bs-placement="right" th:data-bs-title="#{details.title}" th:attr="data-bs-content=${entry.details}"
+        th:aria-label="#{details.show}">
+    <i class="bi bi-sticky-fill text-warning" aria-hidden="true"></i>
+</button>
+
 <div th:fragment="footer">
-    <footer class="bg-light border-top py-3 mt-5">
+    <footer th:class="${display.clarity()} ? 'clarity-footer' : 'bg-light border-top py-3 mt-5'">
         <div class="container text-center">
             <p class="mb-0 text-muted">&copy; 2025 Roland-Mark Bartha. All rights reserved.</p>
         </div>
@@ -111,6 +183,7 @@
     <!--/* Bootstrap's bundle includes Popper. Page scripts come after the footer, so they can use it. */-->
     <script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <script th:src="@{/js/ping.js}"></script>
+    <script th:src="@{/js/confirm.js}"></script>
 </div>
 
 </body>

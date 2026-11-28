@@ -14,7 +14,12 @@
 <main>
     <div class="container d-flex align-items-center justify-content-center" style="min-height: 60vh;">
         <div class="card shadow-sm p-4" style="width: 100%; max-width: 400px;">
-            <h2 class="text-center mb-4">Login</h2>
+            <div th:if="${display.clarity()}" class="clarity-brand mb-3">
+                <span class="clarity-logo" aria-hidden="true">ITP</span>
+                <span>ITP Reminder</span>
+            </div>
+            <h1 th:if="${display.clarity()}" class="h4 fw-bold mb-3" th:text="#{login.title}">Sign in</h1>
+            <h2 th:unless="${display.clarity()}" class="text-center mb-4">Login</h2>
 
             <form th:action="@{/login}" th:method="post">
                 <div class="mb-3">
