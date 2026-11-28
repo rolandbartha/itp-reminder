@@ -1,0 +1,231 @@
+package net.rolibrt.itp_reminder.controllers.data;
+
+import net.rolibrt.itp_reminder.models.DataEntry;
+import net.rolibrt.itp_reminder.models.Role;
+import net.rolibrt.itp_reminder.models.WebUser;
+import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
+import net.rolibrt.itp_reminder.support.IntegrationTest;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.time.LocalDate;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+/** Adding, editing, deleting, searching, exporting and importing vehicles. */
+class EntriesIT extends IntegrationTest {
+
+    private static final LocalDate INSPECTED = LocalDate.of(2025, 12, 2);
+
+    @Autowired
+    private DataEntryRepository entries;
+
+    private WebUser moderator;
+
+    @BeforeEach
+    void createModerator() {
+        moderator = data.user("maria", Role.MODERATOR);
+    }
+
+    private ResultActions add(String tag, LocalDate date, int months, String details) throws Exception {
+        return mvc.perform(post("/entries/add").with(loggedInAs(moderator)).with(csrf())
+                .param("phone", "+40744123456")
+                .param("tag", tag)
+                .param("date", date.toString())
+                .param("duration", String.valueOf(months))
+                .param("details", details));
+    }
+
+    private ResultActions edit(DataEntry entry, String tag, boolean reminded) throws Exception {
+        return mvc.perform(post("/entries/edit/" + entry.getId()).with(loggedInAs(moderator)).with(csrf())
+                .param("phone", "+40755000111")
+                .param("tag", tag)
+                .param("date", "2026-01-15")
+                .param("duration", "24")
+                .param("reminded", String.valueOf(reminded))
+                .param("details", "Edited note"));
+    }
+
+    private DataEntry stored(String tag) {
+        return entries.findByTag(tag).orElseThrow();
+    }
+
+    @Test
+    void addingAVehicleSavesItWithTheUserWhoAddedIt() throws Exception {
+        add("BH 12 KLM", INSPECTED, 12, "Dacia Logan").andExpect(redirectedUrl("/entries"));
+
+        DataEntry entry = stored("BH 12 KLM");
+        assertThat(entry.getDate()).isEqualTo(INSPECTED);
+        assertThat(entry.getDuration()).isEqualTo(12);
+        assertThat(entry.getDetails()).isEqualTo("Dacia Logan");
+        assertThat(entry.isReminded()).isFalse();
+        assertThat(entry.getCreatedBy().getUsername()).isEqualTo("maria");
+    }
+
+    @Test
+    void missingFieldsShowTheFormWithErrors() throws Exception {
+        mvc.perform(post("/entries/add").with(loggedInAs(moderator)).with(csrf())
+                        .param("phone", "").param("tag", "").param("date", ""))
+                .andExpect(status().isOk())
+                .andExpect(view().name("entries/add"))
+                .andExpect(model().attributeHasFieldErrors("entry", "phone", "tag", "date"));
+        assertThat(entries.count()).isZero();
+    }
+
+    @Test
+    void threeYearsStayThreeYears() throws Exception {
+        add("BH 12 KLM", INSPECTED, 36, "").andExpect(redirectedUrl("/entries"));
+
+        assertThat(stored("BH 12 KLM").getExpiry()).isEqualTo(LocalDate.of(2028, 12, 2));
+    }
+
+    @Test
+    void theDurationIsKeptBetweenOneAndThirtySixMonths() throws Exception {
+        add("LONG", INSPECTED, 48, "");
+        add("ZERO", INSPECTED, 0, "");
+
+        assertThat(stored("LONG").getDuration()).isEqualTo(36);
+        assertThat(stored("ZERO").getDuration()).isEqualTo(1);
+    }
+
+    @Test
+    void addingAKnownPlateWithANewDateStartsANewReminderCycle() throws Exception {
+        data.entry("BH 12 KLM", INSPECTED.minusYears(1), 12, true);
+
+        add("BH 12 KLM", INSPECTED, 12, "").andExpect(redirectedUrl("/entries"));
+
+        DataEntry entry = stored("BH 12 KLM");
+        assertThat(entry.getDate()).isEqualTo(INSPECTED);
+        assertThat(entry.isReminded()).isFalse();
+        assertThat(entry.getRemindedAt()).isNull();
+        assertThat(entries.count()).isEqualTo(1);
+    }
+
+    @Test
+    void addingAKnownPlateWithTheSameDateKeepsTheReminder() throws Exception {
+        data.entry("BH 12 KLM", INSPECTED, 12, true);
+
+        add("BH 12 KLM", INSPECTED, 12, "New phone number");
+
+        assertThat(stored("BH 12 KLM").isReminded()).isTrue();
+    }
+
+    @Test
+    void blankDetailsAreStoredAsNoDetails() throws Exception {
+        add("BH 12 KLM", INSPECTED, 12, "   ");
+
+        assertThat(stored("BH 12 KLM").getDetails()).isNull();
+    }
+
+    @Test
+    void detailsLongerThan2000CharactersAreRefused() throws Exception {
+        add("BH 12 KLM", INSPECTED, 12, "a".repeat(2001))
+                .andExpect(view().name("entries/add"))
+                .andExpect(model().attributeHasFieldErrors("entry", "details"));
+        assertThat(entries.findByTag("BH 12 KLM")).isEmpty();
+    }
+
+    @Test
+    void editingAVehicleSavesTheChanges() throws Exception {
+        DataEntry entry = data.entry("BH 12 KLM", INSPECTED, 12, false);
+
+        edit(entry, "BH 12 KLM", true).andExpect(redirectedUrl("/entries"));
+
+        DataEntry saved = stored("BH 12 KLM");
+        assertThat(saved.getPhone()).isEqualTo("+40755000111");
+        assertThat(saved.getDate()).isEqualTo(LocalDate.of(2026, 1, 15));
+        assertThat(saved.getDuration()).isEqualTo(24);
+        assertThat(saved.isReminded()).isTrue();
+        assertThat(saved.getDetails()).isEqualTo("Edited note");
+    }
+
+    @Test
+    void changingThePlateToAnExistingOneKeepsTheFormForThisVehicle() throws Exception {
+        data.entry("AAA 111", INSPECTED, 12, false);
+        DataEntry other = data.entry("BBB 222", INSPECTED, 12, false);
+
+        edit(other, "AAA 111", false)
+                .andExpect(view().name("entries/edit"))
+                .andExpect(model().attribute("entryId", other.getId()))
+                .andExpect(model().attributeHasFieldErrors("entry", "tag"))
+                .andExpect(content().string(containsString("action=\"/entries/edit/" + other.getId() + "\"")));
+        assertThat(entries.findById(other.getId())).hasValueSatisfying(entry ->
+                assertThat(entry.getTag()).isEqualTo("BBB 222"));
+    }
+
+    @Test
+    void theEditFormShowsTheInspectionDate() throws Exception {
+        DataEntry entry = data.entry("BH 12 KLM", INSPECTED, 12, false);
+
+        mvc.perform(get("/entries/edit/" + entry.getId()).with(loggedInAs(moderator)))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"2025-12-02\"")));
+    }
+
+    @Test
+    void deletingAVehicleRemovesIt() throws Exception {
+        DataEntry entry = data.entry("BH 12 KLM", INSPECTED, 12, false);
+
+        mvc.perform(post("/entries/delete/" + entry.getId()).with(loggedInAs(moderator)).with(csrf()))
+                .andExpect(redirectedUrl("/entries"));
+
+        assertThat(entries.findById(entry.getId())).isEmpty();
+    }
+
+    @Test
+    void changesWithoutTheFormTokenAreRefused() throws Exception {
+        mvc.perform(post("/entries/add").with(loggedInAs(moderator))
+                        .param("phone", "+40744123456").param("tag", "BH 12 KLM").param("date", "2025-12-02"))
+                .andExpect(status().isForbidden());
+        assertThat(entries.count()).isZero();
+    }
+
+    @Test
+    void searchFindsVehiclesByPartOfThePlate() throws Exception {
+        data.entry("BH 12 KLM", INSPECTED, 12, false);
+        data.entry("CJ 45 DOR", INSPECTED, 12, false);
+
+        mvc.perform(get("/entries/search").with(loggedInAs(moderator)).param("tag", "klm"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("BH 12 KLM")))
+                .andExpect(content().string(not(containsString("CJ 45 DOR"))));
+    }
+
+    @Test
+    void anExportedFileCanBeImportedAgain() throws Exception {
+        DataEntry entry = data.entry("BH 12 KLM", INSPECTED, 12, false);
+        entry.setDetails("Dacia Logan");
+        entries.save(entry);
+        byte[] file = mvc.perform(post("/entries/export-all").with(loggedInAs(moderator)).with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+                .andReturn().getResponse().getContentAsByteArray();
+        entry.setDetails(null);
+        entry.setPhone("+40000000000");
+        entries.save(entry);
+
+        mvc.perform(multipart("/entries/import")
+                        .file(new MockMultipartFile("file", "entries.xlsx", "application/octet-stream", file))
+                        .with(loggedInAs(moderator)).with(csrf()))
+                .andExpect(redirectedUrl("/entries"));
+
+        DataEntry imported = stored("BH 12 KLM");
+        assertThat(imported.getPhone()).isEqualTo("+40700000000");
+        assertThat(imported.getDetails()).isEqualTo("Dacia Logan");
+        assertThat(entries.count()).isEqualTo(1);
+    }
+}
