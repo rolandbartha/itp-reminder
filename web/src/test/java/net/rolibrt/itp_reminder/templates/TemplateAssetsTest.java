@@ -1,0 +1,95 @@
+package net.rolibrt.itp_reminder.templates;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.webjars.WebJarVersionLocator;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** Reads the Thymeleaf templates as text: which libraries they load and which icons they use. */
+class TemplateAssetsTest {
+
+    private static final String FRAGMENTS = "fragments.html";
+    private static final Pattern ICON_CLASS = Pattern.compile("\\bbi-[a-z0-9]+(?:-[a-z0-9]+)*");
+
+    /** Template name (relative to templates/) → content. */
+    private static final Map<String, String> TEMPLATES = new LinkedHashMap<>();
+
+    @BeforeAll
+    static void readTemplates() throws IOException {
+        Resource root = new PathMatchingResourcePatternResolver().getResource("classpath:templates/");
+        String rootUrl = root.getURL().toString();
+        for (Resource template : new PathMatchingResourcePatternResolver().getResources("classpath:templates/**/*.html")) {
+            TEMPLATES.put(template.getURL().toString().substring(rootUrl.length()), template.getContentAsString(StandardCharsets.UTF_8));
+        }
+        assertThat(TEMPLATES).containsKeys(FRAGMENTS, "home.html", "login.html");
+    }
+
+    private static Map<String, String> pages() {
+        Map<String, String> pages = new LinkedHashMap<>(TEMPLATES);
+        pages.remove(FRAGMENTS);
+        return pages;
+    }
+
+    @Test
+    void noTemplateLoadsBootstrapFromACdn() {
+        TEMPLATES.forEach((name, html) ->
+                assertThat(html).as(name).doesNotContainPattern("cdn\\.jsdelivr\\.net/npm/bootstrap(-icons)?@"));
+    }
+
+    @Test
+    void everyPageUsesTheSharedHeadLinks() {
+        pages().forEach((name, html) ->
+                assertThat(html).as(name).containsOnlyOnce("~{fragments :: head-links}"));
+    }
+
+    @Test
+    void onlyTheSharedFooterLoadsTheBootstrapScript() {
+        assertThat(TEMPLATES.get(FRAGMENTS)).containsOnlyOnce("bootstrap.bundle.min.js");
+        pages().forEach((name, html) -> {
+            assertThat(html).as(name).doesNotContain("bootstrap.bundle");
+            assertThat(html).as(name).containsOnlyOnce("~{fragments :: footer}");
+        });
+    }
+
+    @Test
+    void noTemplateHasAPlaceholderIntegrityAttribute() {
+        TEMPLATES.forEach((name, html) -> assertThat(html).as(name).doesNotContain("integrity=\"...\""));
+    }
+
+    @Test
+    void everyIconInTheTemplatesExistsInBootstrapIcons() throws IOException {
+        String iconCss = webJarFile("bootstrap-icons", "font/bootstrap-icons.css");
+        Set<String> icons = new TreeSet<>();
+        TEMPLATES.values().forEach(html -> {
+            Matcher icon = ICON_CLASS.matcher(html);
+            while (icon.find()) {
+                icons.add(icon.group());
+            }
+        });
+
+        assertThat(icons).isNotEmpty();
+        assertThat(icons).allSatisfy(icon -> assertThat(iconCss).contains("." + icon + "::before"));
+    }
+
+    private static String webJarFile(String webJar, String path) throws IOException {
+        String fullPath = new WebJarVersionLocator().fullPath(webJar, path);
+        assertThat(fullPath).as(webJar + "/" + path).isNotNull();
+        try (InputStream in = TemplateAssetsTest.class.getClassLoader().getResourceAsStream(fullPath)) {
+            assertThat(in).as(fullPath).isNotNull();
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
+        }
+    }
+}

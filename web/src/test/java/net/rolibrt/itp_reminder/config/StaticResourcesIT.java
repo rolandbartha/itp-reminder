@@ -16,8 +16,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -98,6 +100,15 @@ class StaticResourcesIT extends IntegrationTest {
     }
 
     @Test
+    void pagesLinkTheHashedLocalAssets() throws Exception {
+        String page = fetch("/login").body();
+
+        assertThat(page)
+                .contains(hashed(BOOTSTRAP_CSS), hashed(ICONS_CSS), hashed("/css/style.css"), hashed(BOOTSTRAP_JS))
+                .doesNotContain("cdn.jsdelivr.net/npm/bootstrap");
+    }
+
+    @Test
     void pagesAreNotCached() throws Exception {
         assertThat(header(fetch("/login"), "Cache-Control")).contains("no-store");
     }
@@ -117,6 +128,8 @@ class StaticResourcesIT extends IntegrationTest {
                 .andReturn().getRequest().getSession(false);
 
         mvc.perform(get("/home").session(session)).andExpect(redirectedUrl("/2fa/enter-code"));
+        mvc.perform(get("/2fa/enter-code").session(session))
+                .andExpect(content().string(containsString(hashed(BOOTSTRAP_CSS))));
         mvc.perform(get(BOOTSTRAP_CSS).session(session)).andExpect(status().isOk());
         mvc.perform(get("/css/style.css").session(session)).andExpect(status().isOk());
     }

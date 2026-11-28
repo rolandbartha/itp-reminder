@@ -67,7 +67,9 @@ class ErrorPagesIT extends IntegrationTest {
         HttpResponse<String> response = open("/no-such-page", logIn(TestData.ADMIN, TestData.ADMIN_PASSWORD));
 
         assertThat(response.statusCode()).isEqualTo(404);
-        assertThat(response.body()).contains("Page Not Found");
+        assertThat(response.body()).contains("Page Not Found")
+                // ResourceUrlEncodingFilter also runs for error dispatches
+                .containsPattern("/webjars/bootstrap/[^\"]+/css/bootstrap\\.min-[0-9a-f]{32}\\.css");
     }
 
     @Test

@@ -4,11 +4,16 @@
     <title>Fragments</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" type="image/png" th:href="@{/images/favicon.png}" />
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
 </head>
 <body>
+
+<!--/* Links for every page's <head>. Pages add their own <title> and any page-only links. */-->
+<th:block th:fragment="head-links">
+    <link rel="icon" type="image/png" th:href="@{/images/favicon.png}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/font/bootstrap-icons.min.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+</th:block>
 
 <div th:fragment="header">
 
@@ -47,10 +52,10 @@
             <p class="mb-0 text-muted">&copy; 2025 Roland-Mark Bartha. All rights reserved.</p>
         </div>
     </footer>
+    <!--/* Bootstrap's bundle includes Popper. Page scripts come after the footer, so they can use it. */-->
+    <script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <script th:src="@{/js/ping.js}"></script>
 </div>
 
 </body>
-<!-- Bootstrap Bundle includes Popper -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="..." crossorigin="anonymous"></script>
 </html>

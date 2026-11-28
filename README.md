@@ -62,6 +62,14 @@ A full-featured Spring Boot web application to manage expiring periodic technica
 | Spring Boot     | Bootstrap 5       | Mobile Authenticator | Spring Data JPA |
 | Gradle          |                   |                      |               |
 
+### Front-end libraries
+
+Bootstrap and Bootstrap Icons come from **WebJars** (see `web/build.gradle.kts`) and the app serves them under `/webjars`; there is no CDN at run time.
+To upgrade one, change only its version in `web/build.gradle.kts`. Templates leave the version out (`@{/webjars/bootstrap/css/bootstrap.min.css}`).
+
+All pages load them through `templates/fragments.html` (`head-links` in `<head>`, the Bootstrap script in `footer`).
+Static files get a content hash in the URL and a one-year browser cache, so a changed file reaches users at once.
+
 ---
 
 ## 🚀 Getting Started
