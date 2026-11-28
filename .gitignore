@@ -36,3 +36,9 @@ out/
 ### VS Code ###
 .vscode/
 /web/logs
+
+### Android release signing: never commit the key or its passwords ###
+keystore.properties
+*.jks
+*.keystore
+*.p12
