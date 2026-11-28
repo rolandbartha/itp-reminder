@@ -113,8 +113,16 @@ You can enable 2FA after login via the profile page.
 
 ## 🧪 Testing
 
-- JUnit tests included for services and security
-- Easily extendable for integration tests
+- **Unit tests** (`*Test`) for single classes, with JUnit 5, AssertJ and Mockito.
+- **Integration tests** (`*IT`) for the whole application through MockMvc, against **MariaDB in Docker** (Testcontainers), the same database as in production.
+
+```bash
+cd web
+./gradlew test                              # all tests; Docker must be running
+./gradlew test -PexcludeTags=integration    # unit tests only, no Docker needed
+```
+
+CI runs all tests on every pull request and on every push to `development`.
 
 ---
 
