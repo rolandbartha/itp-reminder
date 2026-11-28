@@ -48,7 +48,7 @@
                 android:layout_width="0dp"
                 android:layout_weight="0.99"
                 android:layout_height="wrap_content"
-                android:text="SMS Sending (disabled for testing)"
+                android:text="Send real SMS (off = test mode: nothing is sent or marked as reminded)"
                 android:textSize="16dp" />
 
         <Switch

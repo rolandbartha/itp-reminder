@@ -5,6 +5,8 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
+import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -49,6 +51,7 @@ public class MainActivity extends AppCompatActivity {
     private final OkHttpClient client = new OkHttpClient();
     private DataEntryAdapter adapter;
     private Button selectAllButton;
+    private Button sendAllButton;
     private SwipeRefreshLayout swipeRefreshLayout;
     private ActivityResultLauncher<Intent> settingsLauncher;
     private boolean allSelected = false;
@@ -64,7 +67,7 @@ public class MainActivity extends AppCompatActivity {
         setContentView(R.layout.activity_main);
         RecyclerView recyclerView = findViewById(R.id.dataEntryList);
         selectAllButton = findViewById(R.id.selectAllButton);
-        Button sendAllButton = findViewById(R.id.sendAllButton);
+        sendAllButton = findViewById(R.id.sendAllButton);
         swipeRefreshLayout = findViewById(R.id.swipeRefreshLayout);
 
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
@@ -90,7 +93,8 @@ public class MainActivity extends AppCompatActivity {
             new AlertDialog.Builder(MainActivity.this)
                     .setTitle("Send SMS")
                     .setMessage("Sigur doriți să trimiteți SMS la toți cei " +
-                            selectedCount + "?")
+                            selectedCount + "?" + (isSmsServiceOn() ? "" :
+                            "\n\nTEST MODE: no SMS will be sent and nothing will be marked as reminded."))
                     .setPositiveButton("Yes", (dialog, which) -> {
                         if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS)
                                 != PackageManager.PERMISSION_GRANTED) {
@@ -237,6 +241,12 @@ public class MainActivity extends AppCompatActivity {
     private void sendNextSms() {
         if (entryQueue.isEmpty()) {
             sendingSms = false;
+            if (jsonArray.length() == 0) {
+                // Nothing was really sent (test mode), so the server must not be told anything
+                Toast.makeText(this, "Test mode: no SMS was sent and nothing was marked as reminded.",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
             Toast.makeText(this, "All SMS messages handled.", Toast.LENGTH_SHORT).show();
             SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
             String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
@@ -302,20 +312,35 @@ public class MainActivity extends AppCompatActivity {
             intent.putExtra("sms_body", message);
 
             startActivity(intent);
+            entry.setReminded(true);
+            jsonArray.put(entry.getId());
+            dataEntryList.remove(entry);
         } else {
+            // Test mode: nothing is sent, so the entry stays unreminded, on the server and in the list
             Log.d("MockSMS", "Would send SMS to: " + entry.getPhone());
-            Toast.makeText(this, "Mock SMS to " + entry.getPhone(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Test mode, no SMS sent to " + entry.getPhone(), Toast.LENGTH_SHORT).show();
 
             new Handler(Looper.getMainLooper()).postDelayed(this::sendNextSms, 1000);
         }
-        entry.setReminded(true);
-        jsonArray.put(entry.getId());
-        dataEntryList.remove(entry);
+    }
+
+    // The "SMS Sending" switch in Settings; off = test mode
+    private boolean isSmsServiceOn() {
+        return getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
+                .getBoolean(SettingsActivity.KEY_SMS_SERVICE, false);
+    }
+
+    // Make test mode obvious, so nobody believes that the reminders went out
+    private void showSendMode() {
+        boolean real = isSmsServiceOn();
+        sendAllButton.setText(real ? "Send SMS" : "Test send");
+        sendAllButton.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor(real ? "#4CAF50" : "#FF9800")));
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        showSendMode();
 
         // Check if we were in SMS flow
         if (sendingSms) {
