@@ -49,6 +49,8 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
                 detailsText.setText(String.format("Detalii: %s", details));
             checkBox.setChecked(entry.isSelected());
             checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> entry.setSelected(isChecked));
+            // The checkbox no longer fills the free width, so a tap anywhere on the row toggles it
+            itemView.setOnClickListener(v -> checkBox.toggle());
         }
     }
 
