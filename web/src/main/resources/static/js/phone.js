@@ -13,5 +13,6 @@
     // Optional: update the hidden field with the full international number on submit
     const form = input.closest("form");
     form.addEventListener("submit", () => {
-        input.value = iti.getNumber(); // e.g. +14155552671
+        // getNumber() returns "" until utils.js has loaded from the CDN, so keep the typed value then
+        input.value = iti.getNumber() || input.value; // e.g. +14155552671
     });
