@@ -1,0 +1,84 @@
+package net.rolibrt.itp_reminder.templates;
+
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** The texts in English, Romanian and Hungarian, and the text keys the templates use. */
+class MessagesTest {
+
+    /** A fixed key: #{display.title} */
+    private static final Pattern KEY = Pattern.compile("#\\{([A-Za-z0-9_.]+)}");
+    /** The fixed start of a key with a variable end: #{display.theme.__${option}__} */
+    private static final Pattern KEY_PREFIX = Pattern.compile("#\\{([A-Za-z0-9_.]+)__\\$\\{");
+
+    private static final Map<String, Properties> LANGUAGES = new LinkedHashMap<>();
+
+    @BeforeAll
+    static void readMessages() throws IOException {
+        for (String file : new String[]{"messages.properties", "messages_ro.properties", "messages_hu.properties"}) {
+            Properties texts = new Properties();
+            try (Reader reader = new InputStreamReader(new ClassPathResource(file).getInputStream(), StandardCharsets.UTF_8)) {
+                texts.load(reader);
+            }
+            LANGUAGES.put(file, texts);
+        }
+    }
+
+    private static Properties english() {
+        return LANGUAGES.get("messages.properties");
+    }
+
+    @Test
+    void everyLanguageHasTheSameKeys() {
+        Set<String> englishKeys = english().stringPropertyNames();
+        assertThat(englishKeys).isNotEmpty();
+        LANGUAGES.forEach((file, texts) -> assertThat(texts.stringPropertyNames()).as(file)
+                .containsExactlyInAnyOrderElementsOf(englishKeys));
+    }
+
+    @Test
+    void noTextIsEmpty() {
+        LANGUAGES.forEach((file, texts) -> texts.stringPropertyNames().forEach(key ->
+                assertThat(texts.getProperty(key)).as(file + ": " + key).isNotBlank()));
+    }
+
+    @Test
+    void everyKeyInTheTemplatesHasAText() throws IOException {
+        Set<String> keys = new TreeSet<>();
+        Set<String> prefixes = new TreeSet<>();
+        for (Resource template : new PathMatchingResourcePatternResolver().getResources("classpath:templates/**/*.html")) {
+            String html = template.getContentAsString(StandardCharsets.UTF_8);
+            collect(KEY.matcher(html), keys);
+            collect(KEY_PREFIX.matcher(html), prefixes);
+        }
+        Set<String> texts = english().stringPropertyNames();
+
+        assertThat(keys).isNotEmpty();
+        assertThat(texts).containsAll(keys);
+        assertThat(prefixes).allSatisfy(prefix ->
+                assertThat(texts).as("keys starting with " + prefix).anyMatch(key -> key.startsWith(prefix)));
+    }
+
+    private static void collect(Matcher matcher, Set<String> into) {
+        while (matcher.find()) {
+            into.add(matcher.group(1));
+        }
+    }
+}

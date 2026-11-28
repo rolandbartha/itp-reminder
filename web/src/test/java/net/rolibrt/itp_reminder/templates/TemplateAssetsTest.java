@@ -65,6 +65,23 @@ class TemplateAssetsTest {
     }
 
     @Test
+    void everyPageSetsTheLanguageThemeAndDesign() {
+        pages().forEach((name, html) -> assertThat(html).as(name).contains(
+                "th:lang=\"${#locale.language}\"",
+                "th:data-bs-theme=\"${display.colorMode()}\"",
+                "th:data-theme-preference=\"${display.effectiveTheme().value()}\"",
+                "<body th:class=\"${display.bodyClass()}\">"));
+    }
+
+    @Test
+    void theThemeScriptRunsBeforeTheStylesheets() {
+        String fragments = TEMPLATES.get(FRAGMENTS);
+        String headLinks = fragments.substring(fragments.indexOf("th:fragment=\"head-links\""));
+
+        assertThat(headLinks.indexOf("@{/js/theme.js}")).isPositive().isLessThan(headLinks.indexOf("rel=\"stylesheet\""));
+    }
+
+    @Test
     void noTemplateHasAPlaceholderIntegrityAttribute() {
         TEMPLATES.forEach((name, html) -> assertThat(html).as(name).doesNotContain("integrity=\"...\""));
     }
