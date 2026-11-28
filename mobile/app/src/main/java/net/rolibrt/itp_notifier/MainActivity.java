@@ -135,9 +135,10 @@ public class MainActivity extends AppCompatActivity {
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
         String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
         String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
+        String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
         Request request = new Request.Builder()
                 .url(apiUrl + "/entries")  // Replace with your actual endpoint
-                .addHeader("X-API-KEY", apiKey)            // Optional: API key if using
+                .addHeader(apiHeader, apiKey)
                 .build();
 
         client.newCall(request).enqueue(new Callback() {
@@ -223,6 +224,7 @@ public class MainActivity extends AppCompatActivity {
             SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
             String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
             String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
+            String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
             JSONObject jsonBody = new JSONObject();
             try {
                 jsonBody.put("ids", jsonArray);
@@ -237,7 +239,7 @@ public class MainActivity extends AppCompatActivity {
 
             Request request = new Request.Builder()
                     .url(apiUrl + "/update")
-                    .addHeader("X-API-KEY", apiKey)
+                    .addHeader(apiHeader, apiKey)
                     .post(requestBody)
                     .build();
 

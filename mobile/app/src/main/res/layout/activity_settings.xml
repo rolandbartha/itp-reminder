@@ -13,6 +13,14 @@
             android:layout_height="wrap_content" />
 
     <EditText
+            android:id="@+id/editApiHeader"
+            android:hint="API Header Name (X-API-KEY)"
+            android:inputType="text"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" />
+
+    <EditText
             android:id="@+id/editApiKey"
             android:hint="API Key"
             android:inputType="text"
