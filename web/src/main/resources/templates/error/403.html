@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title>Access Denied</title>
+    <title th:text="#{error.403.title}">Access Denied</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
@@ -13,9 +13,9 @@
 
 <main>
     <div class="container text-center mt-5">
-        <h1 class="display-4 text-danger">Access Denied</h1>
-        <p class="lead">You do not have permission to access this page.</p>
-        <a th:href="@{/home}" class="btn btn-primary">Go to Home</a>
+        <h1 class="display-4 text-danger" th:text="#{error.403.title}">Access Denied</h1>
+        <p class="lead" th:text="#{error.403.text}">You do not have permission to access this page.</p>
+        <a th:href="@{/home}" class="btn btn-primary" th:text="#{common.goHome}">Go to Home</a>
     </div>
 </main>
 

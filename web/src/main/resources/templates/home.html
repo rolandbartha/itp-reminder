@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title>Home</title>
+    <title th:text="#{title.home}">Home</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
@@ -104,23 +104,23 @@
 
     <div th:unless="${display.clarity()}" class="container">
         <div class="mb-4">
-            <h2 class="h4">Expiring Entries</h2>
-            <p class="text-muted">Displays all expiring entries that need reminder below.</p>
+            <h2 class="h4" th:text="#{home.classic.title}">Expiring Entries</h2>
+            <p class="text-muted" th:text="#{home.classic.subtitle}">Displays all expiring entries that need reminder below.</p>
         </div>
 
         <div class="table-responsive">
         <table class="table table-striped table-hover table-bordered align-middle">
             <thead class="table-dark">
             <tr>
-                <th scope="col">Id</th>
-                <th scope="col">Phone</th>
-                <th scope="col">Tag</th>
-                <th scope="col">Date</th>
-                <th scope="col">Expiry</th>
-                <th scope="col">Added by</th>
-                <th scope="col">Reminded</th>
-                <th scope="col">Status</th>
-                <th scope="col">Actions</th>
+                <th scope="col" th:text="#{common.id}">Id</th>
+                <th scope="col" th:text="#{column.phone}">Phone</th>
+                <th scope="col" th:text="#{column.tag}">Tag</th>
+                <th scope="col" th:text="#{column.date}">Date</th>
+                <th scope="col" th:text="#{column.expiry}">Expiry</th>
+                <th scope="col" th:text="#{column.addedBy}">Added by</th>
+                <th scope="col" th:text="#{column.reminded}">Reminded</th>
+                <th scope="col" th:text="#{common.status}">Status</th>
+                <th scope="col" th:text="#{column.actions}">Actions</th>
             </tr>
             </thead>
             <tbody>
@@ -132,36 +132,35 @@
                     <button type="button" th:if="${entry.details != null}"
                             class="btn btn-link p-0 ms-1 align-baseline"
                             data-bs-toggle="popover" data-bs-trigger="hover focus" data-bs-placement="right"
-                            data-bs-title="Details" th:attr="data-bs-content=${entry.details}"
-                            aria-label="Show details">
+                            th:data-bs-title="#{details.title}" th:attr="data-bs-content=${entry.details}"
+                            th:aria-label="#{details.show}">
                         <i class="bi bi-sticky-fill text-warning"></i>
                     </button>
                 </td>
                 <td>
-                    <span th:text="${#temporals.format(entry.date, 'MMMM d, yyyy')}"></span>
+                    <span th:text="${#temporals.format(entry.date, #messages.msg('format.dateLong'))}"></span>
                 </td>
                 <td>
-                    <span th:text="${#temporals.format(entry.expiry, 'MMMM d, yyyy')}"></span>
+                    <span th:text="${#temporals.format(entry.expiry, #messages.msg('format.dateLong'))}"></span>
                 </td>
                 <td th:text="${entry.creator}"></td>
                 <td>
-                    <span th:if="${entry.reminded}" class="badge bg-success">Yes</span>
-                    <span th:unless="${entry.reminded}" class="badge bg-danger">No</span>
+                    <span th:if="${entry.reminded}" class="badge bg-success" th:text="#{common.yes}">Yes</span>
+                    <span th:unless="${entry.reminded}" class="badge bg-danger" th:text="#{common.no}">No</span>
                 </td>
                 <td>
-                    <span th:if="${entry.expired}" class="badge bg-danger">Expired</span>
-                    <span th:if="${entry.soon}" class="badge bg-warning">Expiring</span>
-                    <span th:if="${!entry.expired && !entry.soon}" class="badge bg-success">Valid</span>
+                    <span th:if="${entry.expired}" class="badge bg-danger" th:text="#{status.expired}">Expired</span>
+                    <span th:if="${entry.soon}" class="badge bg-warning" th:text="#{status.expiring}">Expiring</span>
+                    <span th:if="${!entry.expired && !entry.soon}" class="badge bg-success" th:text="#{status.valid}">Valid</span>
                 </td>
                 <td>
                     <a th:href="@{'/entries/edit/' + ${entry.id}}" class="btn btn-sm btn-warning me-2">
-                        <i class="bi bi-pencil-square"></i> Edit
+                        <i class="bi bi-pencil-square"></i> <span th:text="#{action.edit}">Edit</span>
                     </a>
                     <form th:action="@{'/entries/delete/' + ${entry.id}}" method="post"
-                          style="display:inline;">
-                        <button type="submit" class="btn btn-sm btn-danger"
-                                onclick="return confirm('Are you sure you want to delete this entry?');">
-                            <i class="bi bi-trash"></i> Delete
+                          style="display:inline;" th:data-confirm="#{entries.confirmDelete}">
+                        <button type="submit" class="btn btn-sm btn-danger">
+                            <i class="bi bi-trash"></i> <span th:text="#{action.delete}">Delete</span>
                         </button>
                     </form>
                 </td>

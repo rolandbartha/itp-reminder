@@ -21,7 +21,7 @@ public class DataEntryDto {
     private LocalDate date;
     private Integer duration = 12;
     private boolean reminded;
-    @Size(max = 2000, message = "Details can have at most 2000 characters.")
+    @Size(max = 2000, message = "{entry.details.tooLong}")
     private String details;
 
     public DataEntryDto(DataEntry entry) {

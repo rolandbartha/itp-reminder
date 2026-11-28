@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title>Add Entry</title>
+    <title th:text="#{title.addEntry}">Add Entry</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
@@ -16,34 +16,34 @@
 <main>
     <div class="container" style="max-width: 500px;">
         <div class="mb-4">
-            <h2 class="h4">Add Data Entry</h2>
-            <p class="text-muted">Fill out the form below to add a data entry.</p>
+            <h2 class="h4" th:text="#{entries.addTitle}">Add Data Entry</h2>
+            <p class="text-muted" th:text="#{entries.addSubtitle}">Fill out the form below to add a data entry.</p>
         </div>
 
         <form th:action="@{/entries/add}" th:object="${entry}" th:method="post">
             <div class="mb-3">
-                <label for="phone" class="form-label">Phone Number</label>
+                <label for="phone" class="form-label" th:text="#{entries.phone}">Phone Number</label>
                 <input type="tel" th:field="*{phone}" id="phone" class="form-control"
                        th:classappend="${#fields.hasErrors('phone')} ? 'is-invalid'"/>
                 <div class="invalid-feedback" th:errors="*{phone}"></div>
             </div>
 
             <div class="mb-3">
-                <label for="tag" class="form-label">License Plate</label>
+                <label for="tag" class="form-label" th:text="#{entries.plate}">License Plate</label>
                 <input type="text" th:field="*{tag}" id="tag" class="form-control plate" placeholder="BH01ABC"
                        th:classappend="${#fields.hasErrors('tag')} ? 'is-invalid'"/>
                 <div class="invalid-feedback" th:errors="*{tag}"></div>
             </div>
 
             <div class="mb-3">
-                <label for="date" class="form-label">Inspection Date</label>
+                <label for="date" class="form-label" th:text="#{entries.date}">Inspection Date</label>
                 <input type="date" th:field="*{date}" id="date" class="form-control" required
                        th:classappend="${#fields.hasErrors('date')} ? 'is-invalid'"/>
                 <div class="invalid-feedback" th:errors="*{date}"></div>
             </div>
 
             <div class="mb-3 d-flex align-items-center gap-2">
-                <label for="duration" class="mb-0">Duration (in months)</label>
+                <label for="duration" class="mb-0" th:text="#{entries.duration}">Duration (in months)</label>
                 <input
                         type="number"
                         th:field="*{duration}"
@@ -59,27 +59,27 @@
             <!--/* The new design shows the four buttons as one segmented control. */-->
             <div class="duration-presets">
                 <div class="mb-3 d-grid gap-2 d-md-flex justify-content-start">
-                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" onclick="setDuration(6)">6 Months</button>
-                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" onclick="setDuration(12)">1 Year</button>
+                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" onclick="setDuration(6)" th:text="#{entries.duration.6}">6 Months</button>
+                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" onclick="setDuration(12)" th:text="#{entries.duration.12}">1 Year</button>
                 </div>
 
                 <div class="mb-3 d-grid gap-2 d-md-flex justify-content-start">
-                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" onclick="setDuration(24)">2 Years</button>
-                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" onclick="setDuration(36)">3 Years</button>
+                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" onclick="setDuration(24)" th:text="#{entries.duration.24}">2 Years</button>
+                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" onclick="setDuration(36)" th:text="#{entries.duration.36}">3 Years</button>
                 </div>
             </div>
 
             <div class="mb-3">
-                <label for="details" class="form-label">Details <span class="text-muted">(optional)</span></label>
+                <label for="details" class="form-label"><span th:text="#{details.title}">Details</span> <span class="text-muted" th:text="#{common.optional}">(optional)</span></label>
                 <textarea th:field="*{details}" id="details" class="form-control" rows="3" maxlength="2000"
-                          placeholder="Notes about the vehicle, for example model, color or owner requests"
+                          th:placeholder="#{entries.detailsPlaceholder}"
                           th:classappend="${#fields.hasErrors('details')} ? 'is-invalid'"></textarea>
                 <div class="invalid-feedback" th:errors="*{details}"></div>
             </div>
 
             <div class="d-flex justify-content-between">
-                <a th:href="@{/entries}" class="btn btn-secondary">Back to List</a>
-                <button type="submit" class="btn btn-primary">Save</button>
+                <a th:href="@{/entries}" class="btn btn-secondary" th:text="#{common.backToList}">Back to List</a>
+                <button type="submit" class="btn btn-primary" th:text="#{common.save}">Save</button>
             </div>
         </form>
     </div>

@@ -76,26 +76,26 @@
     <header th:unless="${display.clarity()}" class="bg-light border-bottom py-3">
         <div class="container d-flex flex-wrap align-items-center justify-content-between">
             <h1 class="h4 mb-0">
-                <img th:src="@{/images/logo.png}" alt="Logo" style="height: 40px;" />
+                <img th:src="@{/images/logo.png}" th:alt="#{nav.logo}" style="height: 40px;" />
             </h1>
 
             <div class="d-flex align-items-center flex-wrap gap-3">
             <th:block th:if="${authenticated}">
 
                 <nav class="nav">
-                    <a class="nav-link px-2 text-dark" th:href="@{/home}">Home</a>
+                    <a class="nav-link px-2 text-dark" th:href="@{/home}" th:text="#{nav.home}">Home</a>
 
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}" th:href="@{/entries}">Data Entries</a>
+                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}" th:href="@{/entries}" th:text="#{nav.entries}">Data Entries</a>
 
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'')')}" th:href="@{/users}">Users</a>
+                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'')')}" th:href="@{/users}" th:text="#{nav.users}">Users</a>
 
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'')')}" th:href="@{/admin/settings}">Settings</a>
+                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'')')}" th:href="@{/admin/settings}" th:text="#{nav.settings}">Settings</a>
                 </nav>
 
                 <div class="d-flex align-items-center gap-2">
-                    <span class="fw-semibold">Welcome, <a th:href="@{/profile}" th:text="${#authentication.name}" class="fw-bold text-decoration-none">User</a></span>
+                    <span class="fw-semibold"><th:block th:text="#{nav.welcome}">Welcome,</th:block> <a th:href="@{/profile}" th:text="${#authentication.name}" class="fw-bold text-decoration-none">User</a></span>
                     <form th:action="@{/logout}" th:method="post" class="m-0">
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">Logout</button>
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" th:text="#{nav.logout}">Logout</button>
                     </form>
                 </div>
             </th:block>
@@ -177,7 +177,7 @@
 <div th:fragment="footer">
     <footer th:class="${display.clarity()} ? 'clarity-footer' : 'bg-light border-top py-3 mt-5'">
         <div class="container text-center">
-            <p class="mb-0 text-muted">&copy; 2025 Roland-Mark Bartha. All rights reserved.</p>
+            <p class="mb-0 text-muted" th:text="#{footer.copyright}">&copy; 2025 Roland-Mark Bartha. All rights reserved.</p>
         </div>
     </footer>
     <!--/* Bootstrap's bundle includes Popper. Page scripts come after the footer, so they can use it. */-->

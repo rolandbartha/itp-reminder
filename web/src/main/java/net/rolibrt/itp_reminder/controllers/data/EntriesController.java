@@ -69,13 +69,13 @@ public class EntriesController {
     public String addEntry(@ModelAttribute("entry") @Valid DataEntryDto entry,
                            BindingResult result, Model model, Principal principal) {
         if (entry.getPhone() == null || entry.getPhone().isBlank()) {
-            result.rejectValue("phone", "error.entry.phone", "A phone number is required!");
+            result.rejectValue("phone", "entry.phone.required", "A phone number is required!");
         }
         if (entry.getTag() == null || entry.getTag().isBlank()) {
-            result.rejectValue("tag", "error.entry.tag1", "A tag is required!");
+            result.rejectValue("tag", "entry.tag.required", "A tag is required!");
         }
         if (entry.getDate() == null) {
-            result.rejectValue("date", "error.entry.date", "A date is required!");
+            result.rejectValue("date", "entry.date.required", "A date is required!");
         }
         if (result.hasErrors()) {
             result.getAllErrors().forEach(error ->
@@ -118,10 +118,10 @@ public class EntriesController {
     public String updateEntry(@PathVariable Long id, @ModelAttribute("entry") @Valid DataEntryDto entry,
                               BindingResult result, Model model) {
         if (entry.getPhone() == null || entry.getPhone().isBlank()) {
-            result.rejectValue("phone", "error.entry.phone", "A phone number is required!");
+            result.rejectValue("phone", "entry.phone.required", "A phone number is required!");
         }
         if (entry.getTag() == null || entry.getTag().isBlank()) {
-            result.rejectValue("tag", "error.entry.tag", "A tag is required!");
+            result.rejectValue("tag", "entry.tag.required", "A tag is required!");
         }
         if (result.hasErrors()) {
             result.getAllErrors().forEach(error ->
@@ -138,7 +138,7 @@ public class EntriesController {
         dataEntry.setPhone(entry.getPhone());
         if (!dataEntry.getTag().equals(entry.getTag())) {
             if (dataEntryService.findByTag(entry.getTag()).isPresent()) {
-                result.rejectValue("tag", "error.entry.tag", "Tag already registered!");
+                result.rejectValue("tag", "entry.tag.taken", "Tag already registered!");
                 model.addAttribute("entryId", id);
                 return "entries/edit";
             }

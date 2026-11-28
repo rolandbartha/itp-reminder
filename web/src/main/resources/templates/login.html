@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title>Login</title>
+    <title th:text="#{title.login}">Login</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
@@ -19,16 +19,16 @@
                 <span>ITP Reminder</span>
             </div>
             <h1 th:if="${display.clarity()}" class="h4 fw-bold mb-3" th:text="#{login.title}">Sign in</h1>
-            <h2 th:unless="${display.clarity()}" class="text-center mb-4">Login</h2>
+            <h2 th:unless="${display.clarity()}" class="text-center mb-4" th:text="#{title.login}">Login</h2>
 
             <form th:action="@{/login}" th:method="post">
                 <div class="mb-3">
-                    <label for="username" class="form-label">Username</label>
+                    <label for="username" class="form-label" th:text="#{common.username}">Username</label>
                     <input type="text" name="username" id="username" class="form-control" required autofocus>
                 </div>
 
                 <div class="mb-3">
-                    <label for="password" class="form-label">Password</label>
+                    <label for="password" class="form-label" th:text="#{common.password}">Password</label>
                     <input type="password" name="password" id="password" class="form-control" required>
                 </div>
 
@@ -39,14 +39,14 @@
                 -->
 
                 <div class="d-grid mb-3">
-                    <button type="submit" class="btn btn-primary">Log in</button>
+                    <button type="submit" class="btn btn-primary" th:text="#{login.submit}">Log in</button>
                 </div>
                 <div th:if="${param.error}">
                     <div class="alert alert-danger" th:switch="${param.error[0]}">
-                        <p th:case="'bad_credentials'">Invalid username or password.</p>
-                        <p th:case="'locked'">Your account has been locked due to too many failed login attempts.</p>
-                        <p th:case="'closed'">Your account has been closed.</p>
-                        <p th:case="*">An unknown error occurred. Please try again.</p>
+                        <p th:case="'bad_credentials'" th:text="#{login.error.badCredentials}">Invalid username or password.</p>
+                        <p th:case="'locked'" th:text="#{login.error.locked}">Your account has been locked due to too many failed login attempts.</p>
+                        <p th:case="'closed'" th:text="#{login.error.closed}">Your account has been closed.</p>
+                        <p th:case="*" th:text="#{login.error.unknown}">An unknown error occurred. Please try again.</p>
                     </div>
                 </div>
             </form>

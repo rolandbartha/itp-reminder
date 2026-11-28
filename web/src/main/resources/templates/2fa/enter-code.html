@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title>Enter code</title>
+    <title th:text="#{title.enterCode}">Enter code</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
@@ -12,10 +12,10 @@
 <div th:replace="~{fragments :: header}"></div>
 
 <main class="container" style="max-width: 400px;">
-    <h2 class="mb-4">Two-Factor Authentication</h2>
+    <h2 class="mb-4" th:text="#{twofa.title}">Two-Factor Authentication</h2>
     <form th:action="@{/2fa/enter-code}" th:method="post" novalidate>
         <div class="mb-3">
-            <label for="code" class="form-label">Authentication Code</label>
+            <label for="code" class="form-label" th:text="#{twofa.codeLabel}">Authentication Code</label>
             <input
                     type="text"
                     autocomplete="off"
@@ -26,21 +26,19 @@
                     autofocus
                     pattern="\d{6}"
                     maxlength="6"
-                    placeholder="Enter 6-digit code"
+                    th:placeholder="#{twofa.codePlaceholder}"
             />
-            <div class="form-text">Enter the 6-digit code from your authenticator app.</div>
+            <div class="form-text" th:text="#{twofa.help}">Enter the 6-digit code from your authenticator app.</div>
         </div>
 
-        <div th:if="${error}" class="mb-3 alert alert-danger" th:text="${error}"></div>
+        <div th:if="${error}" class="mb-3 alert alert-danger" th:text="#{${error}}"></div>
 
         <div class="mb-3 form-check">
             <input type="checkbox" name="trustDevice" id="trustDevice" class="form-check-input">
-            <label for="trustDevice" class="form-check-label">
-                Trust this device for <span th:text="${trustedDays}"></span> days
-            </label>
+            <label for="trustDevice" class="form-check-label" th:text="#{twofa.trustDevice(${trustedDays})}">Trust this device for 7 days</label>
         </div>
 
-        <button type="submit" class="btn btn-primary w-100">Verify</button>
+        <button type="submit" class="btn btn-primary w-100" th:text="#{twofa.verify}">Verify</button>
     </form>
 </main>
 
