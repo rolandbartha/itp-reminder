@@ -135,10 +135,20 @@ public class MainActivity extends AppCompatActivity {
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
         String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
         String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
-        Request request = new Request.Builder()
-                .url(apiUrl + "/entries")  // Replace with your actual endpoint
-                .addHeader("X-API-KEY", apiKey)            // Optional: API key if using
-                .build();
+        String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
+        Request request;
+        try {
+            request = new Request.Builder()
+                    .url(apiUrl + "/entries")  // Replace with your actual endpoint
+                    .addHeader(apiHeader, apiKey)
+                    .build();
+        } catch (IllegalArgumentException e) {
+            // Invalid URL, header name or key in Settings: show it instead of crashing
+            Log.e("API_ERROR", "Invalid API settings", e);
+            runOnUiThread(() -> Toast.makeText(MainActivity.this,
+                    "Invalid API settings: " + e.getMessage(), Toast.LENGTH_LONG).show());
+            return;
+        }
 
         client.newCall(request).enqueue(new Callback() {
             @Override
@@ -228,6 +238,7 @@ public class MainActivity extends AppCompatActivity {
             SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
             String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
             String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
+            String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
             JSONObject jsonBody = new JSONObject();
             try {
                 jsonBody.put("ids", jsonArray);
@@ -240,11 +251,19 @@ public class MainActivity extends AppCompatActivity {
             RequestBody requestBody = RequestBody.create(jsonBody.toString(),
                     MediaType.parse("application/json"));
 
-            Request request = new Request.Builder()
-                    .url(apiUrl + "/update")
-                    .addHeader("X-API-KEY", apiKey)
-                    .post(requestBody)
-                    .build();
+            Request request;
+            try {
+                request = new Request.Builder()
+                        .url(apiUrl + "/update")
+                        .addHeader(apiHeader, apiKey)
+                        .post(requestBody)
+                        .build();
+            } catch (IllegalArgumentException e) {
+                Log.e("SMSUpdate", "Invalid API settings", e);
+                Toast.makeText(this, "Invalid API settings, the server was not updated: " + e.getMessage(),
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
 
             client.newCall(request).enqueue(new Callback() {
                 @Override

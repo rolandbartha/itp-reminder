@@ -12,6 +12,21 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content" />
 
+    <TextView
+            android:id="@+id/label_api_header"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="API Header Name"
+            android:textSize="14sp" />
+
+    <EditText
+            android:id="@+id/editApiHeader"
+            android:hint="API Header Name (X-API-KEY)"
+            android:inputType="text|textNoSuggestions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
     <EditText
             android:id="@+id/editApiKey"
             android:hint="API Key"
