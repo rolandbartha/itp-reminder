@@ -11,7 +11,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.temporal.ChronoUnit;
+import java.time.Duration;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -52,9 +52,10 @@ public class WebUser {
                 .toList();
     }
 
-    public boolean isAccountLocked() {
+    // An automatic lock (lockTime set) ends after lockDuration; an admin lock (no lockTime) stays.
+    public boolean isAccountLocked(Duration lockDuration) {
         if (locked) {
-            if (lockTime != null && lockTime.plus(15, ChronoUnit.MINUTES).isBefore(Instant.now())) {
+            if (lockTime != null && lockTime.plus(lockDuration).isBefore(Instant.now())) {
                 locked = false;
                 failedLoginAttempts = 0;
                 failed2FAAttempts = 0;

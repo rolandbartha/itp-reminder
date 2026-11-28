@@ -74,7 +74,7 @@ public class TrafficFilter extends OncePerRequestFilter {
                     return;
                 }
                 if (user.isLocked()) {
-                    if (user.isAccountLocked()) {
+                    if (user.isAccountLocked(settingsService.getAccountLockDuration())) {
                         request.getSession().invalidate();
                         SecurityContextHolder.clearContext();
                         response.sendRedirect("/error/account-locked");

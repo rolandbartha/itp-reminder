@@ -25,7 +25,8 @@ public class SettingsInitializer implements CommandLineRunner {
                 "reminder_days", "10",
                 "api-header-name", "X-API-KEY",
                 "api-key", "your-secret-api-key",
-                "trusted_device_time", "7" // days
+                "trusted_device_time", "7", // days
+                "account_lock_minutes", "15"
         );
         if (settingsRepository.count() < defaults.size()) {
             List<String> settingKeys = settingsRepository.findAll()

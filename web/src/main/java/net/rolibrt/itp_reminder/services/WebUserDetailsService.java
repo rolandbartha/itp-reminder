@@ -14,6 +14,8 @@ public class WebUserDetailsService implements UserDetailsService {
 
     @Autowired
     private WebUserRepository repository;
+    @Autowired
+    private SettingsService settingsService;
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
@@ -26,8 +28,8 @@ public class WebUserDetailsService implements UserDetailsService {
         }
 
         WebUser user = optionalUser.get();
-        if (user.isLocked() && !user.isAccountLocked()) {
-            // The 15-minute lock has run out: isAccountLocked() cleared it, so store that
+        if (user.isLocked() && !user.isAccountLocked(settingsService.getAccountLockDuration())) {
+            // The lock time (setting account_lock_minutes) has run out: isAccountLocked() cleared it, so store that
             repository.save(user);
         }
         return User.builder()
