@@ -30,9 +30,11 @@ public class DataEntryCSV {
     private String creator;
     @ExcelProperty("Reminded")
     private boolean reminded;
+    @ExcelProperty("Details")
+    private String details;
 
     public DataEntryCSV(DataEntry entry) {
         this(entry.getId(), entry.getPhone(), entry.getTag(), entry.getDate(), entry.getDuration(),
-                entry.getCreatedBy() == null ? "" : entry.getCreatedBy().getUsername(), entry.isReminded());
+                entry.getCreatedBy() == null ? "" : entry.getCreatedBy().getUsername(), entry.isReminded(), entry.getDetails());
     }
 }

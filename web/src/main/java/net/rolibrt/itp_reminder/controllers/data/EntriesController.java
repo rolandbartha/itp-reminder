@@ -88,11 +88,15 @@ public class EntriesController {
         if (dataEntry == null) {
             dataEntry = new DataEntry();
             dataEntry.setTag(entry.getTag());
+        } else if (!entry.getDate().equals(dataEntry.getDate())) {
+            // A new inspection date starts a new reminder cycle
+            dataEntry.setReminded(false);
         }
         dataEntry.setPhone(entry.getPhone());
         dataEntry.setDate(entry.getDate());
-        dataEntry.setDuration(Math.min(24, Math.max(entry.getDuration(), 1)));
+        dataEntry.setDuration(Math.min(36, Math.max(entry.getDuration(), 1)));
         dataEntry.setCreatedBy(user);
+        dataEntry.setDetails(entry.getDetails());
         dataEntryService.save(dataEntry);
         return "redirect:/entries";
     }
@@ -135,6 +139,7 @@ public class EntriesController {
         if (!dataEntry.getTag().equals(entry.getTag())) {
             if (dataEntryService.findByTag(entry.getTag()).isPresent()) {
                 result.rejectValue("tag", "error.entry.tag", "Tag already registered!");
+                model.addAttribute("entryId", id);
                 return "entries/edit";
             }
             dataEntry.setTag(entry.getTag());
@@ -142,8 +147,9 @@ public class EntriesController {
         if (entry.getDate() != null) {
             dataEntry.setDate(entry.getDate());
         }
-        dataEntry.setDuration(Math.min(24, Math.max(entry.getDuration(), 1)));
+        dataEntry.setDuration(Math.min(36, Math.max(entry.getDuration(), 1)));
         dataEntry.setReminded(entry.isReminded());
+        dataEntry.setDetails(entry.getDetails());
         dataEntryService.save(dataEntry);
         return "redirect:/entries";
     }

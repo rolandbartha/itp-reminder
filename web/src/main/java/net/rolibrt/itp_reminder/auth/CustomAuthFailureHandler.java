@@ -6,6 +6,7 @@ import net.rolibrt.itp_reminder.repositories.WebUserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
@@ -29,7 +30,9 @@ public class CustomAuthFailureHandler implements AuthenticationFailureHandler {
             AuthenticationException exception)
             throws IOException {
         String username = request.getParameter("username"); // get username from login form
-        if (username != null) {
+        // Count only wrong passwords. Attempts on a locked or closed account must not
+        // add failures or move lockTime forward, or the lock never runs out.
+        if (username != null && exception instanceof BadCredentialsException) {
             webUserRepository.findByUsername(username).ifPresent(user -> {
                 int newFailAttempts = user.getFailedLoginAttempts() + 1;
                 user.setFailedLoginAttempts(newFailAttempts);

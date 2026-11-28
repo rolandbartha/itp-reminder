@@ -57,6 +57,7 @@ public class WebUser {
             if (lockTime != null && lockTime.plus(15, ChronoUnit.MINUTES).isBefore(Instant.now())) {
                 locked = false;
                 failedLoginAttempts = 0;
+                failed2FAAttempts = 0;
                 lockTime = null;
                 return false;
             }

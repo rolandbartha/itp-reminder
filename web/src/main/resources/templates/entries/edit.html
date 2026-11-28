@@ -73,6 +73,14 @@
                 <label class="form-check-label" for="reminded">Reminded</label>
             </div>
 
+            <div class="mb-3">
+                <label for="details" class="form-label">Details <span class="text-muted">(optional)</span></label>
+                <textarea th:field="*{details}" id="details" class="form-control" rows="3" maxlength="2000"
+                          placeholder="Notes about the vehicle, for example model, color or owner requests"
+                          th:classappend="${#fields.hasErrors('details')} ? 'is-invalid'"></textarea>
+                <div class="invalid-feedback" th:errors="*{details}"></div>
+            </div>
+
             <div class="d-flex justify-content-between">
                 <a th:href="@{/entries}" class="btn btn-secondary">Back to List</a>
                 <button type="submit" class="btn btn-primary">Save</button>

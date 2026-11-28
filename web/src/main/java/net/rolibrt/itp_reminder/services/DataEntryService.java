@@ -13,6 +13,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -55,7 +56,7 @@ public class DataEntryService {
 
     @Transactional
     public int updateSomeFieldForEntries(Set<Long> ids, boolean newValue) {
-        return dataEntryRepository.updateRemindedByIds(newValue, ids);
+        return dataEntryRepository.updateRemindedByIds(newValue, newValue ? Instant.now() : null, ids);
     }
 
     public List<DataEntry> findAll() {

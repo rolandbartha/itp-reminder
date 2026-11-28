@@ -20,15 +20,16 @@ public class WebUserDetailsService implements UserDetailsService {
         Optional<WebUser> optionalUser = repository.findByUsername(username);
 
         if (optionalUser.isEmpty()) {
-            return User.builder()
-                    .username("unknown")
-                    .password("{noop}invalid") // Or a bcrypt-encoded fake password
-                    .roles("USER") // Fake role
-                    .accountLocked(true) // Prevent access
-                    .build();
+            // DaoAuthenticationProvider turns this into BadCredentialsException, so an
+            // unknown username gets the same message as a wrong password
+            throw new UsernameNotFoundException("User not found");
         }
 
         WebUser user = optionalUser.get();
+        if (user.isLocked() && !user.isAccountLocked()) {
+            // The 15-minute lock has run out: isAccountLocked() cleared it, so store that
+            repository.save(user);
+        }
         return User.builder()
                 .username(user.getUsername())
                 .password(user.getPassword())
