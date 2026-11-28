@@ -33,8 +33,8 @@
                 android:layout_weight="1"
                 android:text="Select All"
                 android:textSize="17sp"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#2196F3" />
+                android:textColor="@color/classic_on_button"
+                android:backgroundTint="@color/classic_select" />
 
         <Button
                 android:id="@+id/button_settings"
@@ -43,8 +43,8 @@
                 android:layout_weight="1"
                 android:text="Settings"
                 android:textSize="17sp"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#eb4034" />
+                android:textColor="@color/classic_on_button"
+                android:backgroundTint="@color/classic_settings" />
 
         <Button
                 android:id="@+id/sendAllButton"
@@ -53,8 +53,8 @@
                 android:layout_weight="1"
                 android:text="Send SMS"
                 android:textSize="17sp"
-                android:textColor="#FFFFFF"
-                android:backgroundTint="#4CAF50" />
+                android:textColor="@color/classic_on_button"
+                android:backgroundTint="@color/classic_send" />
     </LinearLayout>
 
 </LinearLayout>

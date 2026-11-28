@@ -2,4 +2,13 @@
 <resources>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Classic look. values-night/colors.xml has softer variants for the dark theme. -->
+    <color name="classic_card">#FFFFFFFF</color>
+    <color name="classic_expired">#FFFF5722</color>
+    <color name="classic_select">#FF2196F3</color>
+    <color name="classic_settings">#FFEB4034</color>
+    <color name="classic_send">#FF4CAF50</color>
+    <color name="classic_test_send">#FFFF9800</color>
+    <color name="classic_on_button">#FFFFFFFF</color>
 </resources>

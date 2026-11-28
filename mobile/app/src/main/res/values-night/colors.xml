@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark theme: grey-blue surfaces and off-white text instead of pure white on black,
+         and calmer button colours, so the screen is easy on the eyes at night. -->
+    <color name="night_background">#FF0F1216</color>
+    <color name="night_surface">#FF171B21</color>
+    <color name="night_text">#FFE5E8EC</color>
+    <color name="night_muted">#FF9AA3AF</color>
+
+    <color name="classic_card">#FF1E232A</color>
+    <color name="classic_expired">#FFF2958A</color>
+    <color name="classic_select">#FF2F5DA8</color>
+    <color name="classic_settings">#FFA8433B</color>
+    <color name="classic_send">#FF2E7D46</color>
+    <color name="classic_test_send">#FFA85D17</color>
+    <color name="classic_on_button">#FFE5E8EC</color>
+</resources>
