@@ -19,6 +19,11 @@ configurations {
     }
 }
 
+// Testcontainers 1.21.2 (from Spring Boot 3.5.3) uses Docker API 1.32, which Docker 29 refuses
+// ("client version 1.32 is too old"). GitHub's runners have Docker 29. Remove this line when
+// Spring Boot brings 1.21.4 or newer.
+extra["testcontainers.version"] = "1.21.4"
+
 repositories {
     mavenCentral()
     maven("https://jitpack.io")
