@@ -12,6 +12,8 @@ val keystoreProps = Properties().apply {
     if (keystorePropsFile.exists()) keystorePropsFile.inputStream().use { load(it) }
 }
 val hasReleaseKey = keystorePropsFile.exists()
+fun keystoreProp(name: String): String =
+    requireNotNull(keystoreProps.getProperty(name)) { "$name is missing in mobile/keystore.properties" }
 
 android {
     namespace = "net.rolibrt.itp_notifier"
@@ -32,10 +34,11 @@ android {
     signingConfigs {
         if (hasReleaseKey) {
             create("release") {
-                storeFile = file(keystoreProps.getProperty("storeFile"))
-                storePassword = keystoreProps.getProperty("storePassword")
-                keyAlias = keystoreProps.getProperty("keyAlias")
-                keyPassword = keystoreProps.getProperty("keyPassword")
+                // a relative storeFile is resolved from mobile/, where keystore.properties is
+                storeFile = rootProject.file(keystoreProp("storeFile"))
+                storePassword = keystoreProp("storePassword")
+                keyAlias = keystoreProp("keyAlias")
+                keyPassword = keystoreProp("keyPassword")
             }
         }
     }
@@ -50,8 +53,18 @@ android {
             signingConfig = signingConfigs.findByName("release")
         }
         debug {
-            // With the release key, a debug APK also installs over the app on the phone
-            signingConfigs.findByName("release")?.let { signingConfig = it }
+            val releaseSigning = signingConfigs.findByName("release")
+            if (releaseSigning != null) {
+                // With the release key, a debug APK also installs over the app on the phone
+                signingConfig = releaseSigning
+            } else {
+                // Without the key, install debug builds beside the phone's app, never over it:
+                // an update with another key forces an uninstall, which deletes the app's settings
+                applicationIdSuffix = ".debug"
+                versionNameSuffix = "-debug"
+                logger.warn("mobile/keystore.properties not found: debug builds use the app id " +
+                        "net.rolibrt.itp_notifier.debug and install beside the real app")
+            }
         }
     }
     compileOptions {
@@ -62,8 +75,9 @@ android {
 
 // Stop a release build without the key, instead of producing an APK that cannot update the phone's app
 tasks.matching { it.name == "packageRelease" }.configureEach {
+    val releaseKeyPresent = hasReleaseKey // local copy: the task action must not use script state
     doFirst {
-        if (!hasReleaseKey) {
+        if (!releaseKeyPresent) {
             throw GradleException("mobile/keystore.properties is missing: the release APK must be signed " +
                     "with the app's release key (see README, 'Mobile release build').")
         }
