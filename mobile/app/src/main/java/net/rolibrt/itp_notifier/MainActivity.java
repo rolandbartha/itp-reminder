@@ -186,7 +186,10 @@ public class MainActivity extends AppCompatActivity {
                                 LocalDate.parse(obj.getString("expiry")),
                                 obj.getString("creator"),
                                 obj.getBoolean("reminded"),
-                                obj.getBoolean("expired"), false
+                                obj.getBoolean("expired"), false,
+                                // isNull: optString() would turn a JSON null into the text "null";
+                                // it is also true when an older server sends no "details" at all
+                                obj.isNull("details") ? null : obj.getString("details")
                         );
                         fetched.add(subscription);
                     }
