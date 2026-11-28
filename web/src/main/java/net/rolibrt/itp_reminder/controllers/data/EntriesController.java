@@ -96,6 +96,7 @@ public class EntriesController {
         dataEntry.setDate(entry.getDate());
         dataEntry.setDuration(Math.min(36, Math.max(entry.getDuration(), 1)));
         dataEntry.setCreatedBy(user);
+        dataEntry.setDetails(entry.getDetails());
         dataEntryService.save(dataEntry);
         return "redirect:/entries";
     }
@@ -148,6 +149,7 @@ public class EntriesController {
         }
         dataEntry.setDuration(Math.min(36, Math.max(entry.getDuration(), 1)));
         dataEntry.setReminded(entry.isReminded());
+        dataEntry.setDetails(entry.getDetails());
         dataEntryService.save(dataEntry);
         return "redirect:/entries";
     }

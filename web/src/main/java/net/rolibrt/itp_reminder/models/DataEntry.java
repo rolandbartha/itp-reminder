@@ -35,6 +35,10 @@ public class DataEntry {
     @JoinColumn(name = "created_by_id")
     private WebUser createdBy;
 
+    // Optional free-text notes about the vehicle
+    @Column(length = 2000)
+    private String details;
+
     @PostLoad
     @PostPersist
     public void applyDefaultValues() {
@@ -68,6 +72,9 @@ public class DataEntry {
 
     public boolean importCSV(DataEntryCSV csv) {
         phone = csv.getPhone();
+        if (csv.getDetails() != null) { // an empty cell or a file without the column keeps the details
+            setDetails(csv.getDetails());
+        }
         tag = csv.getTag();
         date = csv.getDate();
         duration = csv.getDuration();
@@ -75,5 +82,11 @@ public class DataEntry {
         boolean noCreator = createdBy == null;
         boolean isNewBlank = csv.getCreator() == null || csv.getCreator().isBlank();
         return noCreator != isNewBlank || !noCreator && !createdBy.getUsername().equals(csv.getCreator());
+    }
+
+    // Store blank details as null, so "has details" is a plain null check. Browsers send
+    // textarea line breaks as CRLF; store LF so the API and the export get plain line breaks.
+    public void setDetails(String details) {
+        this.details = details == null || details.isBlank() ? null : details.strip().replace("\r\n", "\n");
     }
 }

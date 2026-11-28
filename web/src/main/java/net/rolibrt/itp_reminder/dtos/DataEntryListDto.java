@@ -20,10 +20,11 @@ public class DataEntryListDto {
     private LocalDate expiry;
     private String creator;
     private boolean reminded, expired, soon;
+    private String details;
 
     public DataEntryListDto(DataEntry entry, int reminderDays) {
         this(entry.getId(), entry.getPhone(), entry.getTag(), entry.getDate(), entry.getExpiry(),
                 entry.getCreatedBy() == null ? "" : entry.getCreatedBy().getUsername(),
-                entry.isReminded(), entry.isExpired(), entry.isSoon(reminderDays));
+                entry.isReminded(), entry.isExpired(), entry.isSoon(reminderDays), entry.getDetails());
     }
 }
