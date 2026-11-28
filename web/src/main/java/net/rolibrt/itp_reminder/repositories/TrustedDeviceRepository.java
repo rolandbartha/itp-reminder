@@ -20,6 +20,7 @@ public interface TrustedDeviceRepository extends JpaRepository<TrustedDevice, Lo
     @Transactional
     void deleteByToken(String token);
 
+    @Transactional
     void deleteAllByUserId(Long userId);
 
     @Modifying
