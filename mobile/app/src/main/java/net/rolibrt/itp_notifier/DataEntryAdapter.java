@@ -20,7 +20,7 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
-        TextView idText, tagText, dateText, expiryText, phoneText;
+        TextView idText, tagText, dateText, expiryText, phoneText, detailsText;
         CheckBox checkBox;
 
         public ViewHolder(View view) {
@@ -30,6 +30,7 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
             tagText = view.findViewById(R.id.tagText);
             dateText = view.findViewById(R.id.dateText);
             expiryText = view.findViewById(R.id.expiryText);
+            detailsText = view.findViewById(R.id.detailsText);
             checkBox = view.findViewById(R.id.checkBox);
         }
 
@@ -41,6 +42,11 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
             expiryText.setText(String.format("Data expirării: %s", Utils.formatter.format(entry.getExpiry())));
             if (entry.isExpired())
                 expiryText.setTextColor(Color.parseColor("#FF5722"));
+            String details = entry.getDetails();
+            boolean hasDetails = details != null && !details.trim().isEmpty();
+            detailsText.setVisibility(hasDetails ? View.VISIBLE : View.GONE);
+            if (hasDetails)
+                detailsText.setText(String.format("Detalii: %s", details));
             checkBox.setChecked(entry.isSelected());
             checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> entry.setSelected(isChecked));
         }

@@ -20,4 +20,5 @@ public class DataEntry {
     private boolean reminded;
     private boolean expired;
     private boolean selected;
+    private String details; // optional notes from the web app, null when there are none
 }
