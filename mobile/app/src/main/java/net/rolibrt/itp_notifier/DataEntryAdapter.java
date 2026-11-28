@@ -53,6 +53,9 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
             detailsText.setVisibility(hasDetails ? View.VISIBLE : View.GONE);
             if (hasDetails)
                 detailsText.setText(context.getString(R.string.entry_details, details));
+            // Remove the listener of the vehicle this recycled row showed before: setChecked() would
+            // otherwise change that vehicle's selection
+            checkBox.setOnCheckedChangeListener(null);
             checkBox.setChecked(entry.isSelected());
             checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> entry.setSelected(isChecked));
             // The checkbox no longer fills the free width, so a tap anywhere on the row toggles it
