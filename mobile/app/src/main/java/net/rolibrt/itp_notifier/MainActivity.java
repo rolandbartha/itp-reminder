@@ -60,6 +60,9 @@ public class MainActivity extends AppCompatActivity {
     private final Queue<DataEntry> entryQueue = new LinkedList<>();
     private JSONArray jsonArray = new JSONArray();
     private boolean sendingSms = false;
+    private boolean realRun;        // mode when the send started; a change in Settings applies to the next send
+    private boolean openedSmsApp;   // the SMS app was started for the current entry
+    private boolean leftForSmsApp;  // this screen was paused after that, so the next resume is the return
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -234,6 +237,9 @@ public class MainActivity extends AppCompatActivity {
                 .forEach(entryQueue::add);
         if (entryQueue.isEmpty()) return;
         jsonArray = new JSONArray();
+        realRun = isSmsServiceOn();
+        openedSmsApp = false;
+        leftForSmsApp = false;
         sendingSms = true;
         sendNextSms();
     }
@@ -242,8 +248,9 @@ public class MainActivity extends AppCompatActivity {
         if (entryQueue.isEmpty()) {
             sendingSms = false;
             if (jsonArray.length() == 0) {
-                // Nothing was really sent (test mode), so the server must not be told anything
-                Toast.makeText(this, "Test mode: no SMS was sent and nothing was marked as reminded.",
+                // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
+                Toast.makeText(this, realRun ? "No SMS was sent."
+                                : "Test mode: no SMS was sent and nothing was marked as reminded.",
                         Toast.LENGTH_LONG).show();
                 return;
             }
@@ -298,19 +305,22 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         DataEntry entry = entryQueue.poll();
-        if (entry == null || !entry.isSelected() || entry.isReminded()) return;
+        if (entry == null || !entry.isSelected() || entry.isReminded()) {
+            sendNextSms(); // skip it (for example unchecked meanwhile) and go on with the next one
+            return;
+        }
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
-        boolean smsService = prefs.getBoolean(SettingsActivity.KEY_SMS_SERVICE, false);
         String smsText = prefs.getString(SettingsActivity.KEY_SMS_TEXT, SettingsActivity.VALUE_SMS_TEXT);
         String message = smsText
                 .replace("{TAG}", entry.getTag())
                 .replace("{DATE}", Utils.formatter.format(entry.getExpiry()));
 
-        if (smsService) {
+        if (realRun) {
             Intent intent = new Intent(Intent.ACTION_SENDTO);
             intent.setData(Uri.parse("smsto:" + entry.getPhone()));
             intent.putExtra("sms_body", message);
 
+            openedSmsApp = true;
             startActivity(intent);
             entry.setReminded(true);
             jsonArray.put(entry.getId());
@@ -342,10 +352,22 @@ public class MainActivity extends AppCompatActivity {
         super.onResume();
         showSendMode();
 
-        // Check if we were in SMS flow
-        if (sendingSms) {
+        // Back from the SMS app during a real send: go on with the next entry. Only then: a test send
+        // drives itself, and other resumes (for example after the permission dialog) must not start
+        // a second send loop.
+        if (sendingSms && realRun && leftForSmsApp) {
+            openedSmsApp = false;
+            leftForSmsApp = false;
             // Add a slight delay to avoid racing with resume
             new Handler(Looper.getMainLooper()).postDelayed(this::sendNextSms, 500);
+        }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (openedSmsApp) {
+            leftForSmsApp = true;
         }
     }
 }
