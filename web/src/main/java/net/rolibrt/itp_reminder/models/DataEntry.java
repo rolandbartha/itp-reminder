@@ -1,11 +1,13 @@
 package net.rolibrt.itp_reminder.models;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import net.rolibrt.itp_reminder.dtos.DataEntryCSV;
+import org.hibernate.annotations.Formula;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -38,6 +40,14 @@ public class DataEntry {
     // Optional free-text notes about the vehicle
     @Column(length = 2000)
     private String details;
+
+    /**
+     * The expiry day computed by the database (MariaDB), so searches can filter and sort by it.
+     * Read-only; in Java code use {@link #getExpiry()}, which is the same value.
+     */
+    @Formula("DATE_ADD(date, INTERVAL duration MONTH)")
+    @Setter(AccessLevel.NONE)
+    private LocalDate expiryDate;
 
     @PostLoad
     @PostPersist

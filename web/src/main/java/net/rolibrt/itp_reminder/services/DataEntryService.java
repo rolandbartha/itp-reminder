@@ -45,11 +45,12 @@ public class DataEntryService {
                 ? Sort.by(search.getSortBy()).ascending()
                 : Sort.by(search.getSortBy()).descending();
         Pageable pageable = PageRequest.of(safePage, safeSize, sort);
-        return dataEntryRepository.findAll(DataEntrySearchDto.filter(search), pageable);
+        return dataEntryRepository.findAll(DataEntrySearchDto.filter(search, LocalDate.now(), getReminderDays()), pageable);
     }
 
     public VehicleCounts getVehicleCounts() {
-        return dataEntryRepository.countVehicles(LocalDate.now());
+        LocalDate today = LocalDate.now();
+        return dataEntryRepository.countVehicles(today, today.plusDays(getReminderDays()));
     }
 
     public List<DataEntryListDto> getDueEntries() {

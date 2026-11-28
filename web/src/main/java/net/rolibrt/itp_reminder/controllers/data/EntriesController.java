@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import net.rolibrt.itp_reminder.dtos.DataEntryCSV;
 import net.rolibrt.itp_reminder.dtos.DataEntryDto;
+import net.rolibrt.itp_reminder.display.DisplayPreferences;
 import net.rolibrt.itp_reminder.dtos.DataEntryListDto;
 import net.rolibrt.itp_reminder.dtos.DataEntrySearchDto;
 import net.rolibrt.itp_reminder.models.*;
@@ -39,23 +40,26 @@ public class EntriesController {
     }
 
     @GetMapping("/search")
-    public String listSearchEntries(@ModelAttribute("search") DataEntrySearchDto search, Model model) {
-        int reminderDays = dataEntryService.getReminderDays();
-        Page<DataEntryListDto> page = dataEntryService.searchDataEntries(search)
-                .map(entry -> new DataEntryListDto(entry, reminderDays));
-        model.addAttribute("page", page);
-        model.addAttribute("search", search);
-        return "entries/list";
+    public String listSearchEntries(@ModelAttribute("search") DataEntrySearchDto search,
+                                    @ModelAttribute("display") DisplayPreferences display, Model model) {
+        return showList(search, display, model);
     }
 
     @GetMapping
-    public String listEntries(Model model) {
+    public String listEntries(@ModelAttribute("display") DisplayPreferences display, Model model) {
+        return showList(new DataEntrySearchDto(), display, model);
+    }
+
+    private String showList(DataEntrySearchDto search, DisplayPreferences display, Model model) {
         int reminderDays = dataEntryService.getReminderDays();
-        DataEntrySearchDto search = new DataEntrySearchDto();
         Page<DataEntryListDto> page = dataEntryService.searchDataEntries(search)
                 .map(entry -> new DataEntryListDto(entry, reminderDays));
         model.addAttribute("page", page);
         model.addAttribute("search", search);
+        if (display.clarity()) {
+            // The numbers on the status chips (All, Expiring, Expired, Valid)
+            model.addAttribute("counts", dataEntryService.getVehicleCounts());
+        }
         return "entries/list";
     }
 
