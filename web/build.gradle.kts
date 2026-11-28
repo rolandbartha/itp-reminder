@@ -81,7 +81,10 @@ tasks.bootJar {
 
 tasks.withType<Test> {
     useJUnitPlatform {
-        // ./gradlew test -PexcludeTags=integration runs only the unit tests (no Docker needed)
-        (project.findProperty("excludeTags") as String?)?.let { excludeTags(it) }
+        // ./gradlew test -PexcludeTags=integration runs only the unit tests (no Docker needed).
+        // Several tags are separated by commas: -PexcludeTags=integration,slow
+        (project.findProperty("excludeTags") as String?)
+            ?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)
+            ?.let { excludeTags(*it.toTypedArray()) }
     }
 }
