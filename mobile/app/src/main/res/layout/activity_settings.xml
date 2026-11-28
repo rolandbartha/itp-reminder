@@ -63,6 +63,40 @@
                         android:text="@string/theme_dark" />
             </com.google.android.material.button.MaterialButtonToggleGroup>
 
+            <LinearLayout
+                    android:id="@+id/languageRow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="56dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true">
+
+                <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/settings_language"
+                        android:textSize="16sp" />
+
+                <TextView
+                        android:id="@+id/languageValue"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:textColor="?attr/colorOnSurfaceVariant"
+                        android:textSize="16sp" />
+
+                <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_chevron_right"
+                        app:tint="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
             <!-- SMS -->
             <TextView
                     style="@style/SettingsSection"
@@ -79,7 +113,7 @@
                         android:layout_width="0dp"
                         android:layout_weight="1"
                         android:layout_height="wrap_content"
-                        android:text="Send real SMS (off = test mode: nothing is sent or marked as reminded)"
+                        android:text="@string/settings_sms_service"
                         android:textSize="16sp" />
 
                 <com.google.android.material.materialswitch.MaterialSwitch
@@ -91,7 +125,7 @@
 
             <EditText
                     android:id="@+id/editSmsText"
-                    android:hint="SMS Text with {TAG} and {DATE} placeholders"
+                    android:hint="@string/hint_sms_text"
                     android:inputType="textMultiLine"
                     android:minLines="3"
                     android:gravity="top|start"
@@ -153,7 +187,7 @@
 
                 <EditText
                         android:id="@+id/editApiUrl"
-                        android:hint="API Base URL (https://www.example.com/api)"
+                        android:hint="@string/hint_api_url"
                         android:inputType="textUri"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
@@ -163,19 +197,19 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="16dp"
-                        android:text="API Header Name"
+                        android:text="@string/label_api_header"
                         android:textSize="14sp" />
 
                 <EditText
                         android:id="@+id/editApiHeader"
-                        android:hint="API Header Name (X-API-KEY)"
+                        android:hint="@string/hint_api_header"
                         android:inputType="text|textNoSuggestions"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
 
                 <EditText
                         android:id="@+id/editApiKey"
-                        android:hint="API Key"
+                        android:hint="@string/hint_api_key"
                         android:inputType="text"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -194,7 +228,7 @@
 
         <Button
                 android:id="@+id/btnSaveSettings"
-                android:text="Save"
+                android:text="@string/save"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:textSize="16sp"
@@ -205,7 +239,7 @@
                 android:id="@+id/button_back"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:text="Back"
+                android:text="@string/back"
                 android:textSize="16sp"
                 android:textColor="@color/classic_on_button"
                 android:backgroundTint="@color/classic_settings" />
