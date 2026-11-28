@@ -64,11 +64,13 @@ A full-featured Spring Boot web application to manage expiring periodic technica
 
 ### Front-end libraries
 
-Bootstrap and Bootstrap Icons come from **WebJars** (see `web/build.gradle.kts`) and the app serves them under `/webjars`; there is no CDN at run time.
+Bootstrap and Bootstrap Icons come from **WebJars** (see `web/build.gradle.kts`) and the app serves them under `/webjars`; they need no CDN at run time.
+The phone field on the vehicle forms still loads intl-tel-input from the jsDelivr CDN.
 To upgrade one, change only its version in `web/build.gradle.kts`. Templates leave the version out (`@{/webjars/bootstrap/css/bootstrap.min.css}`).
 
 All pages load them through `templates/fragments.html` (`head-links` in `<head>`, the Bootstrap script in `footer`).
-Static files get a content hash in the URL and a one-year browser cache, so a changed file reaches users at once.
+Static file URLs written with `@{...}` get a content hash (`/css/style-<md5>.css`) and a one-year browser cache, so a changed file reaches users at once.
+Plain URLs without the hash still work, but browsers check them again on each use, so always link static files with `th:href`/`th:src`.
 
 ---
 

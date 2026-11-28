@@ -114,8 +114,27 @@ class StaticResourcesIT extends IntegrationTest {
     }
 
     @Test
+    void plainAssetUrlsAreCheckedAgainEachTime() throws Exception {
+        HttpResponse<String> response = fetch("/css/style.css");
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(header(response, "Cache-Control")).isEqualTo("no-cache");
+        String lastModified = header(response, "Last-Modified");
+        assertThat(lastModified).isNotBlank();
+        assertThat(send(request("/css/style.css").header("If-Modified-Since", lastModified)).statusCode()).isEqualTo(304);
+    }
+
+    @Test
     void anUnknownAssetIsNotFound() throws Exception {
         assertThat(fetch("/webjars/bootstrap/css/no-such-file.css").statusCode()).isEqualTo(404);
+    }
+
+    @Test
+    void aMissingHashedAssetIsNotCached() throws Exception {
+        HttpResponse<String> response = fetch("/css/style-0123456789abcdef0123456789abcdef.css");
+
+        assertThat(response.statusCode()).isEqualTo(404);
+        assertThat(header(response, "Cache-Control")).isEqualTo("no-store");
     }
 
     @Test

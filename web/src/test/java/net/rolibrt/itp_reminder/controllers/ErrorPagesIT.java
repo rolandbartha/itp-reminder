@@ -23,6 +23,7 @@ class ErrorPagesIT extends IntegrationTest {
 
     private static final Pattern CSRF_FIELD = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"");
     private static final Pattern SESSION_COOKIE = Pattern.compile("JSESSIONID=[^;]+");
+    private static final String HASHED_BOOTSTRAP_CSS = "/webjars/bootstrap/[^\"]+/css/bootstrap\\.min-[0-9a-f]{32}\\.css";
 
     private static String sessionCookie(HttpResponse<String> response) {
         return response.headers().allValues("Set-Cookie").stream()
@@ -69,7 +70,7 @@ class ErrorPagesIT extends IntegrationTest {
         assertThat(response.statusCode()).isEqualTo(404);
         assertThat(response.body()).contains("Page Not Found")
                 // ResourceUrlEncodingFilter also runs for error dispatches
-                .containsPattern("/webjars/bootstrap/[^\"]+/css/bootstrap\\.min-[0-9a-f]{32}\\.css");
+                .containsPattern(HASHED_BOOTSTRAP_CSS);
     }
 
     @Test
@@ -79,7 +80,9 @@ class ErrorPagesIT extends IntegrationTest {
         HttpResponse<String> response = open("/users", logIn("maria", TestData.PASSWORD));
 
         assertThat(response.statusCode()).isEqualTo(403);
-        assertThat(response.body()).contains("Access Denied");
+        assertThat(response.body()).contains("Access Denied")
+                // Spring Security forwards to this page inside its filter chain
+                .containsPattern(HASHED_BOOTSTRAP_CSS);
     }
 
     @Test
