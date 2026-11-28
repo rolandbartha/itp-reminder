@@ -28,10 +28,11 @@ jobs:
 
       # Debug builds need no signing key: without mobile/keystore.properties they get the
       # app id net.rolibrt.itp_notifier.debug. The device tests (androidTest) run locally.
-      - name: Build and run unit tests
+      # lintVitalRelease: the checks that stop a release build (it needs no signing key)
+      - name: Build, lint and run unit tests
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug testDebugUnitTest
+          ./gradlew assembleDebug lintVitalRelease testDebugUnitTest
 
       - name: Upload test report
         if: failure()
