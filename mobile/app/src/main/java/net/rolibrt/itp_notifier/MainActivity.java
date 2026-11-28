@@ -164,7 +164,7 @@ public class MainActivity extends AppCompatActivity {
                 String jsonString = response.body().string();
                 try {
                     JSONArray jsonArray = new JSONArray(jsonString);
-                    dataEntryList.clear();
+                    List<DataEntry> fetched = new ArrayList<>(jsonArray.length());
 
                     for (int i = 0; i < jsonArray.length(); i++) {
                         JSONObject obj = jsonArray.getJSONObject(i);
@@ -178,9 +178,14 @@ public class MainActivity extends AppCompatActivity {
                                 obj.getBoolean("reminded"),
                                 obj.getBoolean("expired"), false
                         );
-                        dataEntryList.add(subscription);
+                        fetched.add(subscription);
                     }
-                    runOnUiThread(() -> setSelected(false, true));
+                    // Change the adapter's list only on the UI thread
+                    runOnUiThread(() -> {
+                        dataEntryList.clear();
+                        dataEntryList.addAll(fetched);
+                        setSelected(false, true);
+                    });
                 } catch (JSONException e) {
                     Log.e("TEST", "Parse error", e);
                     runOnUiThread(() ->
