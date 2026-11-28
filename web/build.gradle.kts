@@ -58,9 +58,10 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test") {
         exclude(group = "org.springframework.boot", module = "spring-boot-starter-logging")
     }
-    testImplementation("com.h2database:h2:2.2.220")
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.springframework.security:spring-security-test")
+    testImplementation("org.testcontainers:junit-jupiter")
+    testImplementation("org.testcontainers:mariadb")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -69,5 +70,8 @@ tasks.bootJar {
 }
 
 tasks.withType<Test> {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        // ./gradlew test -PexcludeTags=integration runs only the unit tests (no Docker needed)
+        (project.findProperty("excludeTags") as String?)?.let { excludeTags(it) }
+    }
 }
