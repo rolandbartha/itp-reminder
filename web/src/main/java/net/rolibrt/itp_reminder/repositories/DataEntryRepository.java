@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -28,6 +29,10 @@ public interface DataEntryRepository extends JpaRepository<DataEntry, Long>, Jpa
     List<DataEntry> findDue(@Param("reminderDays") int reminderDays);
 
     @Modifying
-    @Query("UPDATE DataEntry d SET d.reminded = :newValue WHERE d.id IN :ids")
-    int updateRemindedByIds(@Param("newValue") boolean newValue, @Param("ids") Set<Long> ids);
+    // Bulk update skips DataEntry.setReminded, so it sets remindedAt itself. Rows that already
+    // have the new value are left alone, so a repeated call keeps the first reminder time.
+    @Query("UPDATE DataEntry d SET d.reminded = :newValue, d.remindedAt = :remindedAt " +
+            "WHERE d.id IN :ids AND d.reminded <> :newValue")
+    int updateRemindedByIds(@Param("newValue") boolean newValue, @Param("remindedAt") Instant remindedAt,
+                            @Param("ids") Set<Long> ids);
 }
