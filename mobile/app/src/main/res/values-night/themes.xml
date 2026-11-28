@@ -1,14 +1,14 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme, dark. -->
     <style name="Base.Theme.ITPNotifier" parent="Theme.Material3.DayNight.NoActionBar">
-        <item name="android:colorBackground">@color/night_background</item>
-        <item name="colorSurface">@color/night_surface</item>
-        <item name="colorOnBackground">@color/night_text</item>
-        <item name="colorOnSurface">@color/night_text</item>
-        <item name="colorOnSurfaceVariant">@color/night_muted</item>
-        <item name="android:textColorPrimary">@color/night_text</item>
-        <item name="android:textColorSecondary">@color/night_muted</item>
-        <item name="android:statusBarColor">@color/night_background</item>
-        <item name="android:navigationBarColor">@color/night_background</item>
+        <item name="android:colorBackground">@color/dark_background</item>
+        <item name="colorSurface">@color/dark_surface</item>
+        <item name="colorOnBackground">@color/dark_text</item>
+        <item name="colorOnSurface">@color/dark_text</item>
+        <item name="colorOnSurfaceVariant">@color/dark_muted</item>
+        <item name="android:textColorPrimary">@color/dark_text</item>
+        <item name="android:textColorSecondary">@color/dark_muted</item>
+        <item name="android:statusBarColor">@color/dark_background</item>
+        <item name="android:navigationBarColor">@color/dark_background</item>
     </style>
 </resources>

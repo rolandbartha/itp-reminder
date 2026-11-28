@@ -3,6 +3,12 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
+    <!-- Dark theme surfaces and text (values-night/themes.xml) -->
+    <color name="dark_background">#FF0F1216</color>
+    <color name="dark_surface">#FF171B21</color>
+    <color name="dark_text">#FFE5E8EC</color>
+    <color name="dark_muted">#FF9AA3AF</color>
+
     <!-- Classic look. values-night/colors.xml has softer variants for the dark theme. -->
     <color name="classic_card">#FFFFFFFF</color>
     <color name="classic_expired">#FFFF5722</color>
