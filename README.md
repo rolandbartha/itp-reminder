@@ -41,7 +41,8 @@ A full-featured Spring Boot web application to manage expiring periodic technica
   - *Custom SMS* message with placeholders
   - Manual *SMS reminders* using default SMS manager (updates 🖥️ Web App upon sending)
 - 🎨 **UI**
-  - Modern navigation & layout
+  - *New design* (Clarity) with days left, filters (all / today / this week) and a **Call** button per vehicle; Settings → *New design* off returns to the classic look
+  - *Light, dark or system theme* and *English, Română, Magyar* (the phone's language by default), chosen in Settings
   - *Refresh gesture* to update entries (**swipe down**)
 
 ---
