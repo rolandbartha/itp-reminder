@@ -1,5 +1,6 @@
 package net.rolibrt.itp_reminder.services;
 
+import net.rolibrt.itp_reminder.dtos.VehicleCounts;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
 import net.rolibrt.itp_reminder.support.IntegrationTest;
@@ -7,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +38,30 @@ class DataEntryServiceIT extends IntegrationTest {
         assertThat(reload(fresh).isReminded()).isTrue();
         assertThat(reload(fresh).getRemindedAt()).isNotNull();
         assertThat(reload(reminded).getRemindedAt()).isEqualTo(firstReminder);
+    }
+
+    @Test
+    void theHomeCountsUseTheExpiryDay() {
+        data.entryExpiringIn("EXPIRED", -1, true);
+        data.entryExpiringIn("TODAY", 0, false);
+        data.entryExpiringIn("IN-7-DAYS", 7, false);
+        data.entryExpiringIn("IN-8-DAYS", 8, false);
+        data.entry("IN-3-YEARS", LocalDate.now(), 36, false);
+
+        VehicleCounts counts = service.getVehicleCounts();
+
+        assertThat(counts.getTotal()).isEqualTo(5);
+        assertThat(counts.getExpired()).isEqualTo(1);
+        assertThat(counts.getExpiringThisWeek()).isEqualTo(2);
+    }
+
+    @Test
+    void theHomeCountsAreZeroWithoutVehicles() {
+        VehicleCounts counts = service.getVehicleCounts();
+
+        assertThat(counts.getTotal()).isZero();
+        assertThat(counts.getExpired()).isZero();
+        assertThat(counts.getExpiringThisWeek()).isZero();
     }
 
     @Test

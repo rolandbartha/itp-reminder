@@ -3,6 +3,7 @@ package net.rolibrt.itp_reminder.services;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.dtos.DataEntryListDto;
 import net.rolibrt.itp_reminder.dtos.DataEntrySearchDto;
+import net.rolibrt.itp_reminder.dtos.VehicleCounts;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -45,6 +46,10 @@ public class DataEntryService {
                 : Sort.by(search.getSortBy()).descending();
         Pageable pageable = PageRequest.of(safePage, safeSize, sort);
         return dataEntryRepository.findAll(DataEntrySearchDto.filter(search), pageable);
+    }
+
+    public VehicleCounts getVehicleCounts() {
+        return dataEntryRepository.countVehicles(LocalDate.now());
     }
 
     public List<DataEntryListDto> getDueEntries() {

@@ -1,5 +1,6 @@
 package net.rolibrt.itp_reminder.repositories;
 
+import net.rolibrt.itp_reminder.dtos.VehicleCounts;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.models.WebUser;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -27,6 +28,18 @@ public interface DataEntryRepository extends JpaRepository<DataEntry, Long>, Jpa
             "DATE_SUB(DATE_ADD(date, INTERVAL duration MONTH), INTERVAL :reminderDays DAY) <= CURDATE()",
             nativeQuery = true)
     List<DataEntry> findDue(@Param("reminderDays") int reminderDays);
+
+    /**
+     * All counts for the Home cards in one pass over the table. Expiry = date + duration months, as in
+     * DataEntry. "today" comes from Java, so the counts agree with the days-left pills, also when the
+     * database clock is in another time zone.
+     */
+    @Query(value = "SELECT COUNT(*) AS total, " +
+            "CAST(COALESCE(SUM(DATE_ADD(date, INTERVAL duration MONTH) < :today), 0) AS SIGNED) AS expired, " +
+            "CAST(COALESCE(SUM(DATE_ADD(date, INTERVAL duration MONTH) BETWEEN :today " +
+            "AND DATE_ADD(:today, INTERVAL 7 DAY)), 0) AS SIGNED) AS expiringThisWeek " +
+            "FROM data_entry", nativeQuery = true)
+    VehicleCounts countVehicles(@Param("today") LocalDate today);
 
     @Modifying
     // Bulk update skips DataEntry.setReminded, so it sets remindedAt itself. Rows that already
