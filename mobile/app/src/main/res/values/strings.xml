@@ -63,4 +63,36 @@
     <string name="fill_all_fields">Please fill all fields</string>
     <string name="invalid_header_name">The API header name may only contain letters, digits and - _ . (no spaces)</string>
     <string name="settings_saved">Settings saved!</string>
+
+    <!-- New design (Clarity) -->
+    <string name="clarity_title">To remind</string>
+    <string name="clarity_empty">Nothing to remind right now.</string>
+    <string name="filter_all">All %d</string>
+    <string name="filter_today">Today %d</string>
+    <string name="filter_week">This week %d</string>
+    <string name="days_today">Today</string>
+    <plurals name="days_left">
+        <item quantity="one">%d day</item>
+        <item quantity="other">%d days</item>
+    </plurals>
+    <plurals name="expired_days_ago">
+        <item quantity="one">Expired %d day ago</item>
+        <item quantity="other">Expired %d days ago</item>
+    </plurals>
+    <string name="expires_on">expires %s</string>
+    <string name="call">Call</string>
+    <string name="call_vehicle">Call %s</string>
+    <string name="select_vehicle">Select %s</string>
+    <string name="no_dialer">No phone app found</string>
+    <string name="send_sms_count">Send SMS (%d)</string>
+    <string name="test_send_count">Test send (%d)</string>
+    <plurals name="sheet_title">
+        <item quantity="one">Send %d reminder?</item>
+        <item quantity="other">Send %d reminders?</item>
+    </plurals>
+    <string name="sheet_more">+ %d more</string>
+    <string name="sheet_info_real">The SMS app opens for each vehicle. The vehicles are marked after you come back.</string>
+    <string name="sheet_info_test">Test mode: no SMS is sent and no vehicle is marked as reminded.</string>
+    <string name="settings_new_design">New design</string>
+    <string name="settings_new_design_hint">Off = the classic look of the app</string>
 </resources>

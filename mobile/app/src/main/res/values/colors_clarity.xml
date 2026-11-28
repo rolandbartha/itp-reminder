@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Clarity palette, light. values-night/colors_clarity.xml has the dark variant. -->
+    <color name="clarity_bg">#FFF5F6F8</color>
+    <color name="clarity_surface">#FFFFFFFF</color>
+    <color name="clarity_surface2">#FFF0F2F5</color>
+    <color name="clarity_border">#FFE2E5EA</color>
+    <color name="clarity_text">#FF14171C</color>
+    <color name="clarity_muted">#FF5A6371</color>
+    <color name="clarity_accent">#FF2457D6</color>
+    <color name="clarity_accent_text">#FFFFFFFF</color>
+    <color name="clarity_accent_soft">#FFE8EEFC</color>
+    <color name="clarity_danger">#FFB42318</color>
+    <color name="clarity_danger_soft">#FFFDECEA</color>
+    <color name="clarity_warn">#FF8A5300</color>
+    <color name="clarity_warn_soft">#FFFFF3D6</color>
+    <color name="clarity_test">#FFB54708</color>
+    <color name="clarity_test_text">#FFFFFFFF</color>
+    <color name="clarity_test_soft">#FFFFEFD6</color>
+    <color name="clarity_test_ink">#FF8A3A00</color>
+    <color name="clarity_info">#FF1D47B0</color>
+    <color name="clarity_info_soft">#FFE8EEFC</color>
+</resources>

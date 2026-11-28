@@ -3,7 +3,43 @@
     <style name="Base.Theme.ITPNotifier" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Dark status bar icons, so they stay visible on the light background -->
         <item name="android:windowLightStatusBar">true</item>
+        <item name="settingsSaveColor">@color/classic_send</item>
+        <item name="settingsOnSaveColor">@color/classic_on_button</item>
+        <item name="settingsBackColor">@color/classic_settings</item>
+        <item name="settingsOnBackColor">@color/classic_on_button</item>
     </style>
 
     <style name="Theme.ITPNotifier" parent="Base.Theme.ITPNotifier" />
+
+    <!-- The new design ("Clarity"). The colours come from colors_clarity.xml, which has a night
+         variant, so this one style serves the light and the dark theme. -->
+    <style name="Theme.ITPNotifier.Clarity" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:colorBackground">@color/clarity_bg</item>
+        <item name="colorSurface">@color/clarity_surface</item>
+        <item name="colorSurfaceContainerLow">@color/clarity_surface</item>
+        <item name="colorSurfaceContainer">@color/clarity_surface2</item>
+        <item name="colorSurfaceContainerHigh">@color/clarity_surface</item>
+        <item name="colorSurfaceContainerHighest">@color/clarity_surface2</item>
+        <item name="colorOnBackground">@color/clarity_text</item>
+        <item name="colorOnSurface">@color/clarity_text</item>
+        <item name="colorOnSurfaceVariant">@color/clarity_muted</item>
+        <item name="colorOutline">@color/clarity_border</item>
+        <item name="colorOutlineVariant">@color/clarity_border</item>
+        <item name="colorPrimary">@color/clarity_accent</item>
+        <item name="colorOnPrimary">@color/clarity_accent_text</item>
+        <item name="colorPrimaryContainer">@color/clarity_accent_soft</item>
+        <item name="colorOnPrimaryContainer">@color/clarity_info</item>
+        <item name="colorSecondaryContainer">@color/clarity_accent_soft</item>
+        <item name="colorOnSecondaryContainer">@color/clarity_info</item>
+        <item name="colorError">@color/clarity_danger</item>
+        <item name="android:textColorPrimary">@color/clarity_text</item>
+        <item name="android:textColorSecondary">@color/clarity_muted</item>
+        <item name="android:statusBarColor">@color/clarity_bg</item>
+        <item name="android:navigationBarColor">@color/clarity_surface</item>
+        <item name="android:windowLightStatusBar">@bool/clarity_light_bars</item>
+        <item name="settingsSaveColor">@color/clarity_accent</item>
+        <item name="settingsOnSaveColor">@color/clarity_accent_text</item>
+        <item name="settingsBackColor">@color/clarity_surface2</item>
+        <item name="settingsOnBackColor">@color/clarity_text</item>
+    </style>
 </resources>

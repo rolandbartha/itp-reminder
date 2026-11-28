@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Clarity palette, dark: soft contrast, no pure white or black -->
+    <color name="clarity_bg">#FF0F1216</color>
+    <color name="clarity_surface">#FF171B21</color>
+    <color name="clarity_surface2">#FF1E232A</color>
+    <color name="clarity_border">#FF2B313A</color>
+    <color name="clarity_text">#FFE5E8EC</color>
+    <color name="clarity_muted">#FF9AA3AF</color>
+    <color name="clarity_accent">#FF7BA2FF</color>
+    <color name="clarity_accent_text">#FF0F1216</color>
+    <color name="clarity_accent_soft">#FF1E2A44</color>
+    <color name="clarity_danger">#FFF2958A</color>
+    <color name="clarity_danger_soft">#FF3A1F1D</color>
+    <color name="clarity_warn">#FFF1C27A</color>
+    <color name="clarity_warn_soft">#FF3A2F1A</color>
+    <color name="clarity_test">#FFF5A35C</color>
+    <color name="clarity_test_text">#FF1A1206</color>
+    <color name="clarity_test_soft">#FF3A2716</color>
+    <color name="clarity_test_ink">#FFF8C08A</color>
+    <color name="clarity_info">#FFA9C1FF</color>
+    <color name="clarity_info_soft">#FF1E2A44</color>
+</resources>
