@@ -1,0 +1,58 @@
+<resources>
+    <!-- Main screen -->
+    <string name="select_all">Összes kijelölése</string>
+    <string name="deselect_all">Kijelölés törlése</string>
+    <string name="settings">Beállítások</string>
+    <string name="send_sms">SMS küldése</string>
+    <string name="test_send">Teszt küldés</string>
+    <string name="select_at_least_one">Jelöljön ki legalább egy járművet.</string>
+    <string name="send_dialog_title">SMS küldése</string>
+    <plurals name="send_dialog_message">
+        <item quantity="one">Biztosan elküldi az SMS-t %d járműnek?</item>
+        <item quantity="other">Biztosan elküldi az SMS-t %d járműnek?</item>
+    </plurals>
+    <string name="send_dialog_test_mode">TESZT MÓD: nem megy ki SMS, és semmi sem lesz emlékeztetettként megjelölve.</string>
+    <string name="yes">Igen</string>
+    <string name="cancel">Mégse</string>
+    <string name="error_invalid_api_settings">Érvénytelen API-beállítások: %s</string>
+    <string name="error_fetch_failed">A járművek betöltése nem sikerült: %s</string>
+    <string name="error_server">Szerverhiba</string>
+    <string name="error_parse">A szerver válasza nem olvasható</string>
+    <string name="sms_permission_denied">Az SMS-engedély megtagadva</string>
+    <string name="no_sms_sent">Nem ment ki SMS.</string>
+    <string name="test_mode_nothing_sent">Teszt mód: nem ment ki SMS, és semmi sem lett emlékeztetettként megjelölve.</string>
+    <string name="all_sms_handled">Minden SMS feldolgozva.</string>
+    <string name="error_json">A JSON-átalakítás nem sikerült!</string>
+    <string name="error_invalid_api_settings_update">Érvénytelen API-beállítások, a szerver nem frissült: %s</string>
+    <string name="test_mode_not_sent_to">Teszt mód, nem ment SMS ide: %s</string>
+
+    <!-- Vehicle row (classic look) -->
+    <string name="entry_id">Azonosító: %s</string>
+    <string name="entry_phone">Telefon: %s</string>
+    <string name="entry_inspected">Vizsga dátuma: %s</string>
+    <string name="entry_expires">Lejárat: %s</string>
+    <string name="entry_details">Részletek: %s</string>
+
+    <!-- Settings -->
+    <string name="settings_section_display">Megjelenés</string>
+    <string name="settings_theme">Téma</string>
+    <string name="theme_system">Rendszer</string>
+    <string name="theme_light">Világos</string>
+    <string name="theme_dark">Sötét</string>
+    <string name="settings_language">Nyelv</string>
+    <string name="language_system">Rendszer nyelve</string>
+    <string name="settings_section_sms">SMS</string>
+    <string name="settings_sms_service">Valódi SMS küldése (kikapcsolva = teszt mód: semmi sem megy ki, és semmi sem lesz megjelölve)</string>
+    <string name="hint_sms_text">SMS-szöveg {TAG} és {DATE} helyőrzőkkel</string>
+    <string name="settings_section_connection">Kapcsolat</string>
+    <string name="settings_connection_title">Szerver és API-kulcs</string>
+    <string name="hint_api_url">API-cím (https://www.example.com/api)</string>
+    <string name="label_api_header">API-fejléc neve</string>
+    <string name="hint_api_header">API-fejléc neve (X-API-KEY)</string>
+    <string name="hint_api_key">API-kulcs</string>
+    <string name="save">Mentés</string>
+    <string name="back">Vissza</string>
+    <string name="fill_all_fields">Töltse ki az összes mezőt</string>
+    <string name="invalid_header_name">Az API-fejléc neve csak betűket, számjegyeket és - _ . jeleket tartalmazhat (szóköz nélkül)</string>
+    <string name="settings_saved">Beállítások mentve!</string>
+</resources>

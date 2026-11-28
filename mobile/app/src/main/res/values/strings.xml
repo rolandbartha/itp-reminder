@@ -1,13 +1,66 @@
 <resources>
-    <string name="app_name">ITPNotifier</string>
+    <!-- English is the default. values-ro and values-hu must have the same names and placeholders
+         (StringResourcesTest checks it). -->
+    <string name="app_name" translatable="false">ITPNotifier</string>
 
+    <!-- Main screen -->
+    <string name="select_all">Select all</string>
+    <string name="deselect_all">Deselect all</string>
+    <string name="settings">Settings</string>
+    <string name="send_sms">Send SMS</string>
+    <string name="test_send">Test send</string>
+    <string name="select_at_least_one">Select at least one vehicle.</string>
+    <string name="send_dialog_title">Send SMS</string>
+    <plurals name="send_dialog_message">
+        <item quantity="one">Send an SMS to the %d selected vehicle?</item>
+        <item quantity="other">Send an SMS to all %d selected vehicles?</item>
+    </plurals>
+    <string name="send_dialog_test_mode">TEST MODE: no SMS will be sent and nothing will be marked as reminded.</string>
+    <string name="yes">Yes</string>
+    <string name="cancel">Cancel</string>
+    <string name="error_invalid_api_settings">Invalid API settings: %s</string>
+    <string name="error_fetch_failed">Could not load the vehicles: %s</string>
+    <string name="error_server">Server error</string>
+    <string name="error_parse">The server answer could not be read</string>
+    <string name="sms_permission_denied">SMS permission denied</string>
+    <string name="no_sms_sent">No SMS was sent.</string>
+    <string name="test_mode_nothing_sent">Test mode: no SMS was sent and nothing was marked as reminded.</string>
+    <string name="all_sms_handled">All SMS messages handled.</string>
+    <string name="error_json">Failed to convert to JSON!</string>
+    <string name="error_invalid_api_settings_update">Invalid API settings, the server was not updated: %s</string>
+    <string name="test_mode_not_sent_to">Test mode, no SMS sent to %s</string>
+
+    <!-- Vehicle row (classic look) -->
+    <string name="entry_id">Id: %s</string>
+    <string name="entry_phone">Phone: %s</string>
+    <string name="entry_inspected">Inspection date: %s</string>
+    <string name="entry_expires">Expiry date: %s</string>
+    <string name="entry_details">Details: %s</string>
+
+    <!-- Settings -->
     <string name="settings_section_display">Display</string>
     <string name="settings_theme">Theme</string>
     <string name="theme_system">System</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System default</string>
+    <string name="language_english" translatable="false">English</string>
+    <string name="language_romanian" translatable="false">Română</string>
+    <string name="language_hungarian" translatable="false">Magyar</string>
     <string name="settings_section_sms">SMS</string>
+    <string name="settings_sms_service">Send real SMS (off = test mode: nothing is sent or marked as reminded)</string>
+    <string name="hint_sms_text">SMS text with {TAG} and {DATE} placeholders</string>
     <string name="settings_section_connection">Connection</string>
     <string name="settings_connection_title">Server and API key</string>
-    <string name="settings_connection_summary">%1$s · %2$s</string>
+    <string name="settings_connection_summary" translatable="false">%1$s · %2$s</string>
+    <string name="hint_api_url">API base URL (https://www.example.com/api)</string>
+    <string name="label_api_header">API header name</string>
+    <string name="hint_api_header">API header name (X-API-KEY)</string>
+    <string name="hint_api_key">API key</string>
+    <string name="save">Save</string>
+    <string name="back">Back</string>
+    <string name="fill_all_fields">Please fill all fields</string>
+    <string name="invalid_header_name">The API header name may only contain letters, digits and - _ . (no spaces)</string>
+    <string name="settings_saved">Settings saved!</string>
 </resources>

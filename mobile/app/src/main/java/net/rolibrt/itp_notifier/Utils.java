@@ -1,16 +1,42 @@
 package net.rolibrt.itp_notifier;
 
+import android.content.Context;
+import android.content.res.Configuration;
+import android.content.res.Resources;
+
+import androidx.core.os.ConfigurationCompat;
+
 import java.net.URI;
 import java.time.format.DateTimeFormatter;
 import java.time.format.FormatStyle;
 import java.util.Locale;
 
-public class Utils {
+public final class Utils {
 
-    public static DateTimeFormatter formatter;
+    private Utils() {
+    }
 
-    static {
-        formatter = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(Locale.getDefault());
+    /** Medium date format of a language, for example "2 dec. 2026" in Romanian. */
+    public static DateTimeFormatter dateFormatter(Locale locale) {
+        return DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale);
+    }
+
+    /** Dates on screen, in the app's language. */
+    public static DateTimeFormatter screenDates(Context context) {
+        return dateFormatter(firstLocale(context.getResources().getConfiguration()));
+    }
+
+    /**
+     * Dates in the SMS text, in the phone's own language, as before. The customer gets the same SMS
+     * whatever language the app uses.
+     */
+    public static DateTimeFormatter smsDates() {
+        return dateFormatter(firstLocale(Resources.getSystem().getConfiguration()));
+    }
+
+    private static Locale firstLocale(Configuration configuration) {
+        Locale locale = ConfigurationCompat.getLocales(configuration).get(0);
+        return locale != null ? locale : Locale.getDefault();
     }
 
     /** The host of the API address, for a short summary ("itp.example.ro"); the whole text if it has no host. */

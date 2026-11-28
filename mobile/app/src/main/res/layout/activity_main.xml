@@ -31,7 +31,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Select All"
+                android:text="@string/select_all"
                 android:textSize="17sp"
                 android:textColor="@color/classic_on_button"
                 android:backgroundTint="@color/classic_select" />
@@ -41,7 +41,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Settings"
+                android:text="@string/settings"
                 android:textSize="17sp"
                 android:textColor="@color/classic_on_button"
                 android:backgroundTint="@color/classic_settings" />
@@ -51,7 +51,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Send SMS"
+                android:text="@string/send_sms"
                 android:textSize="17sp"
                 android:textColor="@color/classic_on_button"
                 android:backgroundTint="@color/classic_send" />
