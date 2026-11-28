@@ -63,6 +63,13 @@ public class SettingsActivity extends AppCompatActivity {
                 Toast.makeText(this, "Please fill all fields", Toast.LENGTH_SHORT).show();
                 return;
             }
+            // OkHttp accepts only HTTP token characters in a header name. Any other character
+            // makes every request throw, and the app would crash on each start.
+            if (!apiHeader.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")) {
+                Toast.makeText(this, "The API header name may only contain letters, digits and - _ . (no spaces)",
+                        Toast.LENGTH_LONG).show();
+                return;
+            }
 
             prefs.edit()
                     .putString(KEY_API_URL, apiUrl)
