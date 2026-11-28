@@ -58,6 +58,10 @@ public class TestData {
         settingsInitializer.run();
     }
 
+    public WebUser admin() {
+        return users.findByUsername(ADMIN).orElseThrow();
+    }
+
     /** A user with the password {@link #PASSWORD}. */
     public WebUser user(String username, Role... roles) {
         WebUser user = new WebUser();
