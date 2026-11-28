@@ -88,6 +88,9 @@ public class EntriesController {
         if (dataEntry == null) {
             dataEntry = new DataEntry();
             dataEntry.setTag(entry.getTag());
+        } else if (!entry.getDate().equals(dataEntry.getDate())) {
+            // A new inspection date starts a new reminder cycle
+            dataEntry.setReminded(false);
         }
         dataEntry.setPhone(entry.getPhone());
         dataEntry.setDate(entry.getDate());
