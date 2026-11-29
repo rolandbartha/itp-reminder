@@ -226,7 +226,11 @@ public class MainScreenTest {
     // --- waiting (the list loads over HTTP in the background, which Espresso does not see)
 
     private static void eventually(Runnable assertion) {
-        long end = SystemClock.uptimeMillis() + 10_000;
+        eventually(assertion, 10_000);
+    }
+
+    private static void eventually(Runnable assertion, long millis) {
+        long end = SystemClock.uptimeMillis() + millis;
         while (true) {
             try {
                 assertion.run();
@@ -880,7 +884,9 @@ public class MainScreenTest {
         });
 
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
-            eventually(() -> assertTrue("the message, in " + toasts, toasts.stream().anyMatch(text -> text.contains(expected))));
+            // Toasts of earlier tests can still wait in the queue (3.5 s each): a longer wait
+            eventually(() -> assertTrue("the message, in " + toasts, toasts.stream().anyMatch(text -> text.contains(expected))),
+                    30_000);
             RecordedRequest update = waitForPost(10_000);
             assertNotNull("the waiting mark goes out", update);
             assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
