@@ -43,7 +43,10 @@ class MessageFormatsTest {
             "ro | expiry.expiredDaysAgo   | 13 | Expirat de 13 zile",
             "hu | expiry.daysLeft         | 4  | 4 nap",
             "hu | expiry.monthsLeft       | 7  | 7 hónap",
-            "hu | expiry.expiredDaysAgo   | 3  | Lejárt 3 napja"})
+            "hu | expiry.expiredDaysAgo   | 3  | Lejárt 3 napja",
+            "en | twofa.trustDevice       | 0  | Trust this device for 0 days",
+            "en | twofa.trustDevice       | 7  | Trust this device for 7 days",
+            "ro | twofa.trustDevice       | 7  | Ai încredere în acest dispozitiv pentru 7 zile"})
     void daysAndMonthsUseTheRightPluralForm(String language, String key, long number, String expected) {
         assertThat(text(language, key, number)).isEqualTo(expected);
     }

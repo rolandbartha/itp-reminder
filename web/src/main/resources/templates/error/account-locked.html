@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title>Account Locked</title>
+    <title th:text="#{error.locked.title}">Account Locked</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
@@ -11,10 +11,10 @@
 
 <main>
     <div class="container text-center mt-5">
-        <h1 class="display-4 text-secondary">Account Locked</h1>
-        <p class="lead">Your account has been locked due to suspicious activity. Please contact support for more
+        <h1 class="display-4 text-secondary" th:text="#{error.locked.title}">Account Locked</h1>
+        <p class="lead" th:text="#{error.locked.text}">Your account has been locked due to suspicious activity. Please contact support for more
             information.</p>
-        <a th:href="@{/login}" class="btn btn-primary">Go to Login</a>
+        <a th:href="@{/login}" class="btn btn-primary" th:text="#{common.goLogin}">Go to Login</a>
     </div>
 </main>
 

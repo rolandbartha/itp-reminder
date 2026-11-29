@@ -23,6 +23,9 @@ public class LocaleConfig {
         resolver.setCookieHttpOnly(true);
         resolver.setCookieSecure(appVariables.isProduction());
         resolver.setDefaultLocaleFunction(SupportedLocales::fromBrowser);
+        // "lang" is a common cookie name: a value that does not parse (for example from another app
+        // on the same host) must fall back to the browser language, not break every page.
+        resolver.setRejectInvalidCookies(false);
         return resolver;
     }
 }

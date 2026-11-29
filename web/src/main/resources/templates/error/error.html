@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title>Error</title>
+    <title th:text="#{error.generic.pageTitle}">Error</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
@@ -13,9 +13,9 @@
 
 <main>
     <div class="container text-center mt-5">
-        <h1 class="display-4 text-danger">Something Went Wrong</h1>
-        <p class="lead">The request could not be completed<span th:if="${status}" th:text="' (error ' + ${status} + ')'"></span>. Please try again.</p>
-        <a th:href="@{/home}" class="btn btn-primary">Go to Home</a>
+        <h1 class="display-4 text-danger" th:text="#{error.generic.title}">Something Went Wrong</h1>
+        <p class="lead" th:text="${status} ? #{error.generic.textWithStatus(${status})} : #{error.generic.text}">The request could not be completed. Please try again.</p>
+        <a th:href="@{/home}" class="btn btn-primary" th:text="#{common.goHome}">Go to Home</a>
     </div>
 </main>
 

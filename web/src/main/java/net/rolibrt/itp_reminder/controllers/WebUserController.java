@@ -65,21 +65,21 @@ public class WebUserController {
     public String addUser(@ModelAttribute("user") @Valid WebUserDto user,
                           BindingResult result, Model model, Principal principal) {
         if (user.getPassword() == null || user.getPassword().isBlank()) {
-            result.rejectValue("password", "error.user", "A password is required.");
+            result.rejectValue("password", "user.password.required", "A password is required.");
         } else if (PasswordValidator.isWeakPassword(user.getPassword())) {
-            result.rejectValue("password", "error.user", "Password is too weak.");
+            result.rejectValue("password", "user.password.weak", "Password is too weak.");
         }
         if (user.getEmail() == null || user.getEmail().isBlank()) {
-            result.rejectValue("email", "error.user", "An email is required.");
+            result.rejectValue("email", "user.email.required", "An email is required.");
         } else if (webUserService.findByEmail(user.getEmail()).isPresent()) {
-            result.rejectValue("email", "error.user", "Email already taken!");
+            result.rejectValue("email", "user.email.taken", "Email already taken!");
         }
         if (user.getUsername() != null && !user.getUsername().isBlank()) {
             if (webUserService.findByUsername(user.getUsername()).isPresent()) {
-                result.rejectValue("username", "error.user", "Username already taken!");
+                result.rejectValue("username", "user.username.taken", "Username already taken!");
             }
         } else {
-            result.rejectValue("username", "error.user", "Username must be provided!");
+            result.rejectValue("username", "user.username.required", "Username must be provided!");
         }
         model.addAttribute("roles", List.of(Role.values()));
         if (result.hasErrors()) {
@@ -136,7 +136,7 @@ public class WebUserController {
                              @ModelAttribute("user") @Valid WebUserDto user,
                              BindingResult result, Model model, Principal principal) {
         if (user.getPassword() != null && !user.getPassword().isBlank() && PasswordValidator.isWeakPassword(user.getPassword())) {
-            result.rejectValue("password", "error.user.password", "Password is too weak.");
+            result.rejectValue("password", "user.password.weak", "Password is too weak.");
         }
         model.addAttribute("roles", List.of(Role.values()));
         if (result.hasErrors()) {
@@ -161,7 +161,7 @@ public class WebUserController {
         if (user.getUsername() != null && !user.getUsername().isBlank()) {
             if (webUser.getUsername() == null || !webUser.getUsername().equals(user.getUsername())) {
                 if (webUserService.findByUsername(user.getUsername()).isPresent()) {
-                    result.rejectValue("username", "error.user.username", "Username already taken!");
+                    result.rejectValue("username", "user.username.taken", "Username already taken!");
                     model.addAttribute("user", user);
                     model.addAttribute("userId", id);
                     return "users/edit";
@@ -172,7 +172,7 @@ public class WebUserController {
         if (user.getEmail() != null && !user.getEmail().isBlank()) {
             if (webUser.getEmail() == null || !webUser.getEmail().equals(user.getEmail())) {
                 if (webUserService.findByEmail(user.getEmail()).isPresent()) {
-                    result.rejectValue("email", "error.user.email", "Email already taken!");
+                    result.rejectValue("email", "user.email.taken", "Email already taken!");
                     model.addAttribute("user", user);
                     model.addAttribute("userId", id);
                     return "users/edit";

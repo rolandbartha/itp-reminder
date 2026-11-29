@@ -56,24 +56,24 @@ public class TOTPController {
                          HttpServletResponse response,
                          RedirectAttributes redirectAttributes) {
         if (principal == null || principal.getName() == null) {
-            redirectAttributes.addFlashAttribute("error", "User not authenticated.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.notAuthenticated");
             return "redirect:/login";
         }
         Optional<WebUser> optionalUser = userRepository.findByUsername(principal.getName());
         if (optionalUser.isEmpty()) {
-            redirectAttributes.addFlashAttribute("error", "User not found.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.userNotFound");
             return "redirect:/login";
         }
         int verificationCode;
         try {
             verificationCode = Integer.parseInt(code); // Or @RequestParam
         } catch (NumberFormatException e) {
-            redirectAttributes.addFlashAttribute("error", "Invalid code format.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.codeFormat");
             return "redirect:/2fa/enter-code";
         }
         WebUser user = optionalUser.get();
         if (twoFactorCache.isCodeUsed(user.getUsername(), verificationCode)) {
-            redirectAttributes.addFlashAttribute("error", "This code has already been used.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.codeUsed");
             return "redirect:/2fa/enter-code";
         }
         boolean valid = TOTPUtil.isCodeValid(user.getSecret(), verificationCode);
@@ -103,9 +103,9 @@ public class TOTPController {
             if (fails >= 5) {
                 user.setLocked(true);
                 user.setLockTime(Instant.now());
-                redirectAttributes.addFlashAttribute("error", "Too many failed attempts. Account locked.");
+                redirectAttributes.addFlashAttribute("error", "twofa.error.locked");
             } else {
-                redirectAttributes.addFlashAttribute("error", "Invalid authentication code.");
+                redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
             }
             userRepository.save(user);
             return "redirect:/2fa/enter-code";
@@ -118,24 +118,24 @@ public class TOTPController {
                          HttpServletRequest request,
                          RedirectAttributes redirectAttributes) {
         if (principal == null || principal.getName() == null) {
-            redirectAttributes.addFlashAttribute("error", "User not authenticated.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.notAuthenticated");
             return "redirect:/login";
         }
         Optional<WebUser> optionalUser = userRepository.findByUsername(principal.getName());
         if (optionalUser.isEmpty()) {
-            redirectAttributes.addFlashAttribute("error", "User not found.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.userNotFound");
             return "redirect:/login";
         }
         int verificationCode;
         try {
             verificationCode = Integer.parseInt(code); // Or @RequestParam
         } catch (NumberFormatException e) {
-            redirectAttributes.addFlashAttribute("error", "Invalid code format.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.codeFormat");
             return "redirect:/profile";
         }
         WebUser user = optionalUser.get();
         if (twoFactorCache.isCodeUsed(user.getUsername(), verificationCode)) {
-            redirectAttributes.addFlashAttribute("error", "This code has already been used.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.codeUsed");
             return "redirect:/profile";
         }
         logger.info("Enabling 2FA for user: {} with code: {}", user.getUsername(), verificationCode);
@@ -147,16 +147,16 @@ public class TOTPController {
             user.setFailed2FAAttempts(0);
             twoFactorCache.markCodeUsed(user.getUsername(), verificationCode);
             request.getSession().setAttribute("TWO_FACTOR_AUTHENTICATED", true);
-            redirectAttributes.addFlashAttribute("success", "2FA enabled!");
+            redirectAttributes.addFlashAttribute("success", "twofa.enabled");
         } else {
             int fails = user.getFailed2FAAttempts() + 1;
             user.setFailed2FAAttempts(fails);
             if (fails >= 5) {
                 user.setLocked(true);
                 user.setLockTime(Instant.now());
-                redirectAttributes.addFlashAttribute("error", "Too many failed attempts. Account locked.");
+                redirectAttributes.addFlashAttribute("error", "twofa.error.locked");
             } else {
-                redirectAttributes.addFlashAttribute("error", "Invalid authentication code.");
+                redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
             }
         }
         userRepository.save(user);
@@ -169,27 +169,27 @@ public class TOTPController {
                           HttpServletRequest request,
                           RedirectAttributes redirectAttributes) {
         if (principal == null || principal.getName() == null) {
-            redirectAttributes.addFlashAttribute("error", "User not authenticated.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.notAuthenticated");
             return "redirect:/login";
         }
 
         Optional<WebUser> optionalUser = userRepository.findByUsername(principal.getName());
 
         if (optionalUser.isEmpty()) {
-            redirectAttributes.addFlashAttribute("error", "User not found.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.userNotFound");
             return "redirect:/login";
         }
         int verificationCode;
         try {
             verificationCode = Integer.parseInt(code); // Or @RequestParam
         } catch (NumberFormatException e) {
-            redirectAttributes.addFlashAttribute("error", "Invalid code format.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.codeFormat");
             return "redirect:/profile";
         }
 
         WebUser user = optionalUser.get();
         if (twoFactorCache.isCodeUsed(user.getUsername(), verificationCode)) {
-            redirectAttributes.addFlashAttribute("error", "This code has already been used.");
+            redirectAttributes.addFlashAttribute("error", "twofa.error.codeUsed");
             return "redirect:/profile";
         }
         logger.info("Disabling 2FA for user: {} with code: {}", user.getUsername(), verificationCode);
@@ -203,16 +203,16 @@ public class TOTPController {
             user.setFailed2FAAttempts(0);
             user.setTwoFactorEnabled(false);
             user.setSecret(null);
-            redirectAttributes.addFlashAttribute("success", "2FA disabled.");
+            redirectAttributes.addFlashAttribute("success", "twofa.disabled");
         } else {
             int fails = user.getFailed2FAAttempts() + 1;
             user.setFailed2FAAttempts(fails);
             if (fails >= 5) {
                 user.setLocked(true);
                 user.setLockTime(Instant.now());
-                redirectAttributes.addFlashAttribute("error", "Too many failed attempts. Account locked.");
+                redirectAttributes.addFlashAttribute("error", "twofa.error.locked");
             } else {
-                redirectAttributes.addFlashAttribute("error", "Invalid authentication code.");
+                redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
             }
         }
         userRepository.save(user);

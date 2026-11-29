@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title>Settings</title>
+    <title th:text="#{nav.settings}">Settings</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
@@ -14,16 +14,16 @@
 <main>
     <form th:action="@{/admin/settings}" th:method="post" class="container mt-4">
         <div class="mb-4">
-            <h2 class="h4">Application Settings</h2>
-            <p class="text-muted">Modify all application settings below.</p>
+            <h2 class="h4" th:text="#{settings.title}">Application Settings</h2>
+            <p class="text-muted" th:text="#{settings.subtitle}">Modify all application settings below.</p>
         </div>
 
         <div class="table-responsive">
         <table class="table table-bordered table-hover align-middle">
             <thead class="table-dark">
             <tr>
-                <th scope="col">Key</th>
-                <th scope="col">Value</th>
+                <th scope="col" th:text="#{settings.key}">Key</th>
+                <th scope="col" th:text="#{settings.value}">Value</th>
             </tr>
             </thead>
             <tbody>
@@ -46,9 +46,9 @@
         </table>
         </div>
 
-        <button type="submit" class="btn btn-primary">Save All</button>
+        <button type="submit" class="btn btn-primary" th:text="#{settings.save}">Save All</button>
 
-        <div th:if="${param.success}" class="alert alert-success mt-3" role="alert">
+        <div th:if="${param.success}" class="alert alert-success mt-3" role="alert" th:text="#{settings.saved}">
             Settings saved successfully!
         </div>
     </form>

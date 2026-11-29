@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title>Sessions</title>
+    <title th:text="#{title.sessions}">Sessions</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
@@ -14,17 +14,17 @@
 <main>
     <div class="container mt-4">
         <div class="mb-4">
-            <h2 class="h4">Online Users</h2>
-            <p class="text-muted">Displays all online users and their activities.</p>
+            <h2 class="h4" th:text="#{sessions.title}">Online Users</h2>
+            <p class="text-muted" th:text="#{sessions.subtitle}">Displays all online users and their activities.</p>
         </div>
 
         <div class="table-responsive">
         <table class="table table-striped table-hover table-bordered align-middle">
             <thead class="table-dark">
             <tr>
-                <th scope="col">Username</th>
-                <th scope="col">Route</th>
-                <th scope="col">Actions</th>
+                <th scope="col" th:text="#{common.username}">Username</th>
+                <th scope="col" th:text="#{sessions.route}">Route</th>
+                <th scope="col" th:text="#{column.actions}">Actions</th>
             </tr>
             </thead>
             <tbody>
@@ -35,14 +35,14 @@
                     <form th:action="@{/admin/sessions/invalidate/{id}(id=${user.sessionId})}"
                           th:method="post" style="display:inline;">
                         <button type="submit" class="btn btn-sm btn-danger">
-                            <i class="bi bi-box-arrow-right"></i> Logout
+                            <i class="bi bi-box-arrow-right"></i> <span th:text="#{sessions.logout}">Logout</span>
                         </button>
                     </form>
                     <a class="btn btn-sm btn-warning me-2" th:href="@{/admin/lock-user(username=${user.username})}">
-                        <i class="bi bi-lock"></i> Lock
+                        <i class="bi bi-lock"></i> <span th:text="#{sessions.lock}">Lock</span>
                     </a>
                     <a class="btn btn-sm btn-warning me-2" th:href="@{/admin/close-user(username=${user.username})}">
-                        <i class="bi bi-door-closed"></i> Close
+                        <i class="bi bi-door-closed"></i> <span th:text="#{sessions.close}">Close</span>
                     </a>
                 </td>
             </tr>

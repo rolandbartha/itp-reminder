@@ -2,7 +2,7 @@
 <html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title>Edit User</title>
+    <title th:text="#{users.editTitle}">Edit User</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
@@ -14,28 +14,28 @@
 <main>
     <div class="container" style="max-width: 500px;">
         <div class="mb-4">
-            <h2 class="h4">Edit User</h2>
-            <p class="text-muted">Fill out the form below to edit a user.</p>
+            <h2 class="h4" th:text="#{users.editTitle}">Edit User</h2>
+            <p class="text-muted" th:text="#{users.editSubtitle}">Fill out the form below to edit a user.</p>
         </div>
 
         <form th:action="@{'/users/edit/' + ${userId}}" th:object="${user}" th:method="post" class="needs-validation"
               novalidate>
             <div class="mb-3">
-                <label for="username" class="form-label">Username</label>
+                <label for="username" class="form-label" th:text="#{common.username}">Username</label>
                 <input type="text" th:field="*{username}" id="username" class="form-control" required
                        th:classappend="${#fields.hasErrors('username')} ? 'is-invalid'"/>
                 <div class="invalid-feedback" th:errors="*{username}"></div>
             </div>
 
             <div class="mb-3">
-                <label for="email" class="form-label">Email</label>
+                <label for="email" class="form-label" th:text="#{common.email}">Email</label>
                 <input type="email" th:field="*{email}" id="email" class="form-control" required
                        th:classappend="${#fields.hasErrors('email')} ? 'is-invalid'"/>
                 <div class="invalid-feedback" th:errors="*{email}"></div>
             </div>
 
             <div class="mb-3">
-                <label for="password" class="form-label">Password</label>
+                <label for="password" class="form-label" th:text="#{common.password}">Password</label>
                 <input type="password" autocomplete="new-password" th:field="*{password}" id="password"
                        class="form-control" oninput="checkPasswordStrength(true)"
                        th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"/>
@@ -46,11 +46,11 @@
                 <div class="progress">
                     <div id="passwordStrengthBar" class="progress-bar" role="progressbar" style="width: 0%"></div>
                 </div>
-                <small id="passwordStrengthText" class="form-text text-muted"></small>
+                <small id="passwordStrengthText" class="form-text text-muted" th:data-labels="#{password.strength}"></small>
             </div>
 
             <div class="mb-3">
-                <label for="roles" class="form-label">Roles</label>
+                <label for="roles" class="form-label" th:text="#{common.roles}">Roles</label>
                 <select multiple th:field="*{roles}" id="roles" class="form-select" size="4">
                     <option th:each="role : ${T(net.rolibrt.itp_reminder.models.Role).values()}"
                             th:value="${role}"
@@ -61,16 +61,16 @@
 
             <div class="form-check form-switch mb-3">
                 <input class="form-check-input" type="checkbox" id="closed" th:field="*{closed}">
-                <label class="form-check-label" for="closed">Closed</label>
+                <label class="form-check-label" for="closed" th:text="#{common.closed}">Closed</label>
             </div>
 
             <div class="form-check form-switch mb-3">
                 <input class="form-check-input" type="checkbox" id="locked" th:field="*{locked}">
-                <label class="form-check-label" for="locked">Locked</label>
+                <label class="form-check-label" for="locked" th:text="#{common.locked}">Locked</label>
             </div>
 
-            <button type="submit" class="btn btn-primary" id="submitBtn">Save</button>
-            <a th:href="@{/users}" class="btn btn-secondary ms-2">Back to list</a>
+            <button type="submit" class="btn btn-primary" id="submitBtn" th:text="#{common.save}">Save</button>
+            <a th:href="@{/users}" class="btn btn-secondary ms-2" th:text="#{common.backToList}">Back to list</a>
         </form>
     </div>
 </main>

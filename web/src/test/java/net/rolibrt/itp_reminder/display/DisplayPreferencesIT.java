@@ -52,6 +52,13 @@ class DisplayPreferencesIT extends IntegrationTest {
     }
 
     @Test
+    void aLanguageCookieThatDoesNotParseFallsBackToTheBrowserLanguage() throws Exception {
+        String login = page(get("/login").header("Accept-Language", "hu").cookie(new Cookie("lang", "ro_RO.UTF-8")));
+
+        assertThat(login).contains("<html lang=\"hu\"");
+    }
+
+    @Test
     void withoutABrowserLanguagePagesAreInEnglish() throws Exception {
         assertThat(page(get("/login"))).contains("<html lang=\"en\"");
     }
