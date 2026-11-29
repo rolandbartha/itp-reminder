@@ -32,7 +32,7 @@
                             <i class="bi bi-download" aria-hidden="true"></i> <span th:text="#{entries.export}">Export</span>
                         </button>
                         <ul class="dropdown-menu dropdown-menu-end">
-                            <li><button class="dropdown-item" type="submit" form="export" th:text="#{entries.exportSelected}">Export selected</button></li>
+                            <li><button class="dropdown-item" type="submit" form="export" data-export-selected disabled th:text="#{entries.exportSelected}">Export selected</button></li>
                             <li>
                                 <form th:action="@{/entries/export-all}" method="post">
                                     <button class="dropdown-item" type="submit" th:text="#{entries.exportAll}">Export all</button>
@@ -97,7 +97,7 @@
             </form>
 
             <div class="clarity-bulk mb-3" id="selection-bar" hidden>
-                <span class="fw-semibold" data-selection-count th:data-template="#{entries.selectedCount('{n}')}">2 selected</span>
+                <span class="fw-semibold" data-selection-count aria-live="polite" th:data-template="#{entries.selectedCount('{n}')}">2 selected</span>
                 <button type="submit" form="export" class="btn btn-link p-0" th:text="#{entries.exportSelected}">Export selected</button>
                 <button type="button" class="btn btn-link p-0 ms-auto" data-clear-selection th:text="#{entries.clearSelection}">Clear</button>
             </div>

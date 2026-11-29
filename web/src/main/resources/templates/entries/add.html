@@ -70,7 +70,7 @@
             </div>
 
             <!--/* New design: the expiry day for the date and duration above (vehicle-form.js). */-->
-            <div th:if="${display.clarity()}" id="expiry-hint" class="clarity-hint form-wide" hidden
+            <div th:if="${display.clarity()}" id="expiry-hint" class="clarity-hint form-wide" hidden aria-live="polite"
                  th:data-template="#{entries.expiresOn('{date}')}">
                 <i class="bi bi-calendar3" aria-hidden="true"></i> <span></span>
             </div>

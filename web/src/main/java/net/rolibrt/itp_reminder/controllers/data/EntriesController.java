@@ -165,9 +165,14 @@ public class EntriesController {
     }
 
     @PostMapping("/export")
-    public void exportEntries(@RequestParam List<Long> ids, HttpServletResponse response) throws Exception {
-        List<DataEntryCSV> dataEntries = dataEntryService.findAllById(ids).stream().map(DataEntryCSV::new).toList();
-        if (dataEntries.isEmpty()) return;
+    public void exportEntries(@RequestParam(required = false) List<Long> ids, HttpServletResponse response) throws Exception {
+        List<DataEntryCSV> dataEntries = ids == null ? List.of()
+                : dataEntryService.findAllById(ids).stream().map(DataEntryCSV::new).toList();
+        if (dataEntries.isEmpty()) {
+            // Nothing selected, or the vehicles are gone: back to the list, not an error page
+            response.sendRedirect("/entries");
+            return;
+        }
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding("UTF-8");
         response.setHeader("Content-Disposition", "attachment; filename=\"exported-selected-entries.xlsx\"");

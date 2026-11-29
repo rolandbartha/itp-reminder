@@ -273,4 +273,57 @@ class EntriesIT extends IntegrationTest {
 
         assertThat(page.indexOf("SHORT")).isPositive().isLessThan(page.indexOf("LONG"));
     }
+
+    @Test
+    void exportingWithNothingSelectedReturnsToTheList() throws Exception {
+        mvc.perform(post("/entries/export").with(loggedInAs(moderator)).with(csrf()))
+                .andExpect(redirectedUrl("/entries"));
+    }
+
+    @Test
+    void anUnknownSortColumnSortsById() throws Exception {
+        data.entry("FIRST", INSPECTED, 12, false);
+        data.entry("SECOND", INSPECTED, 12, false);
+
+        String page = listed("sortBy", "createdBy.password", "direction", "asc");
+
+        assertThat(page.indexOf("FIRST")).isPositive().isLessThan(page.indexOf("SECOND"));
+    }
+
+    @Test
+    void equalValuesKeepOneOrderAcrossPages() throws Exception {
+        for (String tag : new String[]{"SAME-A", "SAME-B", "SAME-C", "SAME-D"}) {
+            data.entry(tag, INSPECTED, 12, false);
+        }
+
+        String first = listed("sortBy", "expiryDate", "direction", "asc", "size", "2", "page", "1");
+        String second = listed("sortBy", "expiryDate", "direction", "asc", "size", "2", "page", "2");
+
+        for (String tag : new String[]{"SAME-A", "SAME-B", "SAME-C", "SAME-D"}) {
+            assertThat(first.contains(tag) ^ second.contains(tag)).as(tag + " on exactly one page").isTrue();
+        }
+    }
+
+    @Test
+    void aVehicleWithoutADurationIsFilteredAsTwelveMonths() throws Exception {
+        DataEntry entry = data.entry("NO-DURATION", LocalDate.now().minusMonths(12).plusDays(3), 12, false);
+        entry.setDuration(null);
+        entries.save(entry);
+
+        assertThat(listed("status", "expiring")).contains("NO-DURATION");
+        assertThat(listed("status", "valid")).doesNotContain("NO-DURATION");
+    }
+
+    @Test
+    void theFooterButtonsGoToTheNeighbourPages() throws Exception {
+        for (String tag : new String[]{"P1", "P2", "P3"}) {
+            data.entry(tag, INSPECTED, 12, false);
+        }
+
+        String page = listed("size", "1", "page", "2", "sortBy", "id", "direction", "asc");
+
+        assertThat(page).contains("2–2 of 3", "2 / 3")
+                .containsPattern("name=\"page\" value=\"1\"[^>]*aria-label=\"Previous\"")
+                .containsPattern("name=\"page\" value=\"3\"[^>]*aria-label=\"Next\"");
+    }
 }

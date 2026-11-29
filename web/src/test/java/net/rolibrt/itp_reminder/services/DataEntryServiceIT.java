@@ -60,6 +60,18 @@ class DataEntryServiceIT extends IntegrationTest {
     }
 
     @Test
+    void theExpiringCountEndsAtTheEdgeOfTheWindow() {
+        // reminder_days = 10, so the window is 11 days
+        data.entryExpiringIn("IN-11-DAYS", 11, false);
+        data.entryExpiringIn("IN-12-DAYS", 12, false);
+
+        VehicleCounts counts = service.getVehicleCounts();
+
+        assertThat(counts.getExpiringSoon()).isEqualTo(1);
+        assertThat(counts.getValid()).isEqualTo(1);
+    }
+
+    @Test
     void anEmptyDurationCountsAsTwelveMonths() {
         DataEntry entry = data.entry("NO-DURATION", LocalDate.now().minusMonths(12).plusDays(3), 12, false);
         entry.setDuration(null);
