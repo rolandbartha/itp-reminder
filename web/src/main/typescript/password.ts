@@ -2,13 +2,14 @@
 // enough password. data-optional="true" (edit page): an empty field keeps the old password, so Save
 // stays enabled.
 (function () {
-    const field = document.getElementById('password');
+    const field = document.getElementById('password') as HTMLInputElement | null;
     if (!field) {
         return;
     }
-    const strengthBar = document.getElementById('passwordStrengthBar');
-    const strengthText = document.getElementById('passwordStrengthText');
-    const submitBtn = document.getElementById('submitBtn');
+    // The page with the field always has these
+    const strengthBar = document.getElementById('passwordStrengthBar')!;
+    const strengthText = document.getElementById('passwordStrengthText')!;
+    const submitBtn = document.getElementById('submitBtn') as HTMLButtonElement;
     const colors = ['#dc3545', '#fd7e14', '#ffc107', '#0d6efd', '#198754'];
     // The page gives the labels in its language: data-labels="Very Weak|Weak|Moderate|Good|Strong"
     const texts = (strengthText.dataset.labels || 'Very Weak|Weak|Moderate|Good|Strong').split('|');

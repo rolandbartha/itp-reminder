@@ -18,6 +18,9 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+          # Keeps the Gradle files, also the Node that builds the page scripts, so a deploy needs nodejs.org
+          # only when the cache is empty
+          cache: gradle
 
       - name: Grant execute permission to Gradle wrapper
         run: chmod +x ./web/gradlew

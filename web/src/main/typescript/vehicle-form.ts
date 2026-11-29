@@ -3,17 +3,17 @@
 // plus the months, as on the server: a day that does not exist in the target month becomes the
 // last day of that month (31 Jan + 1 month = 28/29 Feb).
 (function () {
-    const date = document.getElementById('date');
-    const duration = document.getElementById('duration');
+    const date = document.getElementById('date') as HTMLInputElement | null;
+    const duration = document.getElementById('duration') as HTMLInputElement | null;
     if (!date || !duration) {
         return;
     }
     const hint = document.getElementById('expiry-hint');
-    const presets = document.querySelectorAll('[data-months]');
+    const presets = document.querySelectorAll<HTMLButtonElement>('[data-months]');
     const format = new Intl.DateTimeFormat(document.documentElement.lang || undefined,
         { day: 'numeric', month: 'long', year: 'numeric' });
 
-    const addMonths = (day, months) => {
+    const addMonths = (day: Date, months: number) => {
         const result = new Date(day.getFullYear(), day.getMonth() + months, 1);
         const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
         result.setDate(Math.min(day.getDate(), lastDay));
@@ -32,13 +32,15 @@
         }
         const [year, month, day] = date.value.split('-').map(Number);
         const expiry = addMonths(new Date(year, month - 1, day), months);
-        hint.querySelector('span').textContent = hint.dataset.template.replace('{date}', format.format(expiry));
+        // The hint has a <span> for the text and data-template="... {date}"
+        hint.querySelector('span')!.textContent = hint.dataset.template!.replace('{date}', format.format(expiry));
         hint.hidden = false;
     };
 
     // A duration button sets the months field, as if the user had typed the value.
     presets.forEach((button) => button.addEventListener('click', () => {
-        duration.value = button.dataset.months;
+        // The selector [data-months] finds only buttons with the attribute
+        duration.value = button.dataset.months!;
         duration.dispatchEvent(new Event('input'));
     }));
 

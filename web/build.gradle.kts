@@ -1,7 +1,10 @@
+import com.github.gradle.node.npm.task.NpmTask
+
 plugins {
     java
     id("org.springframework.boot") version "3.5.3"
     id("io.spring.dependency-management") version "1.1.7"
+    id("com.github.node-gradle.node") version "7.1.0"
 }
 
 group = "net.rolibrt"
@@ -73,6 +76,40 @@ dependencies {
     testImplementation("org.testcontainers:junit-jupiter")
     testImplementation("org.testcontainers:mariadb")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+}
+
+// The page scripts are written in TypeScript (src/main/typescript, see tsconfig.json). tsc compiles them into
+// build/generated/typescript/static/js. That folder is a resource folder, so processResources (and with it
+// the jar, the tests and bootRun) runs compileTypeScript first and puts the scripts at static/js/NAME.js,
+// where the templates load them. A type error fails the build.
+//
+// The plugin downloads Node into .gradle/nodejs, so the build needs no Node install.
+node {
+    download = true
+    version = "26.13.1" // LTS
+    // npm ci installs exactly the versions in package-lock.json
+    npmInstallCommand = "ci"
+}
+
+val compileTypeScript by tasks.registering(NpmTask::class) {
+    group = "build"
+    description = "Compiles the page scripts in src/main/typescript into static/js."
+    dependsOn(tasks.npmInstall)
+    npmCommand = listOf("run", "build")
+
+    val outputDir = layout.buildDirectory.dir("generated/typescript")
+    inputs.dir("src/main/typescript").withPropertyName("sources").withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files("tsconfig.json", "package.json", "package-lock.json").withPropertyName("config")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.property("nodeVersion", node.version)
+    outputs.dir(outputDir).withPropertyName("scripts")
+    outputs.cacheIf { true }
+    // tsc does not delete the script of a source file that was deleted or renamed
+    doFirst { outputDir.get().asFile.deleteRecursively() }
+}
+
+sourceSets.main {
+    resources.srcDir(compileTypeScript)
 }
 
 tasks.bootJar {
