@@ -37,6 +37,7 @@ public class SettingsActivityTest {
 
     @Before
     public void savedSettingsOfAnOlderVersion() {
+        TestVariant.requireTestApp(); // before the first change to the settings
         prefs = ApplicationProvider.getApplicationContext()
                 .getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().clear()
@@ -124,6 +125,8 @@ public class SettingsActivityTest {
 
     @Test
     public void theAppAppliesTheSavedThemeWhenItStarts() {
+        // The manifest must name ItpNotifierApp, or the saved theme is never applied at start
+        assertTrue(ApplicationProvider.getApplicationContext() instanceof ItpNotifierApp);
         prefs.edit().putString(DisplaySettings.KEY_THEME, "dark").commit();
 
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->

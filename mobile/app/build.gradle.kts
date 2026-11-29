@@ -66,7 +66,18 @@ android {
                         "net.rolibrt.itp_notifier.debug and install beside the real app")
             }
         }
+        // Device tests (androidTest) run on this build type: its own app id and the debug key, so a
+        // test run never installs over, changes or uninstalls the real app and its settings, even on
+        // the reminder phone. Run them with: ./gradlew connectedInstrumentedAndroidTest
+        create("instrumented") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".test"
+            versionNameSuffix = "-test"
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("debug")
+        }
     }
+    testBuildType = "instrumented"
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
