@@ -18,7 +18,10 @@
     <link rel="stylesheet" th:href="@{/css/clarity.css}">
 </th:block>
 
-<div th:fragment="header" th:with="authenticated=${#authorization.expression('isAuthenticated()')}">
+<!--/* The roles decide which menu links a user sees; the pages behind the links check the same roles. */-->
+<div th:fragment="header" th:with="authenticated=${#authorization.expression('isAuthenticated()')},
+        admin=${#authorization.expression('hasRole(''ADMIN'')')},
+        adminOrModerator=${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}">
 
     <!--/* The new design. On phones and tablets the main menu folds into the menu button. */-->
     <header th:if="${display.clarity()}" class="clarity-header">
@@ -37,26 +40,10 @@
             </div>
             <div th:if="${authenticated}" class="collapse navbar-collapse" id="main-menu">
                 <ul class="navbar-nav gap-lg-1 me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" th:href="@{/home}" th:text="#{nav.home}"
-                           th:classappend="${#strings.startsWith(returnTo, '/home')} ? 'active'"
-                           th:attr="aria-current=${#strings.startsWith(returnTo, '/home')} ? 'page'">Home</a>
-                    </li>
-                    <li class="nav-item" th:if="${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}">
-                        <a class="nav-link" th:href="@{/entries}" th:text="#{nav.vehicles}"
-                           th:classappend="${#strings.startsWith(returnTo, '/entries')} ? 'active'"
-                           th:attr="aria-current=${#strings.startsWith(returnTo, '/entries')} ? 'page'">Vehicles</a>
-                    </li>
-                    <li class="nav-item" th:if="${#authorization.expression('hasRole(''ADMIN'')')}">
-                        <a class="nav-link" th:href="@{/users}" th:text="#{nav.users}"
-                           th:classappend="${#strings.startsWith(returnTo, '/users')} ? 'active'"
-                           th:attr="aria-current=${#strings.startsWith(returnTo, '/users')} ? 'page'">Users</a>
-                    </li>
-                    <li class="nav-item" th:if="${#authorization.expression('hasRole(''ADMIN'')')}">
-                        <a class="nav-link" th:href="@{/admin/settings}" th:text="#{nav.settings}"
-                           th:classappend="${#strings.startsWith(returnTo, '/admin')} ? 'active'"
-                           th:attr="aria-current=${#strings.startsWith(returnTo, '/admin')} ? 'page'">Settings</a>
-                    </li>
+                    <li th:replace="~{fragments :: nav-item(@{/home}, #{nav.home}, '/home', true)}"></li>
+                    <li th:replace="~{fragments :: nav-item(@{/entries}, #{nav.vehicles}, '/entries', ${adminOrModerator})}"></li>
+                    <li th:replace="~{fragments :: nav-item(@{/users}, #{nav.users}, '/users', ${admin})}"></li>
+                    <li th:replace="~{fragments :: nav-item(@{/admin/settings}, #{nav.settings}, '/admin', ${admin})}"></li>
                 </ul>
                 <div class="clarity-account d-flex align-items-center gap-3 me-lg-3">
                     <a class="clarity-user" th:href="@{/profile}" th:title="#{nav.profile}">
@@ -83,13 +70,10 @@
             <th:block th:if="${authenticated}">
 
                 <nav class="nav">
-                    <a class="nav-link px-2 text-dark" th:href="@{/home}" th:text="#{nav.home}">Home</a>
-
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}" th:href="@{/entries}" th:text="#{nav.entries}">Data Entries</a>
-
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'')')}" th:href="@{/users}" th:text="#{nav.users}">Users</a>
-
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'')')}" th:href="@{/admin/settings}" th:text="#{nav.settings}">Settings</a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/home}, #{nav.home}, true)}"></a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/entries}, #{nav.entries}, ${adminOrModerator})}"></a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/users}, #{nav.users}, ${admin})}"></a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/admin/settings}, #{nav.settings}, ${admin})}"></a>
                 </nav>
 
                 <div class="d-flex align-items-center gap-2">
@@ -104,6 +88,18 @@
         </div>
     </header>
 </div>
+
+<!--/* A link of the main menu (new design). "section" is the path its pages start with: the link is
+     active on all of them, for example on the vehicle list and on the vehicle form. "shown" is false
+     when the user's roles do not allow the page. */-->
+<li th:fragment="nav-item(url, label, section, shown)" th:if="${shown}" class="nav-item"
+    th:with="active=${#strings.startsWith(returnTo, section)}">
+    <a class="nav-link" th:href="${url}" th:text="${label}"
+       th:classappend="${active} ? 'active'" th:attr="aria-current=${active} ? 'page'">Home</a>
+</li>
+
+<!--/* A link of the main menu (classic design). "shown" is false when the user's roles do not allow the page. */-->
+<a th:fragment="classic-nav-link(url, label, shown)" th:if="${shown}" class="nav-link px-2 text-dark" th:href="${url}" th:text="${label}">Home</a>
 
 <!--/* Language and theme menus in the header. They also work on the login page. Each choice is a
      small POST form, so it works without JavaScript; Bootstrap's dropdown opens the menu. */-->

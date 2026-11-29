@@ -16,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The badges of the classic lists render the same markup on every page that uses them. */
+/** The shared badges and main menu links render the same markup as before they were fragments. */
 class SharedFragmentsIT extends IntegrationTest {
 
     private static final Cookie CLASSIC = new Cookie("design", "classic");
@@ -25,8 +25,14 @@ class SharedFragmentsIT extends IntegrationTest {
     @Autowired
     private WebUserRepository users;
 
+    /** The page as the admin sees it. */
     private String page(MockHttpServletRequestBuilder request) throws Exception {
-        return mvc.perform(request.with(loggedInAs(data.admin())).header("Accept-Language", "en"))
+        return send(request.with(loggedInAs(data.admin())));
+    }
+
+    /** The page as the request is: anonymous, or with the user it was given. */
+    private String send(MockHttpServletRequestBuilder request) throws Exception {
+        return mvc.perform(request.header("Accept-Language", "en"))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     }
 
@@ -81,5 +87,53 @@ class SharedFragmentsIT extends IntegrationTest {
                 "<td>\\s*<span class=\"badge bg-danger\">Closed</span>\\s*</td>\\s*<td>\\s*<span class=\"badge bg-danger\">Locked</span>\\s*</td>");
         assertThat(stateBadges(row(list, "ion"))).isEqualTo(2);
         assertThat(stateBadges(row(list, "vlad"))).isEqualTo(2);
+    }
+
+    @Test
+    void theNewMenuShowsAnAdminEveryLinkAndMarksTheSectionOfThePage() throws Exception {
+        // The vehicle form is in the vehicles section, so "Vehicles" is the active link
+        String html = page(get("/entries/add"));
+
+        assertThat(html).containsPattern("<ul class=\"navbar-nav gap-lg-1 me-auto\">\\s*"
+                + "<li class=\"nav-item\">\\s*<a class=\"nav-link\" href=\"/home\">Home</a>\\s*</li>\\s*"
+                + "<li class=\"nav-item\">\\s*<a class=\"nav-link active\" href=\"/entries\" aria-current=\"page\">Vehicles</a>\\s*</li>\\s*"
+                + "<li class=\"nav-item\">\\s*<a class=\"nav-link\" href=\"/users\">Users</a>\\s*</li>\\s*"
+                + "<li class=\"nav-item\">\\s*<a class=\"nav-link\" href=\"/admin/settings\">Settings</a>\\s*</li>\\s*</ul>");
+    }
+
+    @Test
+    void theClassicMenuShowsAnAdminEveryLink() throws Exception {
+        String html = page(get("/home").cookie(CLASSIC));
+
+        assertThat(html).containsPattern("<nav class=\"nav\">\\s*"
+                + "<a class=\"nav-link px-2 text-dark\" href=\"/home\">Home</a>\\s*"
+                + "<a class=\"nav-link px-2 text-dark\" href=\"/entries\">Data Entries</a>\\s*"
+                + "<a class=\"nav-link px-2 text-dark\" href=\"/users\">Users</a>\\s*"
+                + "<a class=\"nav-link px-2 text-dark\" href=\"/admin/settings\">Settings</a>\\s*</nav>");
+    }
+
+    @Test
+    void aModeratorSeesOnlyHomeAndVehiclesInBothDesigns() throws Exception {
+        WebUser maria = data.user("maria", Role.MODERATOR);
+
+        String clarity = send(get("/home").with(loggedInAs(maria)));
+        String classic = send(get("/home").with(loggedInAs(maria)).cookie(CLASSIC));
+
+        assertThat(clarity).containsPattern("<ul class=\"navbar-nav gap-lg-1 me-auto\">\\s*"
+                + "<li class=\"nav-item\">\\s*<a class=\"nav-link active\" href=\"/home\" aria-current=\"page\">Home</a>\\s*</li>\\s*"
+                + "<li class=\"nav-item\">\\s*<a class=\"nav-link\" href=\"/entries\">Vehicles</a>\\s*</li>\\s*</ul>");
+        assertThat(classic).containsPattern("<nav class=\"nav\">\\s*"
+                + "<a class=\"nav-link px-2 text-dark\" href=\"/home\">Home</a>\\s*"
+                + "<a class=\"nav-link px-2 text-dark\" href=\"/entries\">Data Entries</a>\\s*</nav>");
+        for (String html : List.of(clarity, classic)) {
+            assertThat(html).doesNotContain("href=\"/users\"", "href=\"/admin/settings\"");
+        }
+    }
+
+    @Test
+    void theLoginPageHasNoMenuLinks() throws Exception {
+        for (String html : List.of(send(get("/login")), send(get("/login").cookie(CLASSIC)))) {
+            assertThat(html).doesNotContain("nav-link", "nav-item");
+        }
     }
 }
