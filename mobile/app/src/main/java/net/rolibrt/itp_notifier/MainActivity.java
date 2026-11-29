@@ -602,9 +602,26 @@ public class MainActivity extends AppCompatActivity {
                 .getBoolean(SettingsActivity.KEY_SMS_SERVICE, false);
     }
 
+    /**
+     * The texts of the layout, set again together with the texts set from code. A language change
+     * can reach this screen without a new screen and without a callback; then these texts follow the
+     * new language at the same time as the others.
+     */
+    private void showLayoutTexts() {
+        View settings = findViewById(R.id.button_settings);
+        if (newDesign) {
+            ((TextView) findViewById(R.id.titleText)).setText(R.string.clarity_title);
+            emptyText.setText(R.string.clarity_empty);
+            settings.setContentDescription(getString(R.string.settings));
+        } else {
+            ((Button) settings).setText(R.string.settings);
+        }
+    }
+
     // Make test mode obvious, so nobody believes that the reminders went out. During a send the
     // button shows the mode of that send: a change in Settings applies only to the next send.
     private void showSendMode() {
+        showLayoutTexts();
         sendAllButton.setEnabled(!session.sending);
         boolean real = session.sending ? session.realRun : isSmsServiceOn();
         if (newDesign) {
