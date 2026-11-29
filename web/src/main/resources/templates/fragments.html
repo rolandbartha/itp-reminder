@@ -312,6 +312,9 @@
             <p class="mb-0 text-muted" th:text="#{footer.copyright}">&copy; 2025 Roland-Mark Bartha. All rights reserved.</p>
         </div>
     </footer>
+    <!--/* Texts for the scripts, in the page language. A script reads them from these attributes, so a
+         translated text cannot break it. */-->
+    <div id="script-texts" hidden th:data-phone-invalid="#{entries.phone.invalid}"></div>
     <!--/* Bootstrap's bundle includes Popper. Page scripts come after the footer, so they can use it. */-->
     <script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <script th:src="@{/js/ping.js}"></script>

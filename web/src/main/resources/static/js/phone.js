@@ -1,18 +1,90 @@
-    const input = document.querySelector("#phone");
+// The phone field of the vehicle form: a country list (intl-tel-input), a check of the number before
+// the form is sent, and the number in international format for the server (+40744123456).
+(function () {
+    const input = document.querySelector('#phone');
+    if (!input || !window.intlTelInput) {
+        return;
+    }
+    // The app is for Romania: the country when the lookup by IP address fails
+    const FALLBACK_COUNTRY = 'ro';
+    // The lookup result is kept for this browser session, so a refusal (for example 429, too many
+    // requests) is not asked again on every form
+    const COUNTRY_KEY = 'itp.phoneCountry';
+
+    const remembered = () => {
+        try {
+            return sessionStorage.getItem(COUNTRY_KEY);
+        } catch (e) {
+            return null; // storage blocked: look the country up again
+        }
+    };
+    const remember = (country) => {
+        try {
+            sessionStorage.setItem(COUNTRY_KEY, country);
+        } catch (e) {
+            // storage blocked: nothing to keep
+        }
+    };
+    // Never rejects: any failure (no answer, an error status, no CORS header, an odd answer) gives Romania
+    const lookUpCountry = () => fetch('https://ipapi.co/json')
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => (data && /^[A-Za-z]{2}$/.test(data.country_code) ? data.country_code : FALLBACK_COUNTRY))
+        .catch(() => FALLBACK_COUNTRY);
+
     const iti = window.intlTelInput(input, {
-        initialCountry: "auto",
-        utilsScript: "https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/utils.js",
-        geoIpLookup: callback => {
-            fetch('https://ipapi.co/json')
-                .then(res => res.json())
-                .then(data => callback(data.country_code))
-                .catch(() => callback('us'));
+        initialCountry: 'auto',
+        utilsScript: 'https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/utils.js',
+        geoIpLookup: (callback) => {
+            const known = remembered();
+            if (known) {
+                callback(known);
+                return;
+            }
+            lookUpCountry().then((country) => {
+                remember(country);
+                callback(country);
+            });
         }
     });
 
-    // Optional: update the hidden field with the full international number on submit
-    const form = input.closest("form");
-    form.addEventListener("submit", () => {
-        // getNumber() returns "" until utils.js has loaded from the CDN, so keep the typed value then
-        input.value = iti.getNumber() || input.value; // e.g. +14155552671
+    // The message under the field, in the page language (from the shared footer)
+    const texts = document.getElementById('script-texts');
+    const invalidText = (texts && texts.dataset.phoneInvalid) || 'This is not a valid phone number.';
+    let feedback = null;
+    const showError = () => {
+        if (!feedback) {
+            feedback = document.createElement('div');
+            feedback.id = 'phone-check';
+            feedback.className = 'invalid-feedback d-block';
+            (input.closest('.iti') || input).after(feedback);
+        }
+        feedback.textContent = invalidText;
+        input.classList.add('is-invalid');
+        input.setAttribute('aria-invalid', 'true');
+        input.setAttribute('aria-describedby', feedback.id);
+    };
+    const clearError = () => {
+        if (feedback) {
+            feedback.remove();
+            feedback = null;
+            input.classList.remove('is-invalid');
+            input.removeAttribute('aria-invalid');
+            input.removeAttribute('aria-describedby');
+        }
+    };
+    input.addEventListener('input', clearError);
+    input.addEventListener('countrychange', clearError);
+
+    input.form.addEventListener('submit', (event) => {
+        // isValidNumber() needs utils.js from the CDN; without it the server gets the typed value
+        if (input.value.trim() && window.intlTelInputUtils && !iti.isValidNumber()) {
+            // A national number such as 0744 123 456 with the wrong country would be saved as +1...
+            event.preventDefault();
+            showError();
+            input.focus();
+            return;
+        }
+        // getNumber() returns "" until utils.js has loaded, so keep the typed value then
+        input.value = iti.getNumber() || input.value;
     });
+})();

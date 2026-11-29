@@ -1,5 +1,6 @@
 package net.rolibrt.itp_reminder.controllers.data;
 
+import jakarta.servlet.http.Cookie;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.models.Role;
 import net.rolibrt.itp_reminder.models.WebUser;
@@ -75,6 +76,22 @@ class EntriesIT extends IntegrationTest {
         assertThat(entry.getDetails()).isEqualTo("Dacia Logan");
         assertThat(entry.isReminded()).isFalse();
         assertThat(entry.getCreatedBy().getUsername()).isEqualTo("maria");
+    }
+
+    @Test
+    void theVehicleFormsGiveThePhoneCheckItsMessageInThePageLanguage() throws Exception {
+        DataEntry entry = data.entryExpiringIn("BH 12 KLM", 30, false);
+        for (String form : new String[]{"/entries/add", "/entries/edit/" + entry.getId()}) {
+            String english = mvc.perform(get(form).with(loggedInAs(moderator)))
+                    .andReturn().getResponse().getContentAsString();
+            String romanian = mvc.perform(get(form).with(loggedInAs(moderator)).cookie(new Cookie("lang", "ro")))
+                    .andReturn().getResponse().getContentAsString();
+
+            // phone.js reads the text from the shared footer
+            assertThat(english).as(form).contains("/js/phone", "id=\"script-texts\"",
+                    "data-phone-invalid=\"This is not a valid phone number for the chosen country.");
+            assertThat(romanian).as(form).contains("data-phone-invalid=\"Acesta nu este un număr de telefon valid");
+        }
     }
 
     @Test
