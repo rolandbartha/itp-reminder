@@ -138,15 +138,8 @@
                     <span th:text="${#temporals.format(entry.expiry, #messages.msg('format.dateLong'))}"></span>
                 </td>
                 <td th:text="${entry.creator}"></td>
-                <td>
-                    <span th:if="${entry.reminded}" class="badge bg-success" th:text="#{common.yes}">Yes</span>
-                    <span th:unless="${entry.reminded}" class="badge bg-danger" th:text="#{common.no}">No</span>
-                </td>
-                <td>
-                    <span th:if="${entry.expired}" class="badge bg-danger" th:text="#{status.expired}">Expired</span>
-                    <span th:if="${entry.soon}" class="badge bg-warning" th:text="#{status.expiring}">Expiring</span>
-                    <span th:if="${!entry.expired && !entry.soon}" class="badge bg-success" th:text="#{status.valid}">Valid</span>
-                </td>
+                <td><th:block th:replace="~{fragments :: reminded-badge(${entry})}"></th:block></td>
+                <td><th:block th:replace="~{fragments :: status-badge(${entry})}"></th:block></td>
                 <td>
                     <a th:href="@{'/entries/edit/' + ${entry.id}}" class="btn btn-sm btn-warning me-2">
                         <i class="bi bi-pencil-square"></i> <span th:text="#{action.edit}">Edit</span>

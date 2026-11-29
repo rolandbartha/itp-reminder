@@ -185,14 +185,8 @@
                           class="badge bg-primary me-1">
                     </span>
                     </td>
-                    <td>
-                        <span th:if="${user.closed}" class="badge bg-danger" th:text="#{common.closed}">Closed</span>
-                        <span th:unless="${user.closed}" class="badge bg-success" th:text="#{common.active}">Active</span>
-                    </td>
-                    <td>
-                        <span th:if="${user.locked}" class="badge bg-danger" th:text="#{common.locked}">Locked</span>
-                        <span th:unless="${user.locked}" class="badge bg-success" th:text="#{common.unlocked}">Unlocked</span>
-                    </td>
+                    <td><th:block th:replace="~{fragments :: closed-badge(${user})}"></th:block></td>
+                    <td><th:block th:replace="~{fragments :: locked-badge(${user})}"></th:block></td>
                     <td>
                         <a th:href="@{'/users/edit/' + ${user.id}}" class="btn btn-sm btn-warning me-2">
                             <i class="bi bi-pencil-square"></i> <span th:text="#{action.edit}">Edit</span>

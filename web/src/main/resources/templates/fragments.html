@@ -174,6 +174,32 @@
     <i class="bi bi-sticky-fill text-warning" aria-hidden="true"></i>
 </button>
 
+<!--/* The expiry status of a vehicle as a badge (classic design): Expired, Expiring (inside the
+     reminder window) or Valid. */-->
+<th:block th:fragment="status-badge(entry)">
+    <span th:if="${entry.expired}" class="badge bg-danger" th:text="#{status.expired}">Expired</span>
+    <span th:if="${entry.soon}" class="badge bg-warning" th:text="#{status.expiring}">Expiring</span>
+    <span th:if="${!entry.expired && !entry.soon}" class="badge bg-success" th:text="#{status.valid}">Valid</span>
+</th:block>
+
+<!--/* Whether the reminder of a vehicle was sent, as a Yes or No badge (classic design). */-->
+<th:block th:fragment="reminded-badge(entry)">
+    <span th:if="${entry.reminded}" class="badge bg-success" th:text="#{common.yes}">Yes</span>
+    <span th:unless="${entry.reminded}" class="badge bg-danger" th:text="#{common.no}">No</span>
+</th:block>
+
+<!--/* Whether a user account is closed, as a badge (classic design). */-->
+<th:block th:fragment="closed-badge(user)">
+    <span th:if="${user.closed}" class="badge bg-danger" th:text="#{common.closed}">Closed</span>
+    <span th:unless="${user.closed}" class="badge bg-success" th:text="#{common.active}">Active</span>
+</th:block>
+
+<!--/* Whether a user account is locked, as a badge (classic design). */-->
+<th:block th:fragment="locked-badge(user)">
+    <span th:if="${user.locked}" class="badge bg-danger" th:text="#{common.locked}">Locked</span>
+    <span th:unless="${user.locked}" class="badge bg-success" th:text="#{common.unlocked}">Unlocked</span>
+</th:block>
+
 <!--/* Brand on the login and two-step login cards (new design). */-->
 <div th:fragment="auth-brand" class="clarity-brand mb-3">
     <span class="clarity-logo" aria-hidden="true">ITP</span>
