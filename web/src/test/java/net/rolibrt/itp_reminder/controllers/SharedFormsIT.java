@@ -43,7 +43,25 @@ class SharedFormsIT extends IntegrationTest {
                 .contains("action=\"/entries/add\"", "placeholder=\"BH01ABC\"", "id=\"phone\"", "data-months=\"36\"")
                 .contains(VEHICLE_ASSETS)
                 .containsPattern("id=\"date\"[^>]*required")
+                // Most vehicles are added on the day of their inspection
+                .containsPattern("id=\"date\"[^>]*value=\"" + LocalDate.now() + "\"")
                 .doesNotContain("id=\"reminded\"");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"en", "ro", "hu"})
+    void theDatePickerTextsAreInThePageLanguage(String lang) throws Exception {
+        String add = mvc.perform(get("/entries/add").with(loggedInAs(data.admin())).cookie(new Cookie("lang", lang)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        String today = switch (lang) {
+            case "ro" -> "Azi";
+            case "hu" -> "Ma";
+            default -> "Today";
+        };
+        assertThat(add).contains("data-date-today=\"" + today + "\"", "/js/date-picker-")
+                // The example date is filled in by the script, in the page's format
+                .containsPattern("data-date-invalid=\"[^\"]*\\{example\\}[^\"]*\"");
     }
 
     @ParameterizedTest
@@ -58,7 +76,8 @@ class SharedFormsIT extends IntegrationTest {
                 .contains(VEHICLE_ASSETS)
                 .containsPattern("id=\"reminded\"[^>]*checked")
                 .doesNotContainPattern("id=\"tag\"[^>]*placeholder")
-                .doesNotContainPattern("id=\"date\"[^>]*required");
+                // The server keeps the stored date when none is sent, so an empty date cannot mean "clear"
+                .containsPattern("id=\"date\"[^>]*required");
     }
 
     @ParameterizedTest

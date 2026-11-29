@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <!--/* The vehicle form, shared by the add and the edit page. editing=true (edit page) posts to
      /entries/edit/{entryId} and adds the Reminded switch; the add page shows an example plate and
-     requires the date. The pages pass these fragments to the layout:
+     starts with today's date. The pages pass these fragments to the layout:
 
        head=~{entries/form :: vehicle-head}, content=~{entries/form :: vehicle-form(editing=...)},
        scripts=~{entries/form :: vehicle-scripts}
@@ -45,7 +45,7 @@
 
             <div class="mb-3">
                 <label for="date" class="form-label" th:text="#{entries.date}">Inspection Date</label>
-                <input type="date" th:field="*{date}" id="date" class="form-control" th:required="${!editing}"
+                <input type="date" th:field="*{date}" id="date" class="form-control" required
                        th:classappend="${#fields.hasErrors('date')} ? 'is-invalid'"/>
                 <div class="invalid-feedback" th:errors="*{date}"></div>
             </div>

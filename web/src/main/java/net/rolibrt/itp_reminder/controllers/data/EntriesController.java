@@ -26,6 +26,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
 import java.security.Principal;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -75,7 +76,10 @@ public class EntriesController {
 
     @GetMapping("/add")
     public String showAddForm(Model model) {
-        model.addAttribute("entry", new DataEntryDto());
+        // Most vehicles are added on the day of their inspection
+        DataEntryDto entry = new DataEntryDto();
+        entry.setDate(LocalDate.now());
+        model.addAttribute("entry", entry);
         return "entries/add"; // templates/entries/add.html
     }
 

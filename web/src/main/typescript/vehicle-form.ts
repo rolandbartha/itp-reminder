@@ -10,7 +10,9 @@
     }
     const hint = document.getElementById('expiry-hint');
     const presets = document.querySelectorAll<HTMLButtonElement>('[data-months]');
-    const format = new Intl.DateTimeFormat(document.documentElement.lang || undefined,
+    // English pages write the day before the month, as the date field does (date-picker.ts)
+    const lang = document.documentElement.lang;
+    const format = new Intl.DateTimeFormat(lang === 'en' ? 'en-GB' : lang || undefined,
         { day: 'numeric', month: 'long', year: 'numeric' });
 
     const addMonths = (day: Date, months: number) => {

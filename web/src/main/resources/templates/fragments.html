@@ -314,12 +314,17 @@
     </footer>
     <!--/* Texts for the scripts, in the page language. A script reads them from these attributes, so a
          translated text cannot break it. */-->
-    <div id="script-texts" hidden th:data-phone-invalid="#{entries.phone.invalid}"></div>
+    <div id="script-texts" hidden th:data-phone-invalid="#{entries.phone.invalid}"
+         th:data-date-choose="#{date.choose}" th:data-date-today="#{date.today}" th:data-date-clear="#{date.clear}"
+         th:data-date-previous="#{date.previousMonth}" th:data-date-next="#{date.nextMonth}"
+         th:data-date-invalid="#{date.invalid('{example}')}"></div>
     <!--/* Bootstrap's bundle includes Popper. Page scripts come after the footer, so they can use it. */-->
     <script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <script th:src="@{/js/ping.js}"></script>
     <script th:src="@{/js/confirm.js}"></script>
     <script th:src="@{/js/submit-on-change.js}"></script>
+    <!--/* Before the page scripts: vehicle-form.js reads the date field that this script prepares */-->
+    <script th:src="@{/js/date-picker.js}"></script>
 </div>
 
 </body>
