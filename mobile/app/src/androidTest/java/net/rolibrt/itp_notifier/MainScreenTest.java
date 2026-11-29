@@ -77,6 +77,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
@@ -105,7 +106,7 @@ public class MainScreenTest {
     public void startTheFakeServer() throws IOException {
         TestVariant.requireTestApp(); // before the first change to the settings
         pendingMarks().edit().clear().commit();
-        server = fakeServer(requests);
+        server = fakeServer(requests, () -> entriesBody);
 
         prefs = context().getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().clear()
@@ -131,8 +132,8 @@ public class MainScreenTest {
         pendingMarks().edit().clear().commit();
     }
 
-    /** A started fake server that answers with entriesBody and updateCode and records its requests. */
-    private MockWebServer fakeServer(List<RecordedRequest> log) throws IOException {
+    /** A started fake server that answers with these entries and updateCode, and records its requests. */
+    private MockWebServer fakeServer(List<RecordedRequest> log, Supplier<String> entries) throws IOException {
         MockWebServer fake = new MockWebServer();
         fake.setDispatcher(new Dispatcher() {
             @NonNull
@@ -140,7 +141,7 @@ public class MainScreenTest {
             public MockResponse dispatch(@NonNull RecordedRequest request) {
                 log.add(request);
                 if ("GET".equals(request.getMethod()) && "/api/entries".equals(request.getPath())) {
-                    String body = entriesBody;
+                    String body = entries.get();
                     return body == null ? new MockResponse().setResponseCode(500)
                             : new MockResponse().addHeader("Content-Type", "application/json").setBody(body);
                 }
@@ -699,6 +700,88 @@ public class MainScreenTest {
         }
     }
 
+    /** Starts a real send to BH 12 KLM (id 2) and BH 99 TUR (id 3); the first SMS app opened. */
+    private void startARealSendToTwoVehicles() {
+        onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+        onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+        onView(withId(R.id.sendAllButton)).perform(click());
+        onView(withId(R.id.sheetConfirm)).perform(click());
+        intended(hasAction(Intent.ACTION_SENDTO), times(1));
+    }
+
+    /** Away and back with the normal wait: the send goes on with the next vehicle. */
+    private static void goOnWithTheSend(ActivityScenario<MainActivity> scenario) {
+        MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+        scenario.moveToState(Lifecycle.State.STARTED);
+        scenario.moveToState(Lifecycle.State.RESUMED);
+    }
+
+    @Test
+    public void aVehicleUncheckedBeforeAReloadStaysOutOfTheSend() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000; // no next SMS app on its own during the reloads
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles();
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click()); // out
+
+            // A pull to refresh and a recreate load the list again: the vehicle stays unchecked
+            onView(withId(R.id.dataEntryList)).perform(swipeDown());
+            SystemClock.sleep(1000);
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(not(isChecked())));
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.recreate();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            eventually(() -> onView(withText("BH 99 TUR")).check(matches(isDisplayed())));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(not(isChecked())));
+
+            goOnWithTheSend(scenario);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("only the vehicle that got its SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+        }
+    }
+
+    @Test
+    public void aServerChangeDuringASendKeepsTheSendsOwnVehiclesAndServer() throws IOException {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000;
+        // Server B has its own vehicle 3: another customer
+        List<RecordedRequest> otherRequests = new CopyOnWriteArrayList<>();
+        MockWebServer other = fakeServer(otherRequests,
+                () -> json(entry(3, "CJ 33 OTH", "+40700000333", 2, null), entry(4, "CJ 44 OTH", "+40700000444", 3, null)));
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles(); // server A: vehicles 2 and 3
+
+            // In the delay the user switches to server B in Settings; its list loads
+            scenario.moveToState(Lifecycle.State.CREATED);
+            prefs.edit().putString(SettingsActivity.KEY_API_URL, other.url("/api").toString()).commit();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withId(R.id.dataEntryList)).perform(swipeDown());
+            eventually(() -> onView(withText("CJ 33 OTH")).check(matches(isDisplayed())));
+            onView(withContentDescription(str(R.string.select_vehicle, "CJ 33 OTH"))).check(matches(not(isChecked())));
+
+            // The send goes on with its own vehicle 3 of server A
+            goOnWithTheSend(scenario);
+            eventually(() -> intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40741909330")),
+                    hasExtra(equalTo("sms_body"), containsString("BH 99 TUR")))));
+            intended(hasAction(Intent.ACTION_SENDTO), times(2));
+            onView(withText("CJ 33 OTH")).check(matches(isDisplayed())); // B's vehicle 3 stays on screen
+
+            goOnWithTheSend(scenario); // back from the second SMS app: the end of the send
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the marks go to server A", update);
+            assertEquals("{\"ids\":[2,3]}", update.getBody().readUtf8());
+            SystemClock.sleep(1000);
+            assertEquals("no update request to server B",
+                    0, otherRequests.stream().filter(request -> "POST".equals(request.getMethod())).count());
+        } finally {
+            other.shutdown();
+        }
+    }
+
     @Test
     public void aVehicleUncheckedAfterARecreateIsNotSent() {
         useRealSms();
@@ -866,7 +949,7 @@ public class MainScreenTest {
         // Vehicle 2 of server A got its SMS, but A did not mark it yet
         new PendingMarks(context()).add(apiServer(), 2);
         List<RecordedRequest> otherRequests = new CopyOnWriteArrayList<>();
-        MockWebServer other = fakeServer(otherRequests); // server B, with its own vehicle 2
+        MockWebServer other = fakeServer(otherRequests, () -> entriesBody); // server B, with its own vehicle 2
         try {
             prefs.edit().putString(SettingsActivity.KEY_API_URL, other.url("/api").toString()).commit();
             try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {

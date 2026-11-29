@@ -2,6 +2,7 @@ package net.rolibrt.itp_notifier;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -34,6 +35,53 @@ public class SendSessionTest {
         session.updateEnded(); // an extra answer never makes the count negative
         session.updateStarted();
         assertTrue(session.updateRunning());
+    }
+
+    @Test
+    public void theSendUsesCopiesThatALaterChangeOfTheListDoesNotReach() {
+        DataEntry onScreen = vehicle(3);
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(onScreen), true, "server A");
+
+        onScreen.setPhone("+40700000333"); // for example another customer with id 3 after a reload
+        onScreen.setTag("CJ 33 OTH");
+        onScreen.setSelected(false);
+
+        DataEntry next = session.next();
+        assertEquals("+40723555019", next.getPhone());
+        assertEquals("BH 03 ABC", next.getTag());
+        assertNull("the end of the send", session.next());
+    }
+
+    @Test
+    public void aVehicleTheUserTookOutIsSkippedAndCanBePutBack() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4)), true, "server A");
+
+        session.userSelected(3, false);
+        session.userSelected(4, false);
+        session.userSelected(4, true); // checked again
+        session.userSelected(9, false); // not in the send: nothing changes
+
+        assertTrue(session.willSend(2));
+        assertFalse("taken out", session.willSend(3));
+        assertTrue("put back", session.willSend(4));
+        assertFalse("not in the send", session.willSend(9));
+        assertEquals(Long.valueOf(2), session.next().getId());
+        assertEquals("3 is skipped", Long.valueOf(4), session.next().getId());
+        assertNull(session.next());
+    }
+
+    @Test
+    public void aNewSendForgetsTheVehiclesTakenOutOfTheLastOne() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(3)), true, "server A");
+        session.userSelected(3, false);
+        session.end();
+
+        session.start(Arrays.asList(vehicle(3)), true, "server A");
+        assertTrue(session.willSend(3));
+        assertEquals(Long.valueOf(3), session.next().getId());
     }
 
     @Test

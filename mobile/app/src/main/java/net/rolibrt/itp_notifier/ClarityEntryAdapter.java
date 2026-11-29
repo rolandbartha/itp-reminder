@@ -24,7 +24,8 @@ import java.util.List;
 public class ClarityEntryAdapter extends RecyclerView.Adapter<ClarityEntryAdapter.ViewHolder> {
 
     public interface Listener {
-        void onSelectionChanged();
+        /** The user checked or unchecked this vehicle. */
+        void onSelectionChanged(DataEntry entry);
 
         void onCall(DataEntry entry);
     }
@@ -105,7 +106,7 @@ public class ClarityEntryAdapter extends RecyclerView.Adapter<ClarityEntryAdapte
             checkBox.setOnCheckedChangeListener((button, checked) -> {
                 entry.setSelected(checked);
                 showSelected(checked);
-                listener.onSelectionChanged();
+                listener.onSelectionChanged(entry);
             });
             itemView.setOnClickListener(v -> {
                 if (hasPhone) {

@@ -16,10 +16,18 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.ViewHolder> {
-    private final List<DataEntry> dataEntries;
 
-    public DataEntryAdapter(List<DataEntry> dataEntries) {
+    public interface Listener {
+        /** The user checked or unchecked this vehicle. */
+        void onSelectionChanged(DataEntry entry);
+    }
+
+    private final List<DataEntry> dataEntries;
+    private final Listener listener;
+
+    public DataEntryAdapter(List<DataEntry> dataEntries, Listener listener) {
         this.dataEntries = dataEntries;
+        this.listener = listener;
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
@@ -37,7 +45,7 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
             checkBox = view.findViewById(R.id.checkBox);
         }
 
-        public void bind(DataEntry entry) {
+        public void bind(DataEntry entry, Listener listener) {
             Context context = itemView.getContext();
             DateTimeFormatter dates = Utils.screenDates(context);
             idText.setText(context.getString(R.string.entry_id, String.valueOf(entry.getId())));
@@ -64,7 +72,10 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
             if (!hasPhone) entry.setSelected(false);
             checkBox.setChecked(entry.isSelected());
             checkBox.setEnabled(hasPhone);
-            checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> entry.setSelected(isChecked));
+            checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                entry.setSelected(isChecked);
+                listener.onSelectionChanged(entry);
+            });
             // The checkbox no longer fills the free width, so a tap anywhere on the row toggles it
             itemView.setOnClickListener(v -> {
                 if (hasPhone) {
@@ -86,7 +97,7 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
 
     @Override
     public void onBindViewHolder(ViewHolder holder, int position) {
-        holder.bind(dataEntries.get(position));
+        holder.bind(dataEntries.get(position), listener);
     }
 
     @Override

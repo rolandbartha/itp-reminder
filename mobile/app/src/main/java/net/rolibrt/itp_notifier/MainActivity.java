@@ -95,6 +95,7 @@ public class MainActivity extends AppCompatActivity {
 
     private final List<DataEntry> dataEntryList = new ArrayList<>();
     private final List<DataEntry> visibleEntries = new ArrayList<>(); // dataEntryList through the filter
+    private String listServer; // the server (PendingMarks.server()) that dataEntryList comes from
     private SendSession session;      // the running send; it outlives a recreate of this screen
     private PendingMarks pendingMarks; // handed to an SMS app, not marked on the server yet
     // Every delayed step of a send; onDestroy cancels them, so none runs on a closed screen
@@ -123,7 +124,8 @@ public class MainActivity extends AppCompatActivity {
         if (newDesign) {
             adapter = new ClarityEntryAdapter(visibleEntries, new ClarityEntryAdapter.Listener() {
                 @Override
-                public void onSelectionChanged() {
+                public void onSelectionChanged(DataEntry entry) {
+                    userSelected(entry);
                     showSelectionState();
                 }
 
@@ -134,7 +136,7 @@ public class MainActivity extends AppCompatActivity {
             });
             setUpNewDesignHeader();
         } else {
-            adapter = new DataEntryAdapter(visibleEntries);
+            adapter = new DataEntryAdapter(visibleEntries, this::userSelected);
         }
         recyclerView.setAdapter(adapter);
 
@@ -185,6 +187,9 @@ public class MainActivity extends AppCompatActivity {
         selectAllButton.setOnClickListener(v -> {
             if (visibleEntries.isEmpty()) return;
             setSelected(!allSelected, true);
+            for (DataEntry entry : visibleEntries) {
+                userSelected(entry); // "Deselect all" during a send takes its vehicles out
+            }
         });
         // Empty state, counts and filter labels also when the first fetch fails
         refreshVisible();
@@ -227,6 +232,22 @@ public class MainActivity extends AppCompatActivity {
     private String currentServer() {
         return PendingMarks.server(getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
                 .getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL));
+    }
+
+    /**
+     * The user checked or unchecked a vehicle (or "Select all" did, or a filter hid it). During a send,
+     * on the list of the send's server, this takes the vehicle out of the send or puts it back. On the
+     * list of another server the same id is another vehicle, so it changes nothing.
+     */
+    private void userSelected(DataEntry entry) {
+        if (listIsFromTheSendServer()) {
+            session.userSelected(entry.getId(), entry.isSelected());
+        }
+    }
+
+    /** Whether a send runs and the list on screen comes from its server. */
+    private boolean listIsFromTheSendServer() {
+        return session.sending && session.server != null && session.server.equals(listServer);
     }
 
     /**
@@ -274,11 +295,12 @@ public class MainActivity extends AppCompatActivity {
 
     private void applyFilter(DueDates.Filter newFilter) {
         filter = newFilter;
-        // Never send to a vehicle that is not on screen
+        // Never send to a vehicle that is not on screen (also not in a running send)
         LocalDate today = LocalDate.now();
         for (DataEntry entry : dataEntryList) {
             if (!filter.matches(DueDates.daysLeft(entry.getExpiry(), today))) {
                 entry.setSelected(false);
+                userSelected(entry);
             }
         }
         refreshVisible();
@@ -379,6 +401,7 @@ public class MainActivity extends AppCompatActivity {
         String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
         String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
         String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
+        String server = PendingMarks.server(apiUrl); // the server this list comes from
         Request request;
         try {
             request = new Request.Builder()
@@ -441,19 +464,19 @@ public class MainActivity extends AppCompatActivity {
                         // A vehicle of this server that was handed to an SMS app waits for its mark
                         // (for example during a send, or after a failed update): never offer it again.
                         // The ids of another server are other vehicles.
-                        Set<Long> pending = pendingMarks.ids(currentServer());
+                        Set<Long> pending = pendingMarks.ids(server);
                         fetched.removeIf(entry -> pending.contains(entry.getId()));
                         dataEntryList.clear();
                         dataEntryList.addAll(fetched);
+                        listServer = server;
                         refreshVisible();
                         setSelected(false, true);
-                        if (session.sending) {
-                            // The new objects of the vehicles that the send still handles stay
-                            // selected (for example after a recreate), so the checkboxes show what
-                            // is sent; unchecking one still takes it out of the send
-                            Set<Long> queued = session.queuedIds();
+                        if (listIsFromTheSendServer()) {
+                            // The list only shows what the send will still do: its vehicles that the
+                            // user did not take out are checked (for example after a recreate). The
+                            // send uses its own copies. The list of another server shows none.
                             for (DataEntry entry : visibleEntries) {
-                                if (queued.contains(entry.getId())) entry.setSelected(true);
+                                if (session.willSend(entry.getId())) entry.setSelected(true);
                             }
                             adapter.notifyDataSetChanged();
                             showSelectionState();
@@ -599,18 +622,16 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void sendNextSms() {
-        if (session.queue.isEmpty()) {
+        // The copy made when the send started; the vehicles that the user took out are skipped. The
+        // list on screen never gives the send a phone number, a plate or a date: after a change of
+        // server in Settings the same id there is another customer.
+        DataEntry entry = session.next();
+        if (entry == null) {
             finishSend(true);
             return;
         }
-        DataEntry queued = session.queue.poll();
-        // The vehicle as the list shows it now (after a fetch or a recreate the list holds new
-        // objects): its checkbox decides. Before the list is loaded again, the queued object counts.
-        DataEntry shown = queued == null ? null : shownEntry(queued.getId());
-        DataEntry entry = shown != null ? shown : queued;
-        if (entry == null || !entry.isSelected() || entry.isReminded() || !Utils.hasPhone(entry.getPhone())) {
-            // Skip it (for example unchecked meanwhile, or no phone number: never marked) and go on
-            sendNextSms();
+        if (!Utils.hasPhone(entry.getPhone())) {
+            sendNextSms(); // no phone number: never handed to an SMS app, never marked
             return;
         }
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
@@ -636,13 +657,15 @@ public class MainActivity extends AppCompatActivity {
                 return;
             }
             session.steps.smsAppOpened(); // the pause that follows is the way to the SMS app
-            entry.setReminded(true);
             session.handedIds.add(entry.getId());
             pendingMarks.add(session.server, entry.getId()); // on disk now: the mark survives a stop of the app
             pendingMarks.sendProgress(session.handedIds.size(), session.total);
-            // By id: after a recreate the list holds other objects for the same vehicles
-            dataEntryList.removeIf(listed -> listed.getId().equals(entry.getId()));
-            refreshVisible();
+            if (listIsFromTheSendServer()) {
+                // By id: after a recreate the list holds other objects for the same vehicles. The
+                // list of another server keeps its vehicle with this id (another customer).
+                dataEntryList.removeIf(listed -> listed.getId().equals(entry.getId()));
+                refreshVisible();
+            }
         } else {
             // Test mode: nothing is sent, so the entry stays unreminded, on the server and in the list
             Log.d("MockSMS", "Would send SMS to: " + entry.getPhone());
@@ -650,14 +673,6 @@ public class MainActivity extends AppCompatActivity {
 
             handler.postDelayed(testSendStep, TEST_SEND_DELAY_MILLIS);
         }
-    }
-
-    /** The object in the list for this vehicle, or null. */
-    private DataEntry shownEntry(Long id) {
-        for (DataEntry entry : dataEntryList) {
-            if (entry.getId().equals(id)) return entry;
-        }
-        return null;
     }
 
     // The "SMS Sending" switch in Settings; off = test mode
