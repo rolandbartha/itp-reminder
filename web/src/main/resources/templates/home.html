@@ -11,7 +11,7 @@
             <div>
                 <h1 class="page-title mb-1" th:text="#{home.title}">Needs a reminder</h1>
                 <p class="text-body-secondary mb-0"
-                   th:text="#{home.subtitle(${#temporals.format(#temporals.createToday(), #messages.msg('format.longDate'))}, ${#temporals.format(reminderEnd, #messages.msg('format.date'))})}">
+                   th:text="#{home.subtitle(${#temporals.format(today, #messages.msg('format.longDate'))}, ${#temporals.format(reminderEnd, #messages.msg('format.date'))})}">
                     Saturday, 28 November 2026 · reminder window: until 9 Dec 2026</p>
             </div>
             <a class="btn btn-primary" th:href="@{/entries/add}">

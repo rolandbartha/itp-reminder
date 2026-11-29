@@ -55,7 +55,12 @@ public class DataEntryService {
     }
 
     public VehicleCounts getVehicleCounts() {
-        return dataEntryRepository.countVehicles(LocalDate.now(), getReminderWindowEnd());
+        return getVehicleCounts(LocalDate.now());
+    }
+
+    /** The counts as on {@code today}; a page passes one day to all its calls, also across midnight. */
+    public VehicleCounts getVehicleCounts(LocalDate today) {
+        return dataEntryRepository.countVehicles(today, getReminderWindowEnd(today));
     }
 
     /**
@@ -67,14 +72,19 @@ public class DataEntryService {
         return getReminderDays() + 1;
     }
 
-    /** The last expiry day inside the reminder window: today plus {@link #getReminderWindow()} days. */
-    public LocalDate getReminderWindowEnd() {
-        return LocalDate.now().plusDays(getReminderWindow());
+    /** The last expiry day inside the reminder window: {@code today} plus {@link #getReminderWindow()} days. */
+    public LocalDate getReminderWindowEnd(LocalDate today) {
+        return today.plusDays(getReminderWindow());
     }
 
     public List<DataEntryListDto> getDueEntries() {
+        return getDueEntries(LocalDate.now());
+    }
+
+    /** The vehicles to remind as on {@code today} (Home and the phone API). */
+    public List<DataEntryListDto> getDueEntries(LocalDate today) {
         int reminderWindow = getReminderWindow();
-        return dataEntryRepository.findDue(reminderWindow, LocalDate.now()).stream()
+        return dataEntryRepository.findDue(reminderWindow, today).stream()
                 .map(entry -> new DataEntryListDto(entry, reminderWindow))
                 .collect(Collectors.toList());
     }
