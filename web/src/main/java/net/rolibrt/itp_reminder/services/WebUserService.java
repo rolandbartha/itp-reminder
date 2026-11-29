@@ -17,10 +17,11 @@ import java.util.Optional;
 
 @Service
 public class WebUserService {
-/** The columns the user list may be sorted by. */
+
+    /** The columns the user list may be sorted by. */
     private static final Set<String> SORTABLE = Set.of("id", "username", "email", "locked", "closed");
 
-        private final WebUserRepository webUserRepository;
+    private final WebUserRepository webUserRepository;
 
     @Autowired
     public WebUserService(WebUserRepository webUserRepository) {
