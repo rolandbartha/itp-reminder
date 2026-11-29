@@ -33,11 +33,13 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -46,6 +48,7 @@ import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
 import android.widget.Button;
 
 import androidx.annotation.NonNull;
@@ -460,6 +463,7 @@ public class MainScreenTest {
             assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
             SystemClock.sleep(1000);
             assertEquals("exactly one update request", 1, postCount());
+            assertNull("a normal end leaves no stopped send", new PendingMarks(context()).takeStoppedSend());
         }
     }
 
@@ -673,6 +677,34 @@ public class MainScreenTest {
             assertNotNull("update request at the end of the send", update);
             assertEquals("only the vehicle that got its SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
             intended(hasAction(Intent.ACTION_SENDTO), times(1));
+        }
+    }
+
+    @Test
+    public void aSendStoppedByAndroidIsReportedOnceAtTheNextStart() {
+        useRealSms();
+        // Android stopped the app after the first of three vehicles; the mark of that vehicle waits
+        PendingMarks marks = new PendingMarks(context());
+        marks.add(apiServer(), 2);
+        marks.sendProgress(1, 3);
+        String expected = context().getResources().getQuantityString(R.plurals.send_stopped, 3, 1, 3);
+        List<String> toasts = new CopyOnWriteArrayList<>();
+        UiAutomation automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        automation.setOnAccessibilityEventListener(event -> {
+            if (event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+                toasts.add(String.valueOf(event.getText())); // a toast
+            }
+        });
+
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            eventually(() -> assertTrue("the message, in " + toasts, toasts.stream().anyMatch(text -> text.contains(expected))));
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the waiting mark goes out", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(0)); // the other vehicles get no SMS on their own
+            assertNull("the message shows once", marks.takeStoppedSend());
+        } finally {
+            automation.setOnAccessibilityEventListener(null);
         }
     }
 

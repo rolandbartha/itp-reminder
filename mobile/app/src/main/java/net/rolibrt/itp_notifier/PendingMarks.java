@@ -25,6 +25,10 @@ final class PendingMarks {
 
     static final String PREFS_NAME = "pending_marks";
     private static final String IDS_KEY_PREFIX = "ids@"; // + the POST /update address
+    // How far the running real send came; removed when it ends. Still there at a start of the app:
+    // Android stopped the app during that send.
+    private static final String SEND_HANDED = "send_handed";
+    private static final String SEND_TOTAL = "send_total";
 
     private final SharedPreferences prefs;
 
@@ -61,6 +65,31 @@ final class PendingMarks {
         if (ids.removeAll(marked)) {
             save(server, ids);
         }
+    }
+
+    /** A real send handed this many of its vehicles to an SMS app so far. */
+    @SuppressLint("ApplySharedPref") // on disk at once, as the ids
+    void sendProgress(int handed, int total) {
+        prefs.edit().putInt(SEND_HANDED, handed).putInt(SEND_TOTAL, total).commit();
+    }
+
+    /** The send ended (also in test mode, or without an SMS app). */
+    @SuppressLint("ApplySharedPref")
+    void sendEnded() {
+        prefs.edit().remove(SEND_HANDED).remove(SEND_TOTAL).commit();
+    }
+
+    /**
+     * A real send that did not end, because Android stopped the app during it: {handed, total}, or
+     * null. Forgets it, so the user sees it once.
+     */
+    int[] takeStoppedSend() {
+        if (!prefs.contains(SEND_TOTAL)) {
+            return null;
+        }
+        int[] stopped = {prefs.getInt(SEND_HANDED, 0), prefs.getInt(SEND_TOTAL, 0)};
+        sendEnded();
+        return stopped;
     }
 
     // commit(), not apply(): the id must be on disk before Android can stop the app (a few bytes)

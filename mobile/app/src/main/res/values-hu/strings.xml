@@ -28,6 +28,10 @@
     <string name="no_sms_app">Nincs SMS-alkalmazás. A küldés leállt.</string>
     <string name="update_failed">A szerver nem jelölte meg az értesített járműveket. Az alkalmazás a következő indításkor újra megpróbálja.</string>
     <string name="no_phone_no_sms">Ennek a járműnek nincs telefonszáma, ezért nem kaphat SMS-t.</string>
+    <plurals name="send_stopped">
+        <item quantity="one">Az utolsó küldés %2$d járműből %1$d után leállt.</item>
+        <item quantity="other">Az utolsó küldés %2$d járműből %1$d után leállt.</item>
+    </plurals>
 
     <!-- Vehicle row (classic look) -->
     <string name="entry_id">Azonosító: %s</string>

@@ -191,6 +191,12 @@ public class MainActivity extends AppCompatActivity {
             // the SMS app (onResume).
             handler.postDelayed(testSendStep, TEST_SEND_DELAY_MILLIS);
         }
+        int[] stopped = session.sending ? null : pendingMarks.takeStoppedSend();
+        if (stopped != null) {
+            // Android stopped the app during a real send: the vehicles after these got no SMS
+            Toast.makeText(this, getResources().getQuantityString(R.plurals.send_stopped, stopped[1],
+                    stopped[0], stopped[1]), Toast.LENGTH_LONG).show();
+        }
         String server = currentServer();
         if (!session.sending && !session.updateRunning && isSmsServiceOn() && !pendingMarks.ids(server).isEmpty()) {
             // An earlier send to this server handed these vehicles to an SMS app, but the server did
@@ -470,6 +476,9 @@ public class MainActivity extends AppCompatActivity {
         }
         if (selected.isEmpty()) return;
         session.start(selected, isSmsServiceOn(), currentServer());
+        if (session.realRun) {
+            pendingMarks.sendProgress(0, session.total); // shown at the next start if Android stops the app
+        }
         showSendMode();
         sendNextSms();
     }
@@ -485,6 +494,7 @@ public class MainActivity extends AppCompatActivity {
         String server = session.server;
         List<Long> handed = new ArrayList<>(session.handedIds);
         session.end();
+        pendingMarks.sendEnded();
         showSendMode();
         if (handed.isEmpty()) {
             // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
@@ -611,6 +621,7 @@ public class MainActivity extends AppCompatActivity {
             entry.setReminded(true);
             session.handedIds.add(entry.getId());
             pendingMarks.add(session.server, entry.getId()); // on disk now: the mark survives a stop of the app
+            pendingMarks.sendProgress(session.handedIds.size(), session.total);
             // By id: after a recreate the list holds other objects for the same vehicles
             dataEntryList.removeIf(listed -> listed.getId().equals(entry.getId()));
             refreshVisible();

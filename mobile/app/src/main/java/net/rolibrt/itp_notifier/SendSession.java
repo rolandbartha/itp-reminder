@@ -24,6 +24,8 @@ public class SendSession extends ViewModel {
     String server;
     /** The vehicles that the send did not handle yet. */
     final Queue<DataEntry> queue = new LinkedList<>();
+    /** The number of vehicles at the start of the send. */
+    int total;
     /** The vehicles handed to an SMS app: the server marks them as reminded after the last vehicle. */
     final List<Long> handedIds = new ArrayList<>();
     /** When a real send goes on with the next vehicle. */
@@ -35,6 +37,7 @@ public class SendSession extends ViewModel {
     void start(List<DataEntry> vehicles, boolean real, String server) {
         queue.clear();
         queue.addAll(vehicles);
+        total = vehicles.size();
         handedIds.clear();
         realRun = real;
         this.server = server;
