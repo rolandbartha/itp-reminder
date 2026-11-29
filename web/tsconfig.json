@@ -9,7 +9,9 @@
     // ES2019 keeps the syntax of the old JavaScript files as it is. Newer syntax (?. and ??) is changed
     // into ES2019 code, so it also runs in Safari 13, as theme.js must.
     "target": "ES2019",
-    "lib": ["dom", "es2020"],
+    // The library types of the target too: a newer API (BigInt, Promise.allSettled) would pass the
+    // check and fail in an old browser, because tsc changes syntax but adds no library code.
+    "lib": ["dom", "es2019"],
     // No type packages from node_modules/@types: the scripts run in the browser.
     "types": [],
 

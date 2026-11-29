@@ -85,7 +85,8 @@ The build compiles them with `tsc` (no bundler) into `static/js/NAME.js`, and th
 - `globals.d.ts` has the types of the libraries that the templates load with their own `<script>` tags (Bootstrap, intl-tel-input). Add a member there when a script starts to use it.
 - To add a script, add `NAME.ts` and load `@{/js/NAME.js}` in a template. Do not put `.js` files in `src/main/resources/static/js`: `PageScriptsTest` fails the build.
 - While `bootRun` runs, `./gradlew processResources` puts a changed script into the app (then reload the page). `./gradlew -t processResources` does this each time you save a file.
-- IntelliJ IDEA: when IntelliJ runs the app with Gradle (the default for a Gradle project), it compiles the scripts. When IntelliJ builds the app itself, run `./gradlew compileTypeScript` first, and again after you change a script, or start the app with `./gradlew bootRun`. For the type checks in the editor, IntelliJ IDEA Ultimate uses `web/node_modules/typescript` after the first build; as the Node interpreter, select the one in `web/.gradle/nodejs`.
+- The folder is flat: one `.ts` file per page script, no sub-folders (`PageScriptsTest` checks only this folder).
+- IntelliJ IDEA: when IntelliJ runs the app with Gradle (the default for a Gradle project), it compiles the scripts. When IntelliJ builds the app itself, run `./gradlew compileTypeScript` and then Build Project (Ctrl+F9), so the compiled script reaches IntelliJ's output folder; or start the app with `./gradlew bootRun`. For the type checks in the editor, IntelliJ IDEA Ultimate uses `web/node_modules/typescript` after the first build; as the Node interpreter, select the one in `web/.gradle/nodejs`.
 
 ---
 
