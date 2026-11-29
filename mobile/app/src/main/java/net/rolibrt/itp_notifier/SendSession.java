@@ -26,6 +26,8 @@ public class SendSession extends ViewModel {
     /** The server of the send (PendingMarks.server()): its vehicles are marked there, also when
      *  Settings changes the server during the send. */
     String server;
+    /** The POST /update of the send: its server's address, header name and API key at the start. */
+    UpdateTarget target;
     /** Copies of the vehicles that the send did not handle yet, as they were at the start. */
     final Queue<DataEntry> queue = new LinkedList<>();
     /** The vehicles of the send that the user unchecked during it: they get no SMS. */
@@ -41,7 +43,7 @@ public class SendSession extends ViewModel {
     private int updatesRunning;
 
     /** Starts a send with copies of these vehicles of this server. */
-    void start(List<DataEntry> vehicles, boolean real, String server) {
+    void start(List<DataEntry> vehicles, boolean real, UpdateTarget target) {
         queue.clear();
         for (DataEntry vehicle : vehicles) {
             queue.add(copy(vehicle));
@@ -50,7 +52,8 @@ public class SendSession extends ViewModel {
         total = vehicles.size();
         handedIds.clear();
         realRun = real;
-        this.server = server;
+        this.target = target;
+        this.server = target.server;
         steps.reset();
         sending = true;
     }

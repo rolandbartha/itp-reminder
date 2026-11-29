@@ -220,18 +220,17 @@ public class MainActivity extends AppCompatActivity {
      * @return whether a request started; it loads the list again when it ends
      */
     private boolean retryPendingMarks(boolean announceFailure) {
-        String server = currentServer();
-        if (session.sending || session.updateRunning() || !isSmsServiceOn() || pendingMarks.ids(server).isEmpty()) {
+        UpdateTarget target = currentTarget();
+        if (session.sending || session.updateRunning() || !isSmsServiceOn() || pendingMarks.ids(target.server).isEmpty()) {
             return false;
         }
-        postUpdate(server, new ArrayList<>(pendingMarks.ids(server)), announceFailure);
+        postUpdate(target, new ArrayList<>(pendingMarks.ids(target.server)), announceFailure);
         return true;
     }
 
-    /** The server in Settings now, as PendingMarks names it (its POST /update address). */
-    private String currentServer() {
-        return PendingMarks.server(getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
-                .getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL));
+    /** The server in Settings now, with its address, header name and API key. */
+    private UpdateTarget currentTarget() {
+        return UpdateTarget.fromSettings(getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE));
     }
 
     /**
@@ -515,7 +514,7 @@ public class MainActivity extends AppCompatActivity {
             if (entry.isSelected() && Utils.hasPhone(entry.getPhone())) selected.add(entry);
         }
         if (selected.isEmpty()) return;
-        session.start(selected, isSmsServiceOn(), currentServer());
+        session.start(selected, isSmsServiceOn(), currentTarget());
         if (session.realRun) {
             pendingMarks.sendProgress(0, session.total); // shown at the next start if Android stops the app
         }
@@ -531,7 +530,7 @@ public class MainActivity extends AppCompatActivity {
      */
     private void finishSend(boolean showResult) {
         boolean real = session.realRun;
-        String server = session.server;
+        UpdateTarget target = session.target;
         List<Long> handed = new ArrayList<>(session.handedIds);
         session.end();
         pendingMarks.sendEnded();
@@ -547,7 +546,9 @@ public class MainActivity extends AppCompatActivity {
         if (showResult) {
             Toast.makeText(this, R.string.all_sms_handled, Toast.LENGTH_SHORT).show();
         }
-        postUpdate(server, handed, true); // the server of the send, also when Settings changed meanwhile
+        // The server of the send, with its address, header name and key from the start of the send,
+        // also when Settings changed meanwhile
+        postUpdate(target, handed, true);
     }
 
     /**
@@ -555,13 +556,11 @@ public class MainActivity extends AppCompatActivity {
      * PendingMarks until the server answers with success, so a failed request is repeated at a later
      * start of this screen. No SMS is sent again.
      *
-     * @param server the POST /update address of the server the vehicles belong to
+     * @param target the server the vehicles belong to, with its address, header name and API key
      * @param announceFailure whether a failed request shows a message
      */
-    private void postUpdate(String server, List<Long> ids, boolean announceFailure) {
-        SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
-        String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
-        String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
+    private void postUpdate(UpdateTarget target, List<Long> ids, boolean announceFailure) {
+        String server = target.server;
         JSONObject jsonBody = new JSONObject();
         try {
             jsonBody.put("ids", new JSONArray(ids));
@@ -577,8 +576,8 @@ public class MainActivity extends AppCompatActivity {
         Request request;
         try {
             request = new Request.Builder()
-                    .url(server)
-                    .addHeader(apiHeader, apiKey)
+                    .url(target.url)
+                    .addHeader(target.header, target.key)
                     .post(requestBody)
                     .build();
         } catch (IllegalArgumentException e) {

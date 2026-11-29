@@ -783,6 +783,27 @@ public class MainScreenTest {
     }
 
     @Test
+    public void theUpdateOfASendUsesTheKeyAndHeaderOfItsStart() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles();
+            // During the send Settings gets another header name and key (for another server)
+            prefs.edit().putString(SettingsActivity.KEY_API_HEADER, "X-OTHER-KEY")
+                    .putString(SettingsActivity.KEY_API_KEY, "other-key").commit();
+
+            goOnWithTheSend(scenario); // the second vehicle
+            eventually(() -> intended(hasAction(Intent.ACTION_SENDTO), times(2)));
+            goOnWithTheSend(scenario); // the end of the send
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("secret-key", update.getHeader("X-API-KEY"));
+            assertNull(update.getHeader("X-OTHER-KEY"));
+        }
+    }
+
+    @Test
     public void aVehicleUncheckedAfterARecreateIsNotSent() {
         useRealSms();
         MainActivity.returnDelayMillis = 60_000; // no next SMS app on its own while the test unchecks

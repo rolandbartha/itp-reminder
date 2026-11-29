@@ -14,6 +14,8 @@ import java.util.HashSet;
 /** The state of a send that outlives a recreate of the main screen. */
 public class SendSessionTest {
 
+    private static final UpdateTarget SERVER_A = new UpdateTarget("https://a.example.ro/api", "X-API-KEY", "secret-key");
+
     private static DataEntry vehicle(long id) {
         LocalDate expiry = LocalDate.of(2026, 12, 1);
         return new DataEntry(id, "+40723555019", "BH 0" + id + " ABC", expiry.minusYears(1), expiry,
@@ -41,7 +43,7 @@ public class SendSessionTest {
     public void theSendUsesCopiesThatALaterChangeOfTheListDoesNotReach() {
         DataEntry onScreen = vehicle(3);
         SendSession session = new SendSession();
-        session.start(Arrays.asList(onScreen), true, "server A");
+        session.start(Arrays.asList(onScreen), true, SERVER_A);
 
         onScreen.setPhone("+40700000333"); // for example another customer with id 3 after a reload
         onScreen.setTag("CJ 33 OTH");
@@ -56,7 +58,7 @@ public class SendSessionTest {
     @Test
     public void aVehicleTheUserTookOutIsSkippedAndCanBePutBack() {
         SendSession session = new SendSession();
-        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4)), true, "server A");
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4)), true, SERVER_A);
 
         session.userSelected(3, false);
         session.userSelected(4, false);
@@ -75,11 +77,11 @@ public class SendSessionTest {
     @Test
     public void aNewSendForgetsTheVehiclesTakenOutOfTheLastOne() {
         SendSession session = new SendSession();
-        session.start(Arrays.asList(vehicle(3)), true, "server A");
+        session.start(Arrays.asList(vehicle(3)), true, SERVER_A);
         session.userSelected(3, false);
         session.end();
 
-        session.start(Arrays.asList(vehicle(3)), true, "server A");
+        session.start(Arrays.asList(vehicle(3)), true, SERVER_A);
         assertTrue(session.willSend(3));
         assertEquals(Long.valueOf(3), session.next().getId());
     }
@@ -87,11 +89,13 @@ public class SendSessionTest {
     @Test
     public void aSendKnowsItsServerTotalAndTheVehiclesStillToHandle() {
         SendSession session = new SendSession();
-        session.start(Arrays.asList(vehicle(2), vehicle(3)), true, "https://a.example.ro/api/update");
+        session.start(Arrays.asList(vehicle(2), vehicle(3)), true, SERVER_A);
 
         assertTrue(session.sending);
         assertTrue(session.realRun);
-        assertEquals("https://a.example.ro/api/update", session.server);
+        assertEquals(PendingMarks.server("https://a.example.ro/api"), session.server);
+        assertEquals("https://a.example.ro/api/update", session.target.url);
+        assertEquals("secret-key", session.target.key);
         assertEquals(2, session.total);
         assertEquals(new HashSet<>(Arrays.asList(2L, 3L)), session.queuedIds());
 
