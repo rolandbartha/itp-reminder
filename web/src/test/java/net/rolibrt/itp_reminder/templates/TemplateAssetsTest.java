@@ -166,6 +166,18 @@ class TemplateAssetsTest {
     }
 
     @Test
+    void theDateFieldsGetTheirScriptFromTheSharedFooterBeforeThePageScripts() {
+        String fragments = TEMPLATES.get(FRAGMENTS);
+        String footer = fragments.substring(fragments.indexOf("th:fragment=\"footer\""));
+        String layout = TEMPLATES.get(LAYOUT);
+
+        assertThat(footer).containsOnlyOnce("@{/js/date-picker.js}");
+        // vehicle-form.js (a page script) reads the date field that date-picker.js prepares
+        assertThat(layout.indexOf("~{fragments :: footer}")).isLessThan(layout.indexOf("${scripts}"));
+        pages().forEach((name, html) -> assertThat(html).as(name).doesNotContain("date-picker.js"));
+    }
+
+    @Test
     void everyTableHasABoxThatScrollsOnNarrowScreens() {
         TEMPLATES.forEach((name, html) -> {
             int tables = html.split("<table", -1).length - 1;
