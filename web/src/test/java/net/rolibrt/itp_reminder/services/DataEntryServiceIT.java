@@ -53,6 +53,9 @@ class DataEntryServiceIT extends IntegrationTest {
         assertThat(counts.getTotal()).isEqualTo(5);
         assertThat(counts.getExpired()).isEqualTo(1);
         assertThat(counts.getExpiringThisWeek()).isEqualTo(2);
+        // Reminder window of 10 days: today, in 7 and in 8 days are inside it
+        assertThat(counts.getExpiringSoon()).isEqualTo(3);
+        assertThat(counts.getValid()).isEqualTo(1);
     }
 
     @Test

@@ -133,7 +133,22 @@
                 <div class="card shadow mt-4 w-100" th:if="${is2FA}">
                     <div class="card-body">
                         <h5 class="card-title" th:text="#{profile.devices}">Your devices</h5>
-                        <div class="table-responsive">
+                        <!--/* The new design: one row per device with its browser, system and end date. */-->
+                        <div th:if="${display.clarity()}" class="device-list">
+                            <div th:each="device : ${devices}" class="device-row">
+                                <div>
+                                    <div class="fw-semibold" th:text="${device.browser} + ' · ' + ${device.operatingSystem}">Chrome · Windows</div>
+                                    <div class="small text-body-secondary">
+                                        <th:block th:if="${device.id == currentDevice}"><span th:text="#{profile.device.current}">This Device</span> ·</th:block>
+                                        <span th:text="#{profile.device.until(${#temporals.format(device.expiresAt, #messages.msg('format.date'))})}">until 5 Dec 2026</span>
+                                    </div>
+                                </div>
+                                <form th:action="@{'/profile/remove-device/' + ${device.id}}" method="post">
+                                    <button type="submit" class="btn btn-sm btn-outline-danger" th:text="#{profile.device.remove}">Remove</button>
+                                </form>
+                            </div>
+                        </div>
+                        <div th:unless="${display.clarity()}" class="table-responsive">
                             <table class="table table-bordered table-striped">
                                 <thead class="table-dark">
                                 <tr>

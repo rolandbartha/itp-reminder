@@ -18,7 +18,19 @@
             <p class="text-muted" th:text="#{settings.subtitle}">Modify all application settings below.</p>
         </div>
 
-        <div class="table-responsive">
+        <!--/* The new design: one card with a name, the field and a help text for each setting.
+             An unknown key shows the key. */-->
+        <div th:if="${display.clarity()}" class="clarity-panel p-3 p-md-4 mb-3">
+            <div th:each="setting : ${settings}" class="settings-field"
+                 th:with="label=${#messages.msgOrNull('setting.' + setting.key + '.label')}">
+                <label class="form-label" th:for="'setting-' + ${setting.key}" th:text="${label} ?: ${setting.key}">Key</label>
+                <input type="text" class="form-control" th:id="'setting-' + ${setting.key}"
+                       th:name="${setting.key}" th:value="${setting.value}">
+                <div class="form-text" th:text="${#messages.msgOrNull('setting.' + setting.key + '.help')}"></div>
+            </div>
+        </div>
+
+        <div th:unless="${display.clarity()}" class="table-responsive">
         <table class="table table-bordered table-hover align-middle">
             <thead class="table-dark">
             <tr>
@@ -28,15 +40,9 @@
             </thead>
             <tbody>
             <tr th:each="setting : ${settings}">
-                <!--/* The new design shows a name and a help text; an unknown key shows the key. */-->
-                <td th:if="${display.clarity()}" class="fw-semibold"
-                    th:with="label=${#messages.msgOrNull('setting.' + setting.key + '.label')}">
-                    <label th:for="'setting-' + ${setting.key}" th:text="${label} ?: ${setting.key}">Key</label>
-                    <div class="form-text fw-normal" th:text="${#messages.msgOrNull('setting.' + setting.key + '.help')}"></div>
-                </td>
-                <td th:unless="${display.clarity()}" th:text="${setting.key}" class="fw-semibold"></td>
+                <td th:text="${setting.key}" class="fw-semibold"></td>
                 <td>
-                    <input type="text" th:id="'setting-' + ${setting.key}"
+                    <input type="text"
                            th:name="${setting.key}"
                            th:value="${setting.value}"
                            class="form-control"/>

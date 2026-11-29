@@ -12,7 +12,106 @@
 <div th:replace="~{fragments :: header}"></div>
 
 <main>
-    <div class="container">
+    <!--/* The new design: header with the count, compact filters, and a table with one status pill and a row menu. */-->
+    <div th:if="${display.clarity()}" class="container">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <div class="d-flex align-items-baseline gap-2">
+                <h1 class="page-title mb-0" th:text="#{nav.users}">Users</h1>
+                <span class="text-body-secondary" th:text="'· ' + ${page.totalElements}">· 4</span>
+            </div>
+            <a class="btn btn-primary" th:href="@{/users/add}">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> <span th:text="#{users.addUser}">Add user</span>
+            </a>
+        </div>
+
+        <form th:action="@{/users/search}" method="get" id="searchForm" class="mb-3">
+            <input type="hidden" name="sortBy" th:value="${search.sortBy}">
+            <input type="hidden" name="direction" th:value="${search.direction}">
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <label class="clarity-search">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                    <input type="search" name="username" th:value="${search.username}"
+                           th:placeholder="#{common.username}" th:aria-label="#{common.username}">
+                </label>
+                <input type="search" name="email" class="form-control w-auto" th:value="${search.email}"
+                       th:placeholder="#{common.email}" th:aria-label="#{common.email}">
+                <select name="role" class="form-select w-auto" data-submit-on-change th:aria-label="#{common.roles}">
+                    <option value="" th:selected="${search.role == null}" th:text="#{users.anyRole}">Any role</option>
+                    <option th:each="role : ${T(net.rolibrt.itp_reminder.models.Role).values()}" th:value="${role}"
+                            th:text="${role}" th:selected="${search.role == role}">ADMIN</option>
+                </select>
+                <select name="closed" class="form-select w-auto" data-submit-on-change th:aria-label="#{common.closed}">
+                    <option value="" th:selected="${search.closed == null}" th:text="#{users.anyAccount}">Open or closed</option>
+                    <option value="false" th:selected="${search.closed == false}" th:text="#{common.active}">Active</option>
+                    <option value="true" th:selected="${search.closed == true}" th:text="#{common.closed}">Closed</option>
+                </select>
+                <select name="locked" class="form-select w-auto" data-submit-on-change th:aria-label="#{common.locked}">
+                    <option value="" th:selected="${search.locked == null}" th:text="#{users.anyLock}">Locked or not</option>
+                    <option value="true" th:selected="${search.locked == true}" th:text="#{common.locked}">Locked</option>
+                    <option value="false" th:selected="${search.locked == false}" th:text="#{common.unlocked}">Unlocked</option>
+                </select>
+                <button type="submit" class="btn btn-primary" th:text="#{common.search}">Search</button>
+                <a class="btn btn-link" th:href="@{/users}" th:text="#{common.reset}">Reset</a>
+            </div>
+        </form>
+
+        <div class="clarity-panel">
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                    <tr>
+                        <th scope="col">
+                            <a class="sort-link" th:href="@{/users/search(username=${search.username}, email=${search.email},
+                                    role=${search.role}, closed=${search.closed}, locked=${search.locked}, size=${search.size},
+                                    sortBy='username', direction=${search.sortBy == 'username' and search.direction == 'asc' ? 'desc' : 'asc'})}">
+                                <span th:text="#{column.user}">User</span>
+                                <i th:if="${search.sortBy == 'username'}" class="bi" aria-hidden="true"
+                                   th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
+                            </a>
+                        </th>
+                        <th scope="col" th:text="#{common.roles}">Roles</th>
+                        <th scope="col">
+                            <a class="sort-link" th:href="@{/users/search(username=${search.username}, email=${search.email},
+                                    role=${search.role}, closed=${search.closed}, locked=${search.locked}, size=${search.size},
+                                    sortBy='locked', direction=${search.sortBy == 'locked' and search.direction == 'asc' ? 'desc' : 'asc'})}">
+                                <span th:text="#{common.status}">Status</span>
+                                <i th:if="${search.sortBy == 'locked'}" class="bi" aria-hidden="true"
+                                   th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
+                            </a>
+                        </th>
+                        <th scope="col"><span class="visually-hidden" th:text="#{column.actions}">Actions</span></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${page.empty}">
+                        <td colspan="4" class="text-center text-body-secondary py-4" th:text="#{users.empty}">No users match the filters.</td>
+                    </tr>
+                    <tr th:each="user : ${page.content}">
+                        <td>
+                            <div class="fw-semibold" th:text="${user.username}">maria</div>
+                            <div class="small text-body-secondary" th:text="${user.email}">maria@example.ro</div>
+                        </td>
+                        <td>
+                            <span th:each="role : ${#strings.arraySplit(user.roles, ',')}" class="badge bg-primary me-1"
+                                  th:text="${role}">MODERATOR</span>
+                        </td>
+                        <td>
+                            <span th:if="${user.closed}" class="badge bg-secondary" th:text="#{common.closed}">Closed</span>
+                            <span th:if="${!user.closed and user.locked}" class="badge bg-warning" th:text="#{common.locked}">Locked</span>
+                            <span th:if="${!user.closed and !user.locked}" class="badge bg-success" th:text="#{common.active}">Active</span>
+                        </td>
+                        <td class="text-end">
+                            <div th:replace="~{fragments :: row-actions(@{'/users/edit/' + ${user.id}}, @{'/users/delete/' + ${user.id}}, #{users.confirmDelete}, #{users.moreActions(${user.username})})}"></div>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <div th:replace="~{fragments :: list-footer(${page})}"></div>
+        </div>
+    </div>
+
+    <div th:unless="${display.clarity()}" class="container">
         <div class="mb-4">
             <h2 class="h4" th:text="#{nav.users}">Users</h2>
             <p class="text-muted" th:text="#{users.subtitle}">Displays all users below.</p>
@@ -312,6 +411,7 @@
         </form>
     </div>
 </main>
+<script th:src="@{/js/lists.js}"></script>
 
 <div th:replace="~{fragments :: footer}"></div>
 

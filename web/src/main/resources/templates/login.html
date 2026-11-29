@@ -14,10 +14,7 @@
 <main>
     <div class="container d-flex align-items-center justify-content-center" style="min-height: 60vh;">
         <div class="card shadow-sm p-4" style="width: 100%; max-width: 400px;">
-            <div th:if="${display.clarity()}" class="clarity-brand mb-3">
-                <span class="clarity-logo" aria-hidden="true">ITP</span>
-                <span>ITP Reminder</span>
-            </div>
+            <th:block th:if="${display.clarity()}"><div th:replace="~{fragments :: auth-brand}"></div></th:block>
             <h1 th:if="${display.clarity()}" class="h4 fw-bold mb-3" th:text="#{login.title}">Sign in</h1>
             <h2 th:unless="${display.clarity()}" class="text-center mb-4" th:text="#{title.login}">Login</h2>
 

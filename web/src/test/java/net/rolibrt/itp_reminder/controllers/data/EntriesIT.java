@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.LocalDate;
 
@@ -227,5 +228,48 @@ class EntriesIT extends IntegrationTest {
         assertThat(imported.getPhone()).isEqualTo("+40700000000");
         assertThat(imported.getDetails()).isEqualTo("Dacia Logan");
         assertThat(entries.count()).isEqualTo(1);
+    }
+
+    private String listed(String... params) throws Exception {
+        MockHttpServletRequestBuilder request = get("/entries/search").with(loggedInAs(moderator));
+        for (int i = 0; i < params.length; i += 2) {
+            request.param(params[i], params[i + 1]);
+        }
+        return mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void theSearchBoxFindsAPlateWithoutSpacesOrAPhone() throws Exception {
+        DataEntry plate = data.entry("BH 12 KLM", INSPECTED, 12, false);
+        DataEntry other = data.entry("CJ 45 DOR", INSPECTED, 12, false);
+        other.setPhone("+40755000111");
+        entries.save(other);
+
+        assertThat(listed("query", "bh12klm")).contains("BH 12 KLM").doesNotContain("CJ 45 DOR");
+        assertThat(listed("query", "0755 000")).contains("CJ 45 DOR").doesNotContain("BH 12 KLM");
+        assertThat(plate.getId()).isNotNull();
+    }
+
+    @Test
+    void theStatusFilterUsesTheExpiryAndTheReminderWindow() throws Exception {
+        data.entryExpiringIn("EXPIRED", -1, false);
+        data.entryExpiringIn("TODAY", 0, false);
+        data.entryExpiringIn("IN-9-DAYS", 9, false);
+        data.entryExpiringIn("IN-10-DAYS", 10, false);
+
+        assertThat(listed("status", "expired")).contains("EXPIRED").doesNotContain("TODAY", "IN-9-DAYS", "IN-10-DAYS");
+        assertThat(listed("status", "expiring")).contains("TODAY", "IN-9-DAYS").doesNotContain("EXPIRED", "IN-10-DAYS");
+        assertThat(listed("status", "valid")).contains("IN-10-DAYS").doesNotContain("EXPIRED", "TODAY", "IN-9-DAYS");
+        assertThat(listed("status", "")).contains("EXPIRED", "TODAY", "IN-9-DAYS", "IN-10-DAYS");
+    }
+
+    @Test
+    void theListCanBeSortedByTheExpiry() throws Exception {
+        data.entry("LONG", INSPECTED, 36, false);
+        data.entry("SHORT", INSPECTED, 6, false);
+
+        String page = listed("sortBy", "expiryDate", "direction", "asc");
+
+        assertThat(page.indexOf("SHORT")).isPositive().isLessThan(page.indexOf("LONG"));
     }
 }
