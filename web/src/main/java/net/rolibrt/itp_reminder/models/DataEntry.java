@@ -19,6 +19,12 @@ import java.time.LocalDate;
 @NoArgsConstructor
 @Table(name = "data_entry")
 public class DataEntry {
+    /** The duration limits in months, for the form and the import. */
+    public static final int MIN_DURATION = 1;
+    public static final int MAX_DURATION = 36;
+    /** The longest details text (the column length). */
+    public static final int MAX_DETAILS = 2000;
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -38,7 +44,7 @@ public class DataEntry {
     private WebUser createdBy;
 
     // Optional free-text notes about the vehicle
-    @Column(length = 2000)
+    @Column(length = MAX_DETAILS)
     private String details;
 
     /**
@@ -49,8 +55,9 @@ public class DataEntry {
     @Setter(AccessLevel.NONE)
     private LocalDate expiryDate;
 
+    // PrePersist: the default must be set before the INSERT, or the row keeps NULL
     @PostLoad
-    @PostPersist
+    @PrePersist
     public void applyDefaultValues() {
         if (duration == null) {
             duration = 12;
@@ -94,9 +101,16 @@ public class DataEntry {
         return noCreator != isNewBlank || !noCreator && !createdBy.getUsername().equals(csv.getCreator());
     }
 
-    // Store blank details as null, so "has details" is a plain null check. Browsers send
-    // textarea line breaks as CRLF; store LF so the API and the export get plain line breaks.
     public void setDetails(String details) {
-        this.details = details == null || details.isBlank() ? null : details.strip().replace("\r\n", "\n");
+        this.details = cleanDetails(details);
+    }
+
+    /**
+     * The details as they are stored: blank becomes null, so "has details" is a plain null check, and
+     * CRLF becomes LF, so the API and the export get plain line breaks. Browsers send textarea line
+     * breaks as CRLF but count them as one character, so the length limit applies to this value.
+     */
+    public static String cleanDetails(String details) {
+        return details == null || details.isBlank() ? null : details.strip().replace("\r\n", "\n");
     }
 }
