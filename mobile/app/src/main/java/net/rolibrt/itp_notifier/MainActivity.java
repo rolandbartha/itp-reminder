@@ -88,16 +88,18 @@ public class MainActivity extends AppCompatActivity {
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
             if (selectedCount == 0) {
                 runOnUiThread(() ->
-                        Toast.makeText(MainActivity.this, "Selectați cel puțin un item!", Toast.LENGTH_LONG).show()
+                        Toast.makeText(MainActivity.this, R.string.select_at_least_one, Toast.LENGTH_LONG).show()
                 );
                 return;
             }
+            String message = getResources().getQuantityString(R.plurals.send_dialog_message, selectedCount, selectedCount);
+            if (!isSmsServiceOn()) {
+                message += "\n\n" + getString(R.string.send_dialog_test_mode);
+            }
             new AlertDialog.Builder(MainActivity.this)
-                    .setTitle("Send SMS")
-                    .setMessage("Sigur doriți să trimiteți SMS la toți cei " +
-                            selectedCount + "?" + (isSmsServiceOn() ? "" :
-                            "\n\nTEST MODE: no SMS will be sent and nothing will be marked as reminded."))
-                    .setPositiveButton("Yes", (dialog, which) -> {
+                    .setTitle(R.string.send_dialog_title)
+                    .setMessage(message)
+                    .setPositiveButton(R.string.yes, (dialog, which) -> {
                         if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS)
                                 != PackageManager.PERMISSION_GRANTED) {
                             ActivityCompat.requestPermissions(this,
@@ -106,7 +108,7 @@ public class MainActivity extends AppCompatActivity {
                             sendSelectedSms();
                         }
                     })
-                    .setNegativeButton("Anulare", null)
+                    .setNegativeButton(R.string.cancel, null)
                     .show();
         });
         settingsLauncher = registerForActivityResult(
@@ -133,7 +135,7 @@ public class MainActivity extends AppCompatActivity {
         for (DataEntry entry : dataEntryList) {
             entry.setSelected(allSelected);
         }
-        selectAllButton.setText(allSelected ? "Deselect All" : "Select All");
+        selectAllButton.setText(allSelected ? R.string.deselect_all : R.string.select_all);
         if (notify) adapter.notifyDataSetChanged();
     }
 
@@ -152,7 +154,7 @@ public class MainActivity extends AppCompatActivity {
             // Invalid URL, header name or key in Settings: show it instead of crashing
             Log.e("API_ERROR", "Invalid API settings", e);
             runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                    "Invalid API settings: " + e.getMessage(), Toast.LENGTH_LONG).show());
+                    getString(R.string.error_invalid_api_settings, e.getMessage()), Toast.LENGTH_LONG).show());
             return;
         }
 
@@ -163,7 +165,7 @@ public class MainActivity extends AppCompatActivity {
                 Log.e("API_ERROR", "Exception fetching data", e);
                 runOnUiThread(() -> {
                     setSelected(false, true);
-                    Toast.makeText(MainActivity.this, "Failed to fetch data because: " + e.getMessage(),
+                    Toast.makeText(MainActivity.this, getString(R.string.error_fetch_failed, e.getMessage()),
                             Toast.LENGTH_LONG).show();
                 });
             }
@@ -173,7 +175,7 @@ public class MainActivity extends AppCompatActivity {
                 if (!response.isSuccessful()) {
                     runOnUiThread(() -> {
                         setSelected(false, true);
-                        Toast.makeText(MainActivity.this, "Server error", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(MainActivity.this, R.string.error_server, Toast.LENGTH_SHORT).show();
                     });
                     return;
                 }
@@ -208,7 +210,7 @@ public class MainActivity extends AppCompatActivity {
                 } catch (JSONException e) {
                     Log.e("TEST", "Parse error", e);
                     runOnUiThread(() ->
-                            Toast.makeText(MainActivity.this, "Parse error", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(MainActivity.this, R.string.error_parse, Toast.LENGTH_SHORT).show()
                     );
                 }
             }
@@ -224,7 +226,7 @@ public class MainActivity extends AppCompatActivity {
             if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
                 sendSelectedSms();
             } else {
-                Toast.makeText(this, "SMS permission denied", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.sms_permission_denied, Toast.LENGTH_SHORT).show();
             }
         }
     }
@@ -248,12 +250,11 @@ public class MainActivity extends AppCompatActivity {
             sendingSms = false;
             if (jsonArray.length() == 0) {
                 // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
-                Toast.makeText(this, realRun ? "No SMS was sent."
-                                : "Test mode: no SMS was sent and nothing was marked as reminded.",
+                Toast.makeText(this, realRun ? R.string.no_sms_sent : R.string.test_mode_nothing_sent,
                         Toast.LENGTH_LONG).show();
                 return;
             }
-            Toast.makeText(this, "All SMS messages handled.", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.all_sms_handled, Toast.LENGTH_SHORT).show();
             SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
             String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
             String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
@@ -263,7 +264,7 @@ public class MainActivity extends AppCompatActivity {
                 jsonBody.put("ids", jsonArray);
             } catch (JSONException e) {
                 Log.e("TEST", "Failed to convert to json", e);
-                Toast.makeText(this, "Failed to convert to json!", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.error_json, Toast.LENGTH_SHORT).show();
                 return;
             }
 
@@ -279,7 +280,7 @@ public class MainActivity extends AppCompatActivity {
                         .build();
             } catch (IllegalArgumentException e) {
                 Log.e("SMSUpdate", "Invalid API settings", e);
-                Toast.makeText(this, "Invalid API settings, the server was not updated: " + e.getMessage(),
+                Toast.makeText(this, getString(R.string.error_invalid_api_settings_update, e.getMessage()),
                         Toast.LENGTH_LONG).show();
                 return;
             }
@@ -312,7 +313,7 @@ public class MainActivity extends AppCompatActivity {
         String smsText = prefs.getString(SettingsActivity.KEY_SMS_TEXT, SettingsActivity.VALUE_SMS_TEXT);
         String message = smsText
                 .replace("{TAG}", entry.getTag())
-                .replace("{DATE}", Utils.formatter.format(entry.getExpiry()));
+                .replace("{DATE}", Utils.smsDates(this).format(entry.getExpiry()));
 
         if (realRun) {
             Intent intent = new Intent(Intent.ACTION_SENDTO);
@@ -327,7 +328,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
             // Test mode: nothing is sent, so the entry stays unreminded, on the server and in the list
             Log.d("MockSMS", "Would send SMS to: " + entry.getPhone());
-            Toast.makeText(this, "Test mode, no SMS sent to " + entry.getPhone(), Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, getString(R.string.test_mode_not_sent_to, entry.getPhone()), Toast.LENGTH_SHORT).show();
 
             new Handler(Looper.getMainLooper()).postDelayed(this::sendNextSms, 1000);
         }
@@ -342,7 +343,7 @@ public class MainActivity extends AppCompatActivity {
     // Make test mode obvious, so nobody believes that the reminders went out
     private void showSendMode() {
         boolean real = isSmsServiceOn();
-        sendAllButton.setText(real ? "Send SMS" : "Test send");
+        sendAllButton.setText(real ? R.string.send_sms : R.string.test_send);
         sendAllButton.setBackgroundTintList(ColorStateList.valueOf(
                 ContextCompat.getColor(this, real ? R.color.classic_send : R.color.classic_test_send)));
     }

@@ -27,6 +27,8 @@ android {
         // Android does not install a lower versionCode over a higher one.
         versionCode = 2
         versionName = "1.1"
+        // The app's languages; library texts (for example dialog buttons) follow the same list
+        resourceConfigurations += listOf("en", "ro", "hu")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

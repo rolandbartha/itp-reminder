@@ -9,10 +9,12 @@ import android.widget.EditText;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
 
 import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 public class SettingsActivity extends AppCompatActivity {
 
@@ -20,9 +22,12 @@ public class SettingsActivity extends AppCompatActivity {
     private CompoundButton toggleSms;
     private MaterialButtonToggleGroup themeToggle;
     private View connectionFields, connectionChevron;
-    private TextView connectionSummary;
+    private TextView connectionSummary, languageValue;
+    private AppLanguage selectedLanguage;
 
     private SharedPreferences prefs;
+
+    private static final String STATE_LANGUAGE = "language";
 
     public static final String PREFS_NAME = "app_settings";
     public static final String KEY_API_URL = "api_url";
@@ -50,11 +55,18 @@ public class SettingsActivity extends AppCompatActivity {
         connectionFields = findViewById(R.id.connectionFields);
         connectionChevron = findViewById(R.id.connectionChevron);
         connectionSummary = findViewById(R.id.connectionSummary);
+        languageValue = findViewById(R.id.languageValue);
 
         Button btnSaveSettings = findViewById(R.id.btnSaveSettings);
         findViewById(R.id.button_back).setOnClickListener(v -> finish());
         findViewById(R.id.connectionRow).setOnClickListener(v ->
                 showConnectionFields(connectionFields.getVisibility() != View.VISIBLE));
+        findViewById(R.id.languageRow).setOnClickListener(v -> chooseLanguage());
+        // The language applies on Save; until then the screen remembers the choice (also on rotation)
+        selectedLanguage = savedInstanceState != null
+                ? AppLanguage.valueOf(savedInstanceState.getString(STATE_LANGUAGE, AppLanguage.SYSTEM.name()))
+                : AppLanguage.current();
+        languageValue.setText(selectedLanguage.label());
 
         prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE);
 
@@ -84,15 +96,14 @@ public class SettingsActivity extends AppCompatActivity {
             // Basic validation
             if (apiUrl.isEmpty() || apiHeader.isEmpty() || apiKey.isEmpty() || smsText.isEmpty()) {
                 showConnectionFields(true);
-                Toast.makeText(this, "Please fill all fields", Toast.LENGTH_SHORT).show();
+                Toast.makeText(this, R.string.fill_all_fields, Toast.LENGTH_SHORT).show();
                 return;
             }
             // OkHttp accepts only HTTP token characters in a header name. Any other character
             // makes every request throw, and the app would crash on each start.
             if (!apiHeader.matches("[!#$%&'*+.^_`|~0-9A-Za-z-]+")) {
                 showConnectionFields(true);
-                Toast.makeText(this, "The API header name may only contain letters, digits and - _ . (no spaces)",
-                        Toast.LENGTH_LONG).show();
+                Toast.makeText(this, R.string.invalid_header_name, Toast.LENGTH_LONG).show();
                 return;
             }
 
@@ -105,12 +116,37 @@ public class SettingsActivity extends AppCompatActivity {
                     .putBoolean(KEY_SMS_SERVICE, smsService)
                     .putString(DisplaySettings.KEY_THEME, theme.value())
                     .apply();
-            Toast.makeText(this, "Settings saved!", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, R.string.settings_saved, Toast.LENGTH_SHORT).show();
             setResult(RESULT_OK);
             finish();
-            // After finish(): AppCompat recreates the open screens in the new colours
+            // After finish(): AppCompat recreates the open screens in the new colours and language
             AppCompatDelegate.setDefaultNightMode(theme.nightMode());
+            if (selectedLanguage != AppLanguage.current()) {
+                selectedLanguage.apply();
+            }
         });
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_LANGUAGE, selectedLanguage.name());
+    }
+
+    private void chooseLanguage() {
+        AppLanguage[] languages = AppLanguage.values();
+        CharSequence[] labels = new CharSequence[languages.length];
+        for (int i = 0; i < languages.length; i++) {
+            labels[i] = getString(languages[i].label());
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.settings_language)
+                .setSingleChoiceItems(labels, selectedLanguage.ordinal(), (dialog, which) -> {
+                    selectedLanguage = languages[which];
+                    languageValue.setText(selectedLanguage.label());
+                    dialog.dismiss();
+                })
+                .show();
     }
 
     private void showConnectionFields(boolean show) {

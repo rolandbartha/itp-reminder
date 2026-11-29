@@ -1,5 +1,6 @@
 package net.rolibrt.itp_notifier;
 
+import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -10,6 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.RecyclerView;
 
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.ViewHolder> {
@@ -35,20 +37,22 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
         }
 
         public void bind(DataEntry entry) {
-            idText.setText(String.format("Id: %s", entry.getId()));
-            phoneText.setText(String.format("Telefon: %s", entry.getPhone()));
+            Context context = itemView.getContext();
+            DateTimeFormatter dates = Utils.screenDates(context);
+            idText.setText(context.getString(R.string.entry_id, String.valueOf(entry.getId())));
+            phoneText.setText(context.getString(R.string.entry_phone, entry.getPhone()));
             tagText.setText(entry.getTag());
-            dateText.setText(String.format("Data verificării: %s", Utils.formatter.format(entry.getDate())));
-            expiryText.setText(String.format("Data expirării: %s", Utils.formatter.format(entry.getExpiry())));
+            dateText.setText(context.getString(R.string.entry_inspected, dates.format(entry.getDate())));
+            expiryText.setText(context.getString(R.string.entry_expires, dates.format(entry.getExpiry())));
             // Set the colour in both cases: a recycled row may have shown an expired entry before
             expiryText.setTextColor(entry.isExpired()
-                    ? ContextCompat.getColor(itemView.getContext(), R.color.classic_expired)
+                    ? ContextCompat.getColor(context, R.color.classic_expired)
                     : phoneText.getTextColors().getDefaultColor());
             String details = entry.getDetails();
             boolean hasDetails = details != null && !details.trim().isEmpty();
             detailsText.setVisibility(hasDetails ? View.VISIBLE : View.GONE);
             if (hasDetails)
-                detailsText.setText(String.format("Detalii: %s", details));
+                detailsText.setText(context.getString(R.string.entry_details, details));
             checkBox.setChecked(entry.isSelected());
             checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> entry.setSelected(isChecked));
             // The checkbox no longer fills the free width, so a tap anywhere on the row toggles it

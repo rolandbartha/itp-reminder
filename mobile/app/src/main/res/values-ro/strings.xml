@@ -1,0 +1,59 @@
+<resources>
+    <!-- Main screen -->
+    <string name="select_all">Selectează tot</string>
+    <string name="deselect_all">Deselectează tot</string>
+    <string name="settings">Setări</string>
+    <string name="send_sms">Trimite SMS</string>
+    <string name="test_send">Trimitere test</string>
+    <string name="select_at_least_one">Selectați cel puțin un vehicul.</string>
+    <string name="send_dialog_title">Trimite SMS</string>
+    <plurals name="send_dialog_message">
+        <item quantity="one">Sigur doriți să trimiteți SMS la %d vehicul?</item>
+        <item quantity="few">Sigur doriți să trimiteți SMS la cele %d vehicule?</item>
+        <item quantity="other">Sigur doriți să trimiteți SMS la cele %d de vehicule?</item>
+    </plurals>
+    <string name="send_dialog_test_mode">MOD TEST: nu se trimite niciun SMS și nimic nu se marchează ca reamintit.</string>
+    <string name="yes">Da</string>
+    <string name="cancel">Anulează</string>
+    <string name="error_invalid_api_settings">Setări API nevalide: %s</string>
+    <string name="error_fetch_failed">Vehiculele nu s-au putut încărca: %s</string>
+    <string name="error_server">Eroare de server</string>
+    <string name="error_parse">Răspunsul serverului nu a putut fi citit</string>
+    <string name="sms_permission_denied">Permisiunea pentru SMS a fost refuzată</string>
+    <string name="no_sms_sent">Nu s-a trimis niciun SMS.</string>
+    <string name="test_mode_nothing_sent">Mod test: nu s-a trimis niciun SMS și nimic nu s-a marcat ca reamintit.</string>
+    <string name="all_sms_handled">Toate mesajele SMS au fost procesate.</string>
+    <string name="error_json">Conversia în JSON a eșuat!</string>
+    <string name="error_invalid_api_settings_update">Setări API nevalide, serverul nu a fost actualizat: %s</string>
+    <string name="test_mode_not_sent_to">Mod test, nu s-a trimis SMS la %s</string>
+
+    <!-- Vehicle row (classic look) -->
+    <string name="entry_id">Id: %s</string>
+    <string name="entry_phone">Telefon: %s</string>
+    <string name="entry_inspected">Data verificării: %s</string>
+    <string name="entry_expires">Data expirării: %s</string>
+    <string name="entry_details">Detalii: %s</string>
+
+    <!-- Settings -->
+    <string name="settings_section_display">Afișare</string>
+    <string name="settings_theme">Temă</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Luminos</string>
+    <string name="theme_dark">Întunecat</string>
+    <string name="settings_language">Limbă</string>
+    <string name="language_system">Limba sistemului</string>
+    <string name="settings_section_sms">SMS</string>
+    <string name="settings_sms_service">Trimite SMS real (oprit = mod test: nu se trimite și nu se marchează nimic)</string>
+    <string name="hint_sms_text">Text SMS cu {TAG} și {DATE}</string>
+    <string name="settings_section_connection">Conexiune</string>
+    <string name="settings_connection_title">Server și cheie API</string>
+    <string name="hint_api_url">Adresa API (https://www.example.com/api)</string>
+    <string name="label_api_header">Nume header API</string>
+    <string name="hint_api_header">Nume header API (X-API-KEY)</string>
+    <string name="hint_api_key">Cheie API</string>
+    <string name="save">Salvează</string>
+    <string name="back">Înapoi</string>
+    <string name="fill_all_fields">Completați toate câmpurile</string>
+    <string name="invalid_header_name">Numele header-ului API poate conține doar litere, cifre și - _ . (fără spații)</string>
+    <string name="settings_saved">Setări salvate!</string>
+</resources>
