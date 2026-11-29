@@ -23,8 +23,9 @@ public final class ListPages {
      */
     public static <T> Page<T> find(int page, int size, Sort sort, Function<Pageable, Page<T>> query) {
         int safeSize = Math.min(Math.max(size, 1), MAX_SIZE);
-        // Spring Data refuses a row offset above Integer.MAX_VALUE
-        int safePage = Math.min(Math.max(0, page - 1), Integer.MAX_VALUE / safeSize - 1);
+        // From 0; max() first, so page - 1 cannot overflow for Integer.MIN_VALUE. Spring Data refuses a
+        // row offset above Integer.MAX_VALUE.
+        int safePage = Math.min(Math.max(1, page) - 1, Integer.MAX_VALUE / safeSize - 1);
         Page<T> result = query.apply(PageRequest.of(safePage, safeSize, sort));
         if (result.getNumber() > 0 && result.getNumber() >= result.getTotalPages()) {
             return query.apply(PageRequest.of(Math.max(result.getTotalPages() - 1, 0), safeSize, sort));

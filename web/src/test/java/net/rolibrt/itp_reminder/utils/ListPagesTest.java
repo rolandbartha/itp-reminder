@@ -77,6 +77,18 @@ class ListPagesTest {
     }
 
     @Test
+    void theSmallestPageNumberGivesTheFirstPage() {
+        // Integer.MIN_VALUE - 1 would overflow to Integer.MAX_VALUE: the last page instead of the first
+        FakeList list = new FakeList(71);
+
+        Page<Integer> page = ListPages.find(Integer.MIN_VALUE, 10, BY_ID, list);
+
+        assertThat(page.getNumber()).isZero();
+        assertThat(page.getContent()).first().isEqualTo(1);
+        assertThat(list.requests).hasSize(1);
+    }
+
+    @Test
     void aHugePageNumberDoesNotOverflowTheRowOffset() {
         FakeList list = new FakeList(71);
 

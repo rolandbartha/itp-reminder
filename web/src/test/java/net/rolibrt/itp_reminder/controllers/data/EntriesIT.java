@@ -370,6 +370,7 @@ class EntriesIT extends IntegrationTest {
 
         // Not "9,981–9,980 of 21" and "999 / 3"
         assertThat(clarity).contains("21–21 of 21", "3 / 3", ">P21<").doesNotContain("999 / 3");
+        assertThat(listed("size", "10", "page", String.valueOf(Integer.MIN_VALUE))).contains("1–10 of 21", "1 / 3");
         assertThat(classic).contains("Page 3 of 3, Total entries: 21", ">P21<")
                 // The search form sends the shown page again
                 .contains("type=\"hidden\" name=\"page\" value=\"3\"");
