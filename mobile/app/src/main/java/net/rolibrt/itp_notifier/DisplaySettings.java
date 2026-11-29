@@ -1,5 +1,6 @@
 package net.rolibrt.itp_notifier;
 
+import android.app.Activity;
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -13,6 +14,7 @@ import androidx.appcompat.app.AppCompatDelegate;
 public final class DisplaySettings {
 
     public static final String KEY_THEME = "display_theme";
+    public static final String KEY_NEW_DESIGN = "display_new_design";
 
     public enum Theme {
         SYSTEM("system", AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM),
@@ -53,6 +55,24 @@ public final class DisplaySettings {
 
     public static Theme theme(Context context) {
         return Theme.fromValue(prefs(context).getString(KEY_THEME, null));
+    }
+
+    /** The new design ("Clarity") is on unless the user turned it off. */
+    public static boolean newDesign(Context context) {
+        return prefs(context).getBoolean(KEY_NEW_DESIGN, true);
+    }
+
+    /**
+     * Gives a screen the Clarity theme when the new design is on. Call it before super.onCreate().
+     *
+     * @return whether the screen uses the new design
+     */
+    public static boolean applyDesign(Activity activity) {
+        boolean newDesign = newDesign(activity);
+        if (newDesign) {
+            activity.setTheme(R.style.Theme_ITPNotifier_Clarity);
+        }
+        return newDesign;
     }
 
     /**

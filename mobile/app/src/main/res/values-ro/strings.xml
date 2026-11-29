@@ -56,4 +56,39 @@
     <string name="fill_all_fields">Completați toate câmpurile</string>
     <string name="invalid_header_name">Numele header-ului API poate conține doar litere, cifre și - _ . (fără spații)</string>
     <string name="settings_saved">Setări salvate!</string>
+
+    <!-- New design (Clarity) -->
+    <string name="clarity_title">De reamintit</string>
+    <string name="clarity_empty">Nimic de reamintit acum.</string>
+    <string name="filter_all">Toate %d</string>
+    <string name="filter_today">Azi %d</string>
+    <string name="filter_week">Săptămâna asta %d</string>
+    <string name="days_today">Azi</string>
+    <plurals name="days_left">
+        <item quantity="one">%d zi</item>
+        <item quantity="few">%d zile</item>
+        <item quantity="other">%d de zile</item>
+    </plurals>
+    <plurals name="expired_days_ago">
+        <item quantity="one">Expirat acum %d zi</item>
+        <item quantity="few">Expirat acum %d zile</item>
+        <item quantity="other">Expirat acum %d de zile</item>
+    </plurals>
+    <string name="expires_on">expiră %s</string>
+    <string name="call">Sună</string>
+    <string name="call_vehicle">Sună %s</string>
+    <string name="select_vehicle">Selectează %s</string>
+    <string name="no_dialer">Nu există o aplicație de telefon</string>
+    <string name="send_sms_count">Trimite SMS (%d)</string>
+    <string name="test_send_count">Trimitere test (%d)</string>
+    <plurals name="sheet_title">
+        <item quantity="one">Trimiteți %d reamintire?</item>
+        <item quantity="few">Trimiteți %d reamintiri?</item>
+        <item quantity="other">Trimiteți %d de reamintiri?</item>
+    </plurals>
+    <string name="sheet_more">+ încă %d</string>
+    <string name="sheet_info_real">Se deschide aplicația de SMS pentru fiecare vehicul. Vehiculele se marchează după ce reveniți.</string>
+    <string name="sheet_info_test">Mod test: nu se trimite niciun SMS și niciun vehicul nu se marchează ca reamintit.</string>
+    <string name="settings_new_design">Design nou</string>
+    <string name="settings_new_design_hint">Oprit = aspectul vechi al aplicației</string>
 </resources>

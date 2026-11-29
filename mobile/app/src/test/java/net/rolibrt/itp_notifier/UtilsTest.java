@@ -27,6 +27,20 @@ public class UtilsTest {
     }
 
     @Test
+    public void theDialerGetsOnlyDigitsAndTheLeadingPlus() {
+        assertEquals("+40744123456", Utils.dialNumber("+40 744 123 456"));
+        assertEquals("0744123456", Utils.dialNumber("0744-123-456"));
+        assertEquals("+40744123456", Utils.dialNumber("(+40) 744.123.456"));
+    }
+
+    @Test
+    public void noPhoneNumberGivesNothingToDial() {
+        assertEquals("", Utils.dialNumber(null));
+        assertEquals("", Utils.dialNumber(""));
+        assertEquals("", Utils.dialNumber("null")); // a JSON null read with getString()
+    }
+
+    @Test
     public void anAddressWithoutAHostIsShownAsItIs() {
         assertEquals("itp.example.ro/api", Utils.serverName("itp.example.ro/api"));
         assertEquals("http://bad host/api", Utils.serverName("http://bad host/api"));

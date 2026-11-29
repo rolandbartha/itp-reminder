@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Colours of the Settings buttons: green/red in the classic look, accent/neutral in Clarity -->
+    <attr name="settingsSaveColor" format="color" />
+    <attr name="settingsOnSaveColor" format="color" />
+    <attr name="settingsBackColor" format="color" />
+    <attr name="settingsOnBackColor" format="color" />
+</resources>

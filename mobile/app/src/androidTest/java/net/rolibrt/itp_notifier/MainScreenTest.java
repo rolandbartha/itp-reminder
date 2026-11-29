@@ -1,0 +1,478 @@
+package net.rolibrt.itp_notifier;
+
+import static androidx.test.espresso.Espresso.onView;
+import static androidx.test.espresso.action.ViewActions.click;
+import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
+import static androidx.test.espresso.intent.Intents.intended;
+import static androidx.test.espresso.intent.Intents.intending;
+import static androidx.test.espresso.intent.Intents.times;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasData;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
+import static androidx.test.espresso.matcher.ViewMatchers.Visibility.GONE;
+import static androidx.test.espresso.matcher.ViewMatchers.Visibility.VISIBLE;
+import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
+import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
+import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
+import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withText;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.anyOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.equalTo;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.Instrumentation;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.net.Uri;
+import android.os.SystemClock;
+import android.widget.Button;
+
+import androidx.annotation.NonNull;
+import androidx.lifecycle.Lifecycle;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.core.app.ApplicationProvider;
+import androidx.test.espresso.intent.Intents;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.IOException;
+import java.time.LocalDate;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+import okhttp3.mockwebserver.Dispatcher;
+import okhttp3.mockwebserver.MockResponse;
+import okhttp3.mockwebserver.MockWebServer;
+import okhttp3.mockwebserver.RecordedRequest;
+
+/**
+ * The main screen against a fake server (MockWebServer on the device): the new design, the
+ * filters, the Call button, test and real sends, and the classic look when the switch is off.
+ * Texts come from the app's resources, so the test runs in any phone language.
+ */
+@RunWith(AndroidJUnit4.class)
+public class MainScreenTest {
+
+    private static final int MANY = 30;
+
+    private final List<RecordedRequest> requests = new CopyOnWriteArrayList<>();
+    private MockWebServer server;
+    private SharedPreferences prefs;
+    /** What GET /api/entries answers; null = a server error. */
+    private volatile String entriesBody = threeVehicles();
+
+    @Before
+    public void startTheFakeServer() throws IOException {
+        TestVariant.requireTestApp(); // before the first change to the settings
+        server = new MockWebServer();
+        server.setDispatcher(new Dispatcher() {
+            @NonNull
+            @Override
+            public MockResponse dispatch(@NonNull RecordedRequest request) {
+                requests.add(request);
+                if ("GET".equals(request.getMethod()) && "/api/entries".equals(request.getPath())) {
+                    String body = entriesBody;
+                    return body == null ? new MockResponse().setResponseCode(500)
+                            : new MockResponse().addHeader("Content-Type", "application/json").setBody(body);
+                }
+                if ("POST".equals(request.getMethod()) && "/api/update".equals(request.getPath())) {
+                    return new MockResponse().setBody("{}");
+                }
+                return new MockResponse().setResponseCode(404);
+            }
+        });
+        server.start();
+
+        prefs = context().getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().clear()
+                .putString(SettingsActivity.KEY_API_URL, server.url("/api").toString())
+                .putString(SettingsActivity.KEY_API_HEADER, "X-API-KEY")
+                .putString(SettingsActivity.KEY_API_KEY, "secret-key")
+                .commit();
+
+        Intents.init();
+        // The phone and SMS apps do not open in tests; the intents are recorded and checked. Stub only
+        // these two: ActivityScenario starts its own helper activity, which must not be stubbed.
+        intending(anyOf(hasAction(Intent.ACTION_DIAL), hasAction(Intent.ACTION_SENDTO)))
+                .respondWith(new Instrumentation.ActivityResult(Activity.RESULT_OK, null));
+    }
+
+    @After
+    public void stopTheFakeServer() throws IOException {
+        Intents.release();
+        server.shutdown();
+        prefs.edit().clear().commit();
+    }
+
+    // --- test data
+
+    private static Context context() {
+        return ApplicationProvider.getApplicationContext();
+    }
+
+    private static String str(int id, Object... args) {
+        return context().getString(id, args);
+    }
+
+    private static String plural(int id, int count) {
+        return context().getResources().getQuantityString(id, count, count);
+    }
+
+    /** Three due vehicles: today, in 4 days (with notes), in 9 days. */
+    private static String threeVehicles() {
+        return json(entry(1, "BH 07 RTX", "+40723555019", 0, null),
+                entry(2, "BH 12 KLM", "+40 744 123 456", 4, "Dacia Logan, blue."),
+                entry(3, "BH 99 TUR", "+40741909330", 9, null));
+    }
+
+    /** More vehicles than fit on the screen, so rows are recycled while scrolling. */
+    private static String manyVehicles() {
+        JSONObject[] entries = new JSONObject[MANY];
+        for (int i = 0; i < MANY; i++) {
+            entries[i] = entry(i + 1, plate(i + 1), phone(i + 1), 1 + i % 9, null);
+        }
+        return json(entries);
+    }
+
+    private static String plate(int id) {
+        return String.format(Locale.ROOT, "CJ %02d ABC", id);
+    }
+
+    private static String phone(int id) {
+        return String.format(Locale.ROOT, "+407000000%02d", id);
+    }
+
+    private static String json(JSONObject... entries) {
+        JSONArray array = new JSONArray();
+        for (JSONObject entry : entries) {
+            array.put(entry);
+        }
+        return array.toString();
+    }
+
+    private static JSONObject entry(long id, String tag, Object phone, int daysLeft, String details) {
+        LocalDate expiry = LocalDate.now().plusDays(daysLeft);
+        try {
+            return new JSONObject()
+                    .put("id", id).put("tag", tag).put("phone", phone)
+                    .put("date", expiry.minusYears(1).toString()).put("expiry", expiry.toString())
+                    .put("creator", "maria").put("reminded", false).put("expired", false)
+                    .put("details", details == null ? JSONObject.NULL : details);
+        } catch (JSONException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    // --- waiting (the list loads over HTTP in the background, which Espresso does not see)
+
+    private static void eventually(Runnable assertion) {
+        long end = SystemClock.uptimeMillis() + 10_000;
+        while (true) {
+            try {
+                assertion.run();
+                return;
+            } catch (Throwable notYet) {
+                if (SystemClock.uptimeMillis() > end) {
+                    throw notYet;
+                }
+                SystemClock.sleep(100);
+            }
+        }
+    }
+
+    private static void waitForText(String text) {
+        eventually(() -> onView(withText(text)).check(matches(isDisplayed())));
+    }
+
+    private RecordedRequest waitForPost(long millis) {
+        long end = SystemClock.uptimeMillis() + millis;
+        do {
+            for (RecordedRequest request : requests) {
+                if ("POST".equals(request.getMethod())) {
+                    return request;
+                }
+            }
+            SystemClock.sleep(100);
+        } while (SystemClock.uptimeMillis() < end);
+        return null;
+    }
+
+    private long postCount() {
+        return requests.stream().filter(request -> "POST".equals(request.getMethod())).count();
+    }
+
+    // --- actions
+
+    private static ActivityScenario<MainActivity> openMainScreen(String waitFor) {
+        ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class);
+        waitForText(waitFor);
+        return scenario;
+    }
+
+    private void useRealSms() {
+        prefs.edit().putBoolean(SettingsActivity.KEY_SMS_SERVICE, true).commit();
+        InstrumentationRegistry.getInstrumentation().getUiAutomation()
+                .grantRuntimePermission(context().getPackageName(), Manifest.permission.SEND_SMS);
+    }
+
+    /**
+     * The app marks vehicles only after the screen was paused and resumed (the return from the SMS
+     * app), once per vehicle. Espresso-Intents answers the SMS intent at once, which can already pause
+     * and resume the screen; where it did not, simulate the return.
+     */
+    private RecordedRequest returnFromTheSmsAppUntilTheUpdate(ActivityScenario<MainActivity> scenario, int vehicles) {
+        for (int i = 0; i < vehicles + 1; i++) {
+            RecordedRequest update = waitForPost(2000);
+            if (update != null) {
+                return update;
+            }
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+        }
+        return waitForPost(5000);
+    }
+
+    private static void scrollToEndAndBack(ActivityScenario<MainActivity> scenario) {
+        for (int position : new int[]{MANY / 2, MANY - 1, MANY / 2, 0}) {
+            scenario.onActivity(activity ->
+                    ((RecyclerView) activity.findViewById(R.id.dataEntryList)).scrollToPosition(position));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        }
+    }
+
+    // --- new design
+
+    @Test
+    public void theNewDesignShowsTheVehiclesAsCards() {
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
+            onView(withId(R.id.titleCount)).check(matches(withText("3")));
+            onView(withText(str(R.string.days_today))).check(matches(isDisplayed()));
+            onView(withText(plural(R.plurals.days_left, 4))).check(matches(isDisplayed()));
+            onView(withText("Dacia Logan, blue.")).check(matches(isDisplayed()));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send_count, 0))));
+        }
+    }
+
+    @Test
+    public void aFailedLoadStillShowsTheEmptyStateAndTheCounts() {
+        entriesBody = null;
+
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            eventually(() -> onView(withId(R.id.emptyText)).check(matches(isDisplayed())));
+            onView(withId(R.id.titleCount)).check(matches(withText("0")));
+            onView(withId(R.id.filterAll)).check(matches(withText(str(R.string.filter_all, 0))));
+            onView(withId(R.id.filterWeek)).check(matches(withText(str(R.string.filter_week, 0))));
+        }
+    }
+
+    @Test
+    public void callOpensThePhoneAppWithTheNumber() {
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.call_vehicle, "BH 12 KLM"))).perform(click());
+
+            intended(allOf(hasAction(Intent.ACTION_DIAL), hasData(Uri.parse("tel:+40744123456"))));
+        }
+    }
+
+    @Test
+    public void aVehicleWithoutAPhoneNumberHasNoCallButton() {
+        entriesBody = json(entry(1, "BH 01 NUL", JSONObject.NULL, 2, null),
+                entry(2, "BH 02 EMP", "", 3, null),
+                entry(3, "BH 03 TEL", "+40723555019", 4, null));
+
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 03 TEL")) {
+            onView(withContentDescription(str(R.string.call_vehicle, "BH 01 NUL"))).check(matches(withEffectiveVisibility(GONE)));
+            onView(withContentDescription(str(R.string.call_vehicle, "BH 02 EMP"))).check(matches(withEffectiveVisibility(GONE)));
+            onView(withContentDescription(str(R.string.call_vehicle, "BH 03 TEL"))).check(matches(withEffectiveVisibility(VISIBLE)));
+        }
+    }
+
+    @Test
+    public void theTodayFilterHidesLaterVehiclesAndClearsTheirSelection() {
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send_count, 1))));
+
+            onView(withId(R.id.filterToday)).perform(click());
+
+            onView(withText("BH 07 RTX")).check(matches(isDisplayed()));
+            onView(withText("BH 12 KLM")).check(doesNotExist());
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send_count, 0))));
+        }
+    }
+
+    @Test
+    public void aTestSendOpensNoSmsAppAndTellsTheServerNothing() {
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withText(str(R.string.sheet_info_test))).check(matches(isDisplayed()));
+
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            SystemClock.sleep(2500); // the test send handles one vehicle per second
+
+            intended(hasAction(Intent.ACTION_SENDTO), times(0));
+            assertEquals("no update request", 0, postCount());
+        }
+    }
+
+    @Test
+    public void aRealSendOpensTheSmsAppAndMarksTheVehicleAfterTheReturn() {
+        useRealSms();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 1)))).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40 744 123 456")),
+                    hasExtra(equalTo("sms_body"), containsString("BH 12 KLM"))));
+
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request after the return", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            SystemClock.sleep(1000);
+            assertEquals("exactly one update request", 1, postCount());
+        }
+    }
+
+    @Test
+    public void aSecondSendCannotStartWhileASendRuns() {
+        useRealSms();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            // While the send runs, the button is disabled and a click does not open a second send
+            scenario.onActivity(activity -> {
+                Button send = activity.findViewById(R.id.sendAllButton);
+                assertFalse("send button disabled during a send", send.isEnabled());
+                send.performClick();
+            });
+            onView(withId(R.id.sheetConfirm)).check(doesNotExist());
+
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 2);
+            assertNotNull("update request after the returns", update);
+            assertEquals("both vehicles of the one send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
+            SystemClock.sleep(1000);
+            assertEquals("exactly one update request", 1, postCount());
+            intended(hasAction(Intent.ACTION_SENDTO), times(2));
+            eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
+                    assertTrue("send button enabled again", view.isEnabled())));
+        }
+    }
+
+    @Test
+    public void scrollingKeepsTheSelectionInTheNewDesign() {
+        useRealSms();
+        entriesBody = manyVehicles();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen(plate(1))) {
+            onView(withContentDescription(str(R.string.select_vehicle, plate(1)))).perform(click());
+            scrollToEndAndBack(scenario);
+
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 1)))).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            assertOnlyTheFirstVehicleGetsTheSms(scenario);
+        }
+    }
+
+    // --- classic look
+
+    @Test
+    public void scrollingKeepsTheSelectionInTheClassicLook() {
+        useRealSms();
+        prefs.edit().putBoolean(DisplaySettings.KEY_NEW_DESIGN, false).commit();
+        entriesBody = manyVehicles();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen(plate(1))) {
+            onView(withText(plate(1))).perform(click()); // a tap on the row toggles its checkbox
+            scrollToEndAndBack(scenario);
+
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withText(str(R.string.yes))).perform(click());
+
+            assertOnlyTheFirstVehicleGetsTheSms(scenario);
+        }
+    }
+
+    private void assertOnlyTheFirstVehicleGetsTheSms(ActivityScenario<MainActivity> scenario) {
+        RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+        assertNotNull("update request after the return", update);
+        assertEquals("{\"ids\":[1]}", update.getBody().readUtf8());
+        intended(hasAction(Intent.ACTION_SENDTO), times(1));
+        intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:" + phone(1)))));
+    }
+
+    @Test
+    public void theClassicLookIsUsedWhenTheNewDesignIsOff() {
+        prefs.edit().putBoolean(DisplaySettings.KEY_NEW_DESIGN, false).commit();
+
+        try (ActivityScenario<MainActivity> ignored = openMainScreen(str(R.string.entry_id, "2"))) {
+            onView(withId(R.id.titleCount)).check(doesNotExist());
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send))));
+        }
+    }
+
+    // --- settings and texts
+
+    @Test
+    public void theSettingsSwitchTurnsTheNewDesignOff() {
+        try (ActivityScenario<SettingsActivity> ignored = ActivityScenario.launch(SettingsActivity.class)) {
+            onView(withId(R.id.designSwitch)).check(matches(isChecked())).perform(scrollTo(), click());
+            onView(withId(R.id.btnSaveSettings)).perform(click());
+        }
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+
+        assertFalse(prefs.getBoolean(DisplaySettings.KEY_NEW_DESIGN, true));
+        assertEquals("secret-key", prefs.getString(SettingsActivity.KEY_API_KEY, null));
+    }
+
+    @Test
+    public void theDaysLeftUseThePluralsOfEachLanguage() {
+        Context english = withLocale(Locale.ENGLISH);
+        assertEquals("Today", ClarityEntryAdapter.daysLabel(english, 0));
+        assertEquals("1 day", ClarityEntryAdapter.daysLabel(english, 1));
+        assertEquals("4 days", ClarityEntryAdapter.daysLabel(english, 4));
+        assertEquals("Expired 3 days ago", ClarityEntryAdapter.daysLabel(english, -3));
+
+        Context romanian = withLocale(new Locale("ro"));
+        assertEquals("1 zi", ClarityEntryAdapter.daysLabel(romanian, 1));
+        assertEquals("5 zile", ClarityEntryAdapter.daysLabel(romanian, 5));
+        assertEquals("20 de zile", ClarityEntryAdapter.daysLabel(romanian, 20));
+
+        assertEquals("4 nap", ClarityEntryAdapter.daysLabel(withLocale(new Locale("hu")), 4));
+    }
+
+    private static Context withLocale(Locale locale) {
+        Configuration configuration = new Configuration(context().getResources().getConfiguration());
+        configuration.setLocale(locale);
+        return context().createConfigurationContext(configuration);
+    }
+}

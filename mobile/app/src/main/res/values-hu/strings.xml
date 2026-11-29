@@ -55,4 +55,36 @@
     <string name="fill_all_fields">Töltse ki az összes mezőt</string>
     <string name="invalid_header_name">Az API-fejléc neve csak betűket, számjegyeket és - _ . jeleket tartalmazhat (szóköz nélkül)</string>
     <string name="settings_saved">Beállítások mentve!</string>
+
+    <!-- New design (Clarity) -->
+    <string name="clarity_title">Emlékeztetendő</string>
+    <string name="clarity_empty">Most nincs emlékeztetendő jármű.</string>
+    <string name="filter_all">Mind %d</string>
+    <string name="filter_today">Ma %d</string>
+    <string name="filter_week">Ezen a héten %d</string>
+    <string name="days_today">Ma</string>
+    <plurals name="days_left">
+        <item quantity="one">%d nap</item>
+        <item quantity="other">%d nap</item>
+    </plurals>
+    <plurals name="expired_days_ago">
+        <item quantity="one">%d napja lejárt</item>
+        <item quantity="other">%d napja lejárt</item>
+    </plurals>
+    <string name="expires_on">lejár: %s</string>
+    <string name="call">Hívás</string>
+    <string name="call_vehicle">%s hívása</string>
+    <string name="select_vehicle">%s kijelölése</string>
+    <string name="no_dialer">Nincs telefonalkalmazás</string>
+    <string name="send_sms_count">SMS küldése (%d)</string>
+    <string name="test_send_count">Tesztküldés (%d)</string>
+    <plurals name="sheet_title">
+        <item quantity="one">%d emlékeztető küldése?</item>
+        <item quantity="other">%d emlékeztető küldése?</item>
+    </plurals>
+    <string name="sheet_more">+ további %d</string>
+    <string name="sheet_info_real">Minden járműhöz megnyílik az SMS-alkalmazás. A járművek a visszatérés után lesznek megjelölve.</string>
+    <string name="sheet_info_test">Teszt mód: nem megy ki SMS, és egy jármű sem lesz értesítettként megjelölve.</string>
+    <string name="settings_new_design">Új dizájn</string>
+    <string name="settings_new_design_hint">Kikapcsolva = az alkalmazás régi megjelenése</string>
 </resources>
