@@ -5,9 +5,67 @@
  * own CSS variables, so its components (tables, buttons, forms, menus) follow the palette.
  */
 
-/* ---------- Palette ---------- */
+/* ---------- Tokens: sizes and colours ---------- */
 
 .ui-clarity {
+    /* Sizes. Every size in this file comes from these tokens, so a change is made in one place.
+       In --c-text-N and --c-space-N, N is the size in px at the default text size (1rem = 16px).
+       These two scales use rem, so text and spacing follow the text size that the user sets in
+       the browser. */
+    --c-radius-xs: 6px;
+    --c-radius-sm: 8px;
+    --c-radius: 10px;
+    --c-radius-lg: 12px;
+    --c-radius-xl: 14px;
+    --c-radius-pill: 999px;
+
+    --c-text-12: 0.75rem;
+    --c-text-13: 0.8125rem;
+    --c-text-14: 0.875rem;
+    --c-text-15: 0.9375rem;
+    --c-text-16: 1rem;
+    --c-text-28: 1.75rem;
+    --c-text-32: 2rem;
+    --c-weight-medium: 500;
+    --c-weight-semibold: 600;
+    --c-weight-bold: 700;
+    --c-leading-tight: 1.15;
+    --c-tracking-tight: -0.01em;
+    --c-tracking-wide: 0.02em;
+    --c-tracking-caps: 0.04em;
+
+    --c-space-2: 0.125rem;
+    --c-space-4: 0.25rem;
+    --c-space-6: 0.375rem;
+    --c-space-8: 0.5rem;
+    --c-space-10: 0.625rem;
+    --c-space-12: 0.75rem;
+    --c-space-14: 0.875rem;
+    --c-space-16: 1rem;
+    --c-space-20: 1.25rem;
+    --c-space-24: 1.5rem;
+    --c-space-32: 2rem;
+    --c-space-48: 3rem;
+
+    --c-control-height: 40px;
+    --c-search-width: 260px;
+    --c-search-min-width: 220px;
+    --c-header-height: 64px;
+    /* The logo box and the user's initials. rem, so the letters in them always fit. */
+    --c-icon-size: 2rem;
+    --c-line-width: 1px;
+    /* --c-line and --c-focus-ring take their colour here, on body. A part of the page that sets its
+       own --c-border or --c-accent-rgb must also set these two again. */
+    --c-line: var(--c-line-width) solid var(--c-border);
+    --c-focus-width: 0.2rem;
+    --c-focus-ring: 0 0 0 var(--c-focus-width) rgba(var(--c-accent-rgb), 0.25);
+    --c-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.08);
+    /* Inner padding of the segmented controls (status chips, duration buttons) */
+    --c-segment-padding: 3px;
+    --c-chip-padding-y: 0.4rem;
+    --c-preset-padding-y: 0.45rem;
+    --c-badge-padding: 0.3em 0.75em;
+
     --c-bg: #F5F6F8;
     --c-surface: #FFFFFF;
     --c-surface2: #F0F2F5;
@@ -35,7 +93,7 @@
     --bs-secondary-color: var(--c-muted);
     --bs-tertiary-bg: var(--c-surface2);
     --bs-border-color: var(--c-border);
-    --bs-border-radius: 10px;
+    --bs-border-radius: var(--c-radius);
     --bs-link-color: var(--c-accent);
     --bs-link-color-rgb: var(--c-accent-rgb);
     --bs-link-hover-color: var(--c-accent-ink);
@@ -70,25 +128,26 @@
 /* ---------- Page ---------- */
 
 .ui-clarity main {
-    padding: 1.25rem 0.25rem;
+    padding: var(--c-space-20) var(--c-space-4);
 }
 
+/* Breakpoints stay literal: custom properties do not work in media queries. */
 @media (min-width: 768px) {
     .ui-clarity main {
-        padding: 2rem 0.5rem;
+        padding: var(--c-space-32) var(--c-space-8);
     }
 }
 
 .ui-clarity main h2.h4,
 .ui-clarity .page-title {
-    font-size: 1.75rem;
-    font-weight: 700;
-    letter-spacing: -0.01em;
+    font-size: var(--c-text-28);
+    font-weight: var(--c-weight-bold);
+    letter-spacing: var(--c-tracking-tight);
 }
 
 .ui-clarity .display-4 {
-    font-size: 2rem;
-    font-weight: 700;
+    font-size: var(--c-text-32);
+    font-weight: var(--c-weight-bold);
 }
 
 .ui-clarity .text-warning { color: var(--c-warn) !important; }
@@ -97,8 +156,8 @@
 
 .ui-clarity .plate {
     font-family: var(--c-mono);
-    font-weight: 700;
-    letter-spacing: 0.02em;
+    font-weight: var(--c-weight-bold);
+    letter-spacing: var(--c-tracking-wide);
     white-space: nowrap;
 }
 
@@ -106,43 +165,43 @@
 
 .ui-clarity .clarity-header {
     background: var(--c-surface);
-    border-bottom: 1px solid var(--c-border);
+    border-bottom: var(--c-line);
 }
 
 .ui-clarity .clarity-header .navbar {
-    min-height: 64px;
-    --bs-navbar-padding-y: 0.5rem;
+    min-height: var(--c-header-height);
+    --bs-navbar-padding-y: var(--c-space-8);
 }
 
 .ui-clarity .clarity-brand {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    font-weight: 700;
-    font-size: 1rem;
+    gap: var(--c-space-10);
+    font-weight: var(--c-weight-bold);
+    font-size: var(--c-text-16);
     color: var(--c-text);
     text-decoration: none;
 }
 
 .ui-clarity .clarity-logo {
-    width: 32px;
-    height: 32px;
-    border-radius: 8px;
+    width: var(--c-icon-size);
+    height: var(--c-icon-size);
+    border-radius: var(--c-radius-sm);
     background: var(--c-accent);
     color: var(--c-accent-text);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 12px;
-    font-weight: 700;
+    font-size: var(--c-text-12);
+    font-weight: var(--c-weight-bold);
 }
 
 .ui-clarity .clarity-header .nav-link {
     color: var(--c-muted);
-    font-size: 0.875rem;
-    font-weight: 500;
-    padding: 0.5rem 0.875rem;
-    border-radius: 8px;
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-medium);
+    padding: var(--c-space-8) var(--c-space-14);
+    border-radius: var(--c-radius-sm);
 }
 
 .ui-clarity .clarity-header .nav-link:hover,
@@ -154,62 +213,62 @@
 .ui-clarity .clarity-header .nav-link.active {
     color: var(--c-accent-ink);
     background: var(--c-accent-soft);
-    font-weight: 600;
+    font-weight: var(--c-weight-semibold);
 }
 
 .ui-clarity .clarity-user {
     color: var(--c-text);
-    font-size: 0.875rem;
-    font-weight: 500;
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-medium);
     text-decoration: none;
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--c-space-8);
 }
 
 .ui-clarity .clarity-avatar {
-    width: 32px;
-    height: 32px;
-    border-radius: 999px;
+    width: var(--c-icon-size);
+    height: var(--c-icon-size);
+    border-radius: var(--c-radius-pill);
     background: var(--c-surface2);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: 0.8125rem;
-    font-weight: 700;
+    font-size: var(--c-text-13);
+    font-weight: var(--c-weight-bold);
 }
 
 /* Phones and tablets: the menu opens below the header. */
 @media (max-width: 991.98px) {
     .ui-clarity .clarity-header .navbar-collapse {
-        padding: 0.5rem 0 0.75rem;
+        padding: var(--c-space-8) 0 var(--c-space-12);
     }
 
     .ui-clarity .clarity-header .clarity-account {
-        border-top: 1px solid var(--c-border);
-        margin-top: 0.5rem;
-        padding-top: 0.75rem;
+        border-top: var(--c-line);
+        margin-top: var(--c-space-8);
+        padding-top: var(--c-space-12);
     }
 }
 
 .ui-clarity .clarity-footer {
     background: var(--c-surface);
-    border-top: 1px solid var(--c-border);
-    padding: 1rem 0;
-    margin-top: 3rem;
-    font-size: 0.875rem;
+    border-top: var(--c-line);
+    padding: var(--c-space-16) 0;
+    margin-top: var(--c-space-48);
+    font-size: var(--c-text-14);
 }
 
 /* ---------- Buttons ---------- */
 
 .ui-clarity .btn {
-    --bs-btn-border-radius: 10px;
-    --bs-btn-font-weight: 600;
+    --bs-btn-border-radius: var(--c-radius);
+    --bs-btn-font-weight: var(--c-weight-semibold);
 }
 
 .ui-clarity .btn-sm {
-    --bs-btn-border-radius: 8px;
-    --bs-btn-font-weight: 500;
+    --bs-btn-border-radius: var(--c-radius-sm);
+    --bs-btn-font-weight: var(--c-weight-medium);
 }
 
 .ui-clarity .btn-primary {
@@ -275,8 +334,8 @@
 .ui-clarity .card {
     --bs-card-bg: var(--c-surface);
     --bs-card-border-color: var(--c-border);
-    --bs-card-border-radius: 12px;
-    --bs-card-inner-border-radius: 11px;
+    --bs-card-border-radius: var(--c-radius-lg);
+    --bs-card-inner-border-radius: calc(var(--c-radius-lg) - var(--c-line-width));
 }
 
 .ui-clarity .shadow,
@@ -286,8 +345,8 @@
 
 .ui-clarity .clarity-panel {
     background: var(--c-surface);
-    border: 1px solid var(--c-border);
-    border-radius: 12px;
+    border: var(--c-line);
+    border-radius: var(--c-radius-lg);
     overflow: hidden;
 }
 
@@ -296,14 +355,14 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--c-border);
+    gap: var(--c-space-8);
+    padding: var(--c-space-16) var(--c-space-20);
+    border-bottom: var(--c-line);
 }
 
 .ui-clarity .alert {
     --bs-alert-border-color: transparent;
-    --bs-alert-border-radius: 10px;
+    --bs-alert-border-radius: var(--c-radius);
 }
 
 .ui-clarity .alert-danger { --bs-alert-bg: var(--c-danger-soft); --bs-alert-color: var(--c-danger); }
@@ -320,12 +379,12 @@
     --bs-table-striped-color: var(--c-text);
     --bs-table-hover-bg: var(--c-surface2);
     --bs-table-hover-color: var(--c-text);
-    font-size: 0.9375rem;
+    font-size: var(--c-text-15);
 }
 
 .ui-clarity .table > :not(caption) > * > * {
-    padding: 0.75rem;
-    border-width: 0 0 1px;
+    padding: var(--c-space-12);
+    border-width: 0 0 var(--c-line-width);
 }
 
 .ui-clarity .table > tbody > tr:last-child > * {
@@ -345,9 +404,9 @@
 }
 
 .ui-clarity .table > thead th {
-    font-size: 0.75rem;
-    font-weight: 600;
-    letter-spacing: 0.04em;
+    font-size: var(--c-text-12);
+    font-weight: var(--c-weight-semibold);
+    letter-spacing: var(--c-tracking-caps);
     text-transform: uppercase;
     white-space: nowrap;
 }
@@ -362,9 +421,9 @@
 .ui-clarity .table-responsive {
     position: relative;
     background: var(--c-surface);
-    border: 1px solid var(--c-border);
-    border-radius: 12px;
-    margin-bottom: 1rem;
+    border: var(--c-line);
+    border-radius: var(--c-radius-lg);
+    margin-bottom: var(--c-space-16);
 }
 
 .ui-clarity .table-responsive > .table,
@@ -381,10 +440,10 @@
 /* ---------- Badges and the days-left pill ---------- */
 
 .ui-clarity .badge {
-    font-size: 0.8125rem;
-    font-weight: 600;
-    border-radius: 999px;
-    padding: 0.3em 0.75em;
+    font-size: var(--c-text-13);
+    font-weight: var(--c-weight-semibold);
+    border-radius: var(--c-radius-pill);
+    padding: var(--c-badge-padding);
 }
 
 .ui-clarity .badge.bg-success { background-color: var(--c-ok-soft) !important; color: var(--c-ok) !important; }
@@ -394,15 +453,15 @@
 .ui-clarity .badge.bg-primary {
     background-color: var(--c-accent-soft) !important;
     color: var(--c-accent-ink) !important;
-    border-radius: 6px;
+    border-radius: var(--c-radius-xs);
 }
 
 .ui-clarity .days-pill {
     display: inline-block;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    border-radius: 999px;
-    padding: 0.25rem 0.625rem;
+    font-size: var(--c-text-13);
+    font-weight: var(--c-weight-semibold);
+    border-radius: var(--c-radius-pill);
+    padding: var(--c-space-4) var(--c-space-10);
     white-space: nowrap;
 }
 
@@ -419,29 +478,29 @@
 .ui-clarity .kpi-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
+    gap: var(--c-space-12);
 }
 
 @media (min-width: 992px) {
     .ui-clarity .kpi-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: 16px;
+        gap: var(--c-space-16);
     }
 }
 
 .ui-clarity .kpi {
     background: var(--c-surface);
-    border: 1px solid var(--c-border);
-    border-radius: 12px;
-    padding: 1rem 1.25rem;
+    border: var(--c-line);
+    border-radius: var(--c-radius-lg);
+    padding: var(--c-space-16) var(--c-space-20);
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: var(--c-space-4);
 }
 
-.ui-clarity .kpi-label { font-size: 0.8125rem; font-weight: 500; color: var(--c-muted); }
-.ui-clarity .kpi-value { font-size: 2rem; font-weight: 700; line-height: 1.15; }
-.ui-clarity .kpi-hint { font-size: 0.75rem; color: var(--c-muted); }
+.ui-clarity .kpi-label { font-size: var(--c-text-13); font-weight: var(--c-weight-medium); color: var(--c-muted); }
+.ui-clarity .kpi-value { font-size: var(--c-text-32); font-weight: var(--c-weight-bold); line-height: var(--c-leading-tight); }
+.ui-clarity .kpi-hint { font-size: var(--c-text-12); color: var(--c-muted); }
 .ui-clarity .kpi-accent .kpi-value { color: var(--c-accent); }
 .ui-clarity .kpi-warn .kpi-value { color: var(--c-warn); }
 .ui-clarity .kpi-danger .kpi-value { color: var(--c-danger); }
@@ -450,8 +509,8 @@
 
 .ui-clarity .form-label,
 .ui-clarity legend.form-label {
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-semibold);
 }
 
 .ui-clarity input.form-control,
@@ -459,20 +518,20 @@
 .ui-clarity .form-select {
     background-color: var(--c-surface);
     border-color: var(--c-border);
-    border-radius: 10px;
+    border-radius: var(--c-radius);
     color: var(--c-text);
 }
 
 .ui-clarity input.form-control:not(.form-control-sm):not([type="file"]),
 .ui-clarity .form-select {
-    min-height: 40px;
+    min-height: var(--c-control-height);
 }
 
 .ui-clarity .form-control:focus,
 .ui-clarity .form-select:focus,
 .ui-clarity .form-check-input:focus {
     border-color: var(--c-accent);
-    box-shadow: 0 0 0 0.2rem rgba(var(--c-accent-rgb), 0.25);
+    box-shadow: var(--c-focus-ring);
 }
 
 /* A field with an error keeps the red border and gets a red focus ring. These rules must beat the
@@ -485,7 +544,7 @@
 .ui-clarity .form-control.is-invalid:focus,
 .ui-clarity .form-select.is-invalid:focus {
     border-color: var(--bs-form-invalid-border-color);
-    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--c-danger) 25%, transparent);
+    box-shadow: 0 0 0 var(--c-focus-width) color-mix(in srgb, var(--c-danger) 25%, transparent);
 }
 
 .ui-clarity .form-check-input:checked {
@@ -502,19 +561,19 @@
 .ui-clarity form.form-control {
     background: var(--c-surface);
     border-color: var(--c-border);
-    border-radius: 12px;
-    padding: 0.5rem;
+    border-radius: var(--c-radius-lg);
+    padding: var(--c-space-8);
 }
 
 /* "6 months / 1 year / 2 years / 3 years" become one segmented control. */
 .ui-clarity .duration-presets {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 2px;
-    padding: 3px;
-    margin-bottom: 1rem;
+    gap: var(--c-space-2);
+    padding: var(--c-segment-padding);
+    margin-bottom: var(--c-space-16);
     background: var(--c-surface2);
-    border-radius: 10px;
+    border-radius: var(--c-radius);
 }
 
 /* !important: the rows have Bootstrap's d-grid and d-md-flex, which use !important too. */
@@ -532,9 +591,9 @@
     --bs-btn-active-bg: var(--c-surface);
     --bs-btn-active-color: var(--c-text);
     --bs-btn-active-border-color: transparent;
-    --bs-btn-font-size: 0.8125rem;
-    --bs-btn-padding-y: 0.45rem;
-    --bs-btn-padding-x: 0.25rem;
+    --bs-btn-font-size: var(--c-text-13);
+    --bs-btn-padding-y: var(--c-preset-padding-y);
+    --bs-btn-padding-x: var(--c-space-4);
     width: 100%;
 }
 
@@ -549,20 +608,20 @@
 .ui-clarity .dropdown-menu {
     --bs-dropdown-bg: var(--c-surface);
     --bs-dropdown-border-color: var(--c-border);
-    --bs-dropdown-border-radius: 10px;
+    --bs-dropdown-border-radius: var(--c-radius);
     --bs-dropdown-link-color: var(--c-text);
     --bs-dropdown-link-hover-color: var(--c-text);
     --bs-dropdown-link-hover-bg: var(--c-surface2);
     --bs-dropdown-link-active-color: var(--c-accent-ink);
     --bs-dropdown-link-active-bg: var(--c-accent-soft);
-    --bs-dropdown-font-size: 0.875rem;
+    --bs-dropdown-font-size: var(--c-text-14);
 }
 
 .ui-clarity .pagination {
     --bs-pagination-color: var(--c-text);
     --bs-pagination-bg: var(--c-surface);
     --bs-pagination-border-color: var(--c-border);
-    --bs-pagination-border-radius: 10px;
+    --bs-pagination-border-radius: var(--c-radius);
     --bs-pagination-hover-color: var(--c-text);
     --bs-pagination-hover-bg: var(--c-surface2);
     --bs-pagination-hover-border-color: var(--c-border);
@@ -572,13 +631,13 @@
     --bs-pagination-disabled-color: var(--c-muted);
     --bs-pagination-disabled-bg: var(--c-surface);
     --bs-pagination-disabled-border-color: var(--c-border);
-    --bs-pagination-focus-box-shadow: 0 0 0 0.2rem rgba(var(--c-accent-rgb), 0.25);
+    --bs-pagination-focus-box-shadow: var(--c-focus-ring);
 }
 
 .ui-clarity .pagination-lg {
-    --bs-pagination-padding-x: 0.875rem;
-    --bs-pagination-padding-y: 0.375rem;
-    --bs-pagination-font-size: 0.875rem;
+    --bs-pagination-padding-x: var(--c-space-14);
+    --bs-pagination-padding-y: var(--c-space-6);
+    --bs-pagination-font-size: var(--c-text-14);
 }
 
 /* ---------- List pages: search box, status chips, selection bar, table footer ---------- */
@@ -586,21 +645,21 @@
 .ui-clarity .clarity-search {
     display: flex;
     align-items: center;
-    gap: 8px;
-    flex: 0 1 260px;
-    min-width: min(220px, 100%);
-    height: 40px;
+    gap: var(--c-space-8);
+    flex: 0 1 var(--c-search-width);
+    min-width: min(var(--c-search-min-width), 100%);
+    height: var(--c-control-height);
     margin: 0;
-    padding: 0 12px;
+    padding: 0 var(--c-space-12);
     background: var(--c-surface);
-    border: 1px solid var(--c-border);
-    border-radius: 10px;
+    border: var(--c-line);
+    border-radius: var(--c-radius);
     color: var(--c-muted);
 }
 
 .ui-clarity .clarity-search:focus-within {
     border-color: var(--c-accent);
-    box-shadow: 0 0 0 0.2rem rgba(var(--c-accent-rgb), 0.25);
+    box-shadow: var(--c-focus-ring);
 }
 
 .ui-clarity .clarity-search input {
@@ -609,27 +668,27 @@
     outline: 0;
     background: transparent;
     color: var(--c-text);
-    font-size: 0.875rem;
+    font-size: var(--c-text-14);
 }
 
 .ui-clarity .clarity-chips {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: 2px;
-    padding: 3px;
+    gap: var(--c-space-2);
+    padding: var(--c-segment-padding);
     background: var(--c-surface2);
-    border-radius: 10px;
+    border-radius: var(--c-radius);
 }
 
 .ui-clarity .chip {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 0.4rem 0.75rem;
-    border-radius: 8px;
+    gap: var(--c-space-6);
+    padding: var(--c-chip-padding-y) var(--c-space-12);
+    border-radius: var(--c-radius-sm);
     color: var(--c-muted);
-    font-size: 0.8125rem;
-    font-weight: 500;
+    font-size: var(--c-text-13);
+    font-weight: var(--c-weight-medium);
     text-decoration: none;
 }
 
@@ -640,25 +699,25 @@
 .ui-clarity .chip.active {
     background: var(--c-surface);
     color: var(--c-text);
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    font-weight: var(--c-weight-semibold);
+    box-shadow: var(--c-shadow-raised);
 }
 
 .ui-clarity .chip-count {
     color: var(--c-muted);
-    font-weight: 500;
+    font-weight: var(--c-weight-medium);
 }
 
 .ui-clarity .clarity-bulk {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 16px;
-    padding: 0.5rem 0.875rem;
-    border-radius: 10px;
+    gap: var(--c-space-16);
+    padding: var(--c-space-8) var(--c-space-14);
+    border-radius: var(--c-radius);
     background: var(--c-accent-soft);
     color: var(--c-accent-ink);
-    font-size: 0.875rem;
+    font-size: var(--c-text-14);
 }
 
 /* display: flex above would show the bar even with the hidden attribute. */
@@ -670,8 +729,8 @@
 .ui-clarity .clarity-bulk .btn-link {
     --bs-btn-color: var(--c-accent-ink);
     --bs-btn-hover-color: var(--c-accent-ink);
-    font-size: 0.875rem;
-    font-weight: 600;
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-semibold);
 }
 
 .ui-clarity .clarity-check {
@@ -681,7 +740,7 @@
 .ui-clarity .sort-link {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: var(--c-space-4);
     color: inherit;
     text-decoration: none;
 }
@@ -698,7 +757,7 @@
     --bs-btn-hover-border-color: transparent;
     --bs-btn-active-bg: var(--c-surface2);
     --bs-btn-active-border-color: transparent;
-    --bs-btn-padding-x: 0.375rem;
+    --bs-btn-padding-x: var(--c-space-6);
 }
 
 .ui-clarity .clarity-table-foot {
@@ -706,11 +765,11 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.75rem 1rem;
-    border-top: 1px solid var(--c-border);
+    gap: var(--c-space-8);
+    padding: var(--c-space-12) var(--c-space-16);
+    border-top: var(--c-line);
     color: var(--c-muted);
-    font-size: 0.8125rem;
+    font-size: var(--c-text-13);
 }
 
 .ui-clarity .badge.bg-secondary {
@@ -722,16 +781,16 @@
 
 .ui-clarity .form-card {
     background: var(--c-surface);
-    border: 1px solid var(--c-border);
-    border-radius: 12px;
-    padding: 1.5rem;
+    border: var(--c-line);
+    border-radius: var(--c-radius-lg);
+    padding: var(--c-space-24);
 }
 
 @media (min-width: 768px) {
     .ui-clarity .form-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: 1rem;
+        column-gap: var(--c-space-16);
         align-items: start;
     }
 
@@ -743,45 +802,45 @@
 .ui-clarity .clarity-hint {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 1rem;
-    padding: 0.625rem 0.875rem;
-    border-radius: 10px;
+    gap: var(--c-space-10);
+    margin-bottom: var(--c-space-16);
+    padding: var(--c-space-10) var(--c-space-14);
+    border-radius: var(--c-radius);
     background: var(--c-warn-soft);
     color: var(--c-warn);
-    font-size: 0.875rem;
-    font-weight: 500;
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-medium);
 }
 
 .ui-clarity .duration-presets .btn[aria-pressed="true"] {
     --bs-btn-bg: var(--c-surface);
     --bs-btn-color: var(--c-text);
-    font-weight: 700;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+    font-weight: var(--c-weight-bold);
+    box-shadow: var(--c-shadow-raised);
 }
 
 .ui-clarity .auth-card {
-    margin-top: 1rem;
-    padding: 2rem;
+    margin-top: var(--c-space-16);
+    padding: var(--c-space-32);
     background: var(--c-surface);
-    border: 1px solid var(--c-border);
-    border-radius: 14px;
+    border: var(--c-line);
+    border-radius: var(--c-radius-xl);
 }
 
 .ui-clarity .settings-field + .settings-field {
-    margin-top: 1rem;
+    margin-top: var(--c-space-16);
 }
 
 .ui-clarity .device-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.625rem 0.75rem;
-    border: 1px solid var(--c-border);
-    border-radius: 10px;
+    gap: var(--c-space-12);
+    padding: var(--c-space-10) var(--c-space-12);
+    border: var(--c-line);
+    border-radius: var(--c-radius);
 }
 
 .ui-clarity .device-row + .device-row {
-    margin-top: 0.5rem;
+    margin-top: var(--c-space-8);
 }
