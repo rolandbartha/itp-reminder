@@ -254,7 +254,9 @@ public class MainActivity extends AppCompatActivity {
         if (listTarget != null && listTarget.equals(currentTarget())) {
             return true;
         }
-        Toast.makeText(this, R.string.settings_changed_reload, Toast.LENGTH_LONG).show();
+        // No list yet (or the load failed): nothing changed in Settings, the list is just missing
+        Toast.makeText(this, listTarget == null ? R.string.load_list_first : R.string.settings_changed_reload,
+                Toast.LENGTH_LONG).show();
         fetchData();
         return false;
     }

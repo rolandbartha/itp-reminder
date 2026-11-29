@@ -1120,6 +1120,26 @@ public class MainScreenTest {
     }
 
     @Test
+    public void sendWithoutAListAsksToLoadTheListFirst() {
+        useRealSms();
+        entriesBody = null; // the first load fails: no list
+        recordToasts();
+
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            eventually(() -> onView(withId(R.id.emptyText)).check(matches(isDisplayed())));
+            entriesBody = threeVehicles(); // the server works again
+
+            onView(withId(R.id.sendAllButton)).perform(click());
+            assertAToastShows(str(R.string.load_list_first));
+            assertFalse("not the message for changed settings",
+                    toasts.stream().anyMatch(toast -> toast.contains(str(R.string.settings_changed_reload))));
+            waitForText("BH 12 KLM"); // the list loaded again
+            onView(withId(R.id.sheetConfirm)).check(doesNotExist());
+            intended(hasAction(Intent.ACTION_SENDTO), times(0));
+        }
+    }
+
+    @Test
     public void aFailedLoadForAnotherServerClearsTheListAndItsSelection() {
         useRealSms();
         try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {

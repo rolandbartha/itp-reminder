@@ -29,6 +29,7 @@
     <string name="update_failed">A szerver nem jelölte meg az értesített járműveket. Az alkalmazás a következő indításkor újra megpróbálja.</string>
     <string name="no_phone_no_sms">Ennek a járműnek nincs telefonszáma, ezért nem kaphat SMS-t.</string>
     <string name="settings_changed_reload">A szerver beállításai megváltoztak. Semmi sem ment ki; a lista újra betöltődik.</string>
+    <string name="load_list_first">Előbb töltse be a listát. Semmi sem ment ki; a lista újra betöltődik.</string>
     <plurals name="send_skipped">
         <item quantity="one">%d jármű kimaradt: a lista már nem mutatta, vagy megváltozott a telefonszáma.</item>
         <item quantity="other">%d jármű kimaradt: a lista már nem mutatta őket, vagy megváltozott a telefonszámuk.</item>
