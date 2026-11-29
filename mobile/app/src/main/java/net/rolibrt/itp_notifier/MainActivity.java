@@ -554,10 +554,11 @@ public class MainActivity extends AppCompatActivity {
                 .getBoolean(SettingsActivity.KEY_SMS_SERVICE, false);
     }
 
-    // Make test mode obvious, so nobody believes that the reminders went out
+    // Make test mode obvious, so nobody believes that the reminders went out. During a send the
+    // button shows the mode of that send: a change in Settings applies only to the next send.
     private void showSendMode() {
         sendAllButton.setEnabled(!sendingSms);
-        boolean real = isSmsServiceOn();
+        boolean real = sendingSms ? realRun : isSmsServiceOn();
         if (newDesign) {
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
             sendAllButton.setText(getString(real ? R.string.send_sms_count : R.string.test_send_count, selectedCount));

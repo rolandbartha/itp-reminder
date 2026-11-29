@@ -466,6 +466,44 @@ public class MainScreenTest {
     }
 
     @Test
+    public void openingSettingsRightAfterTheReturnAndSwitchingToTestModeKeepsTheRealSend() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 3000; // time to open Settings before the next SMS app opens
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            // Back from the first SMS app, then at once the gear: Settings opens before the next SMS app
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withId(R.id.button_settings)).perform(click());
+            eventually(() -> onView(withId(R.id.btnSaveSettings)).check(matches(isDisplayed())));
+            SystemClock.sleep(3500);
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no SMS app on top of Settings
+
+            // Test mode for the next send, saved; back on the main screen the running send stays real
+            onView(withId(R.id.toggle_sms_service)).perform(scrollTo(), click());
+            onView(withId(R.id.btnSaveSettings)).perform(click());
+            waitForText("BH 07 RTX");
+            onView(withId(R.id.sendAllButton)).check(matches(anyOf(withText(str(R.string.send_sms_count, 0)),
+                    withText(str(R.string.send_sms_count, 1)), withText(str(R.string.send_sms_count, 2)))));
+            eventually(() -> intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40741909330")))));
+
+            MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request after the last vehicle", update);
+            assertEquals("both vehicles of the real send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
+            SystemClock.sleep(1000);
+            assertEquals("exactly one update request", 1, postCount());
+            // After the send, the button shows the new mode
+            eventually(() -> onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send_count, 0)))));
+        }
+    }
+
+    @Test
     public void withoutAnSmsAppTheSendStopsCleanlyAndMarksNothing() {
         useRealSms();
         // As on a phone without an SMS app: no app handles this scheme, so startActivity fails. The
