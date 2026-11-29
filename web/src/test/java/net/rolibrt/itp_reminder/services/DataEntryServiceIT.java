@@ -1,5 +1,6 @@
 package net.rolibrt.itp_reminder.services;
 
+import net.rolibrt.itp_reminder.dtos.DataEntryListDto;
 import net.rolibrt.itp_reminder.dtos.VehicleCounts;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
@@ -53,9 +54,19 @@ class DataEntryServiceIT extends IntegrationTest {
         assertThat(counts.getTotal()).isEqualTo(5);
         assertThat(counts.getExpired()).isEqualTo(1);
         assertThat(counts.getExpiringThisWeek()).isEqualTo(2);
-        // Reminder window of 10 days: today, in 7 and in 8 days are inside it
+        // The window is 11 days (reminder_days + 1): today, in 7 and in 8 days are inside it
         assertThat(counts.getExpiringSoon()).isEqualTo(3);
         assertThat(counts.getValid()).isEqualTo(1);
+    }
+
+    @Test
+    void anEmptyDurationCountsAsTwelveMonths() {
+        DataEntry entry = data.entry("NO-DURATION", LocalDate.now().minusMonths(12).plusDays(3), 12, false);
+        entry.setDuration(null);
+        entries.save(entry);
+
+        assertThat(service.getVehicleCounts().getExpiringThisWeek()).isEqualTo(1);
+        assertThat(service.getDueEntries()).extracting(DataEntryListDto::getTag).containsExactly("NO-DURATION");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package net.rolibrt.itp_reminder.dtos;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import net.rolibrt.itp_reminder.models.DataEntry;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +38,23 @@ class DataEntryListDtoTest {
         assertThat(expiringIn(0, true).getTone()).isEqualTo("danger");
         assertThat(expiringIn(4, true).getTone()).isEqualTo("warn");
         assertThat(expiringIn(60, false).getTone()).isEqualTo("ok");
+    }
+
+    @Test
+    void soonMeansInsideTheReminderWindowCountedInDays() {
+        assertThat(fromEntryExpiringIn(11, 11).isSoon()).isTrue();
+        assertThat(fromEntryExpiringIn(11, 11).getTone()).isEqualTo("warn");
+        assertThat(fromEntryExpiringIn(12, 11).isSoon()).isFalse();
+        assertThat(fromEntryExpiringIn(12, 11).getTone()).isEqualTo("ok");
+        assertThat(fromEntryExpiringIn(-1, 11).isSoon()).isFalse();
+    }
+
+    private static DataEntryListDto fromEntryExpiringIn(int days, int reminderWindow) {
+        DataEntry entry = new DataEntry();
+        entry.setTag("BH 12 KLM");
+        entry.setDate(LocalDate.now().plusDays(days));
+        entry.setDuration(0);
+        return new DataEntryListDto(entry, reminderWindow);
     }
 
     @Test

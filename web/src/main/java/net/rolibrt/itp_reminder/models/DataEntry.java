@@ -45,7 +45,7 @@ public class DataEntry {
      * The expiry day computed by the database (MariaDB), so searches can filter and sort by it.
      * Read-only; in Java code use {@link #getExpiry()}, which is the same value.
      */
-    @Formula("DATE_ADD(date, INTERVAL duration MONTH)")
+    @Formula("DATE_ADD(date, INTERVAL COALESCE(duration, 12) MONTH)")
     @Setter(AccessLevel.NONE)
     private LocalDate expiryDate;
 

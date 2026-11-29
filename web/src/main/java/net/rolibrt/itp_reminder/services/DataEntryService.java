@@ -45,18 +45,27 @@ public class DataEntryService {
                 ? Sort.by(search.getSortBy()).ascending()
                 : Sort.by(search.getSortBy()).descending();
         Pageable pageable = PageRequest.of(safePage, safeSize, sort);
-        return dataEntryRepository.findAll(DataEntrySearchDto.filter(search, LocalDate.now(), getReminderDays()), pageable);
+        return dataEntryRepository.findAll(DataEntrySearchDto.filter(search, LocalDate.now(), getReminderWindow()), pageable);
     }
 
     public VehicleCounts getVehicleCounts() {
         LocalDate today = LocalDate.now();
-        return dataEntryRepository.countVehicles(today, today.plusDays(getReminderDays()));
+        return dataEntryRepository.countVehicles(today, today.plusDays(getReminderWindow()));
+    }
+
+    /**
+     * The reminder window in days as Home and the phone API use it: the reminder_days setting plus
+     * one. A vehicle is "due" (and its days-left pill is amber) when it expires at most this many days
+     * from today. The pages use the same value, so Home and the vehicle list always agree.
+     */
+    public int getReminderWindow() {
+        return getReminderDays() + 1;
     }
 
     public List<DataEntryListDto> getDueEntries() {
-        int reminderDays = getReminderDays() + 1;
-        return dataEntryRepository.findDue(reminderDays).stream()
-                .map(entry -> new DataEntryListDto(entry, reminderDays))
+        int reminderWindow = getReminderWindow();
+        return dataEntryRepository.findDue(reminderWindow).stream()
+                .map(entry -> new DataEntryListDto(entry, reminderWindow))
                 .collect(Collectors.toList());
     }
 

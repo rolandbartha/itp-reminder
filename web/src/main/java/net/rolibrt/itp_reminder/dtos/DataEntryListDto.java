@@ -29,11 +29,18 @@ public class DataEntryListDto {
     @JsonIgnore
     private Instant remindedAt;
 
-    public DataEntryListDto(DataEntry entry, int reminderDays) {
+    /** @param reminderWindow see DataEntryService.getReminderWindow(): "soon" means inside it */
+    public DataEntryListDto(DataEntry entry, int reminderWindow) {
         this(entry.getId(), entry.getPhone(), entry.getTag(), entry.getDate(), entry.getExpiry(),
                 entry.getCreatedBy() == null ? "" : entry.getCreatedBy().getUsername(),
-                entry.isReminded(), entry.isExpired(), entry.isSoon(reminderDays), entry.getDetails(),
-                entry.getRemindedAt());
+                entry.isReminded(), entry.isExpired(), insideWindow(entry.getExpiry(), reminderWindow),
+                entry.getDetails(), entry.getRemindedAt());
+    }
+
+    /** Not expired, and the expiry is at most "windowDays" days from today (counted in days, like daysLeft). */
+    private static boolean insideWindow(LocalDate expiry, int windowDays) {
+        long days = ChronoUnit.DAYS.between(LocalDate.now(), expiry);
+        return days >= 0 && days <= windowDays;
     }
 
     // The values below are for the pages only, so the phone API (/api/entries) stays the same.

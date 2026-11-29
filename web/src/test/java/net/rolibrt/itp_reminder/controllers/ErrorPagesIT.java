@@ -69,6 +69,8 @@ class ErrorPagesIT extends IntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(404);
         assertThat(response.body()).contains("Page Not Found")
+                // The language and theme menus return to the page that failed
+                .contains("name=\"returnTo\" value=\"/no-such-page\"")
                 // ResourceUrlEncodingFilter also runs for error dispatches
                 .containsPattern(HASHED_BOOTSTRAP_CSS);
     }

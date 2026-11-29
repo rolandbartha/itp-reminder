@@ -42,6 +42,8 @@
     --bs-link-hover-color-rgb: var(--c-accent-ink-rgb);
     --bs-primary-rgb: var(--c-accent-rgb);
     --bs-focus-ring-color: rgba(var(--c-accent-rgb), 0.25);
+    --bs-form-invalid-color: var(--c-danger);
+    --bs-form-invalid-border-color: var(--c-danger);
 }
 
 [data-bs-theme="dark"] .ui-clarity {
@@ -471,6 +473,19 @@
 .ui-clarity .form-check-input:focus {
     border-color: var(--c-accent);
     box-shadow: 0 0 0 0.2rem rgba(var(--c-accent-rgb), 0.25);
+}
+
+/* A field with an error keeps the red border and gets a red focus ring. These rules must beat the
+   Clarity field colours above, which are more specific than Bootstrap's own .is-invalid rules. */
+.ui-clarity .form-control.is-invalid,
+.ui-clarity .form-select.is-invalid {
+    border-color: var(--bs-form-invalid-border-color);
+}
+
+.ui-clarity .form-control.is-invalid:focus,
+.ui-clarity .form-select.is-invalid:focus {
+    border-color: var(--bs-form-invalid-border-color);
+    box-shadow: 0 0 0 0.2rem color-mix(in srgb, var(--c-danger) 25%, transparent);
 }
 
 .ui-clarity .form-check-input:checked {

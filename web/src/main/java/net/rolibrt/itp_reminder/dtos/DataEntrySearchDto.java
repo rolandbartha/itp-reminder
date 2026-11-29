@@ -21,7 +21,7 @@ public class DataEntrySearchDto {
     private String phone, tag, sortBy = "id", direction = "asc";
     /** Plate or phone, as in the search box of the new design. Spaces do not matter: "bh12klm" finds "BH 12 KLM". */
     private String query;
-    /** "expiring" (inside the reminder window), "expired" or "valid"; empty for all. */
+    /** "expiring" (inside the reminder window, from today), "expired" or "valid"; empty for all. */
     private String status;
     private LocalDate fromDate, toDate;
     private Boolean reminded;
@@ -33,9 +33,10 @@ public class DataEntrySearchDto {
 
     /**
      * @param today        the day the expiry status is measured from
-     * @param reminderDays the reminder window: "expiring" means it expires within this many days
+     * @param reminderWindow the window in days (DataEntryService.getReminderWindow()): "expiring" means
+     *                       it expires today or at most this many days later, as on Home
      */
-    public static Specification<DataEntry> filter(DataEntrySearchDto dto, LocalDate today, int reminderDays) {
+    public static Specification<DataEntry> filter(DataEntrySearchDto dto, LocalDate today, int reminderWindow) {
         return (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (dto.getQuery() != null && !dto.getQuery().isBlank()) {
@@ -45,14 +46,13 @@ public class DataEntrySearchDto {
                 predicates.add(cb.or(cb.like(plate, text), cb.like(phone, text)));
             }
             Expression<LocalDate> expiry = root.get("expiryDate");
-            LocalDate windowEnd = today.plusDays(reminderDays);
+            LocalDate windowEnd = today.plusDays(reminderWindow);
             if (EXPIRED.equals(dto.getStatus())) {
                 predicates.add(cb.lessThan(expiry, today));
             } else if (EXPIRING.equals(dto.getStatus())) {
-                predicates.add(cb.greaterThanOrEqualTo(expiry, today));
-                predicates.add(cb.lessThan(expiry, windowEnd));
+                predicates.add(cb.between(expiry, today, windowEnd));
             } else if (VALID.equals(dto.getStatus())) {
-                predicates.add(cb.greaterThanOrEqualTo(expiry, windowEnd));
+                predicates.add(cb.greaterThan(expiry, windowEnd));
             }
             if (dto.getPhone() != null && !dto.getPhone().isBlank()) {
                 predicates.add(cb.like(cb.lower(root.get("phone")), "%" + dto.getPhone().toLowerCase() + "%"));

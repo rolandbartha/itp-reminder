@@ -51,7 +51,7 @@ public class EntriesController {
     }
 
     private String showList(DataEntrySearchDto search, DisplayPreferences display, Model model) {
-        int reminderDays = dataEntryService.getReminderDays();
+        int reminderDays = dataEntryService.getReminderWindow();
         Page<DataEntryListDto> page = dataEntryService.searchDataEntries(search)
                 .map(entry -> new DataEntryListDto(entry, reminderDays));
         model.addAttribute("page", page);

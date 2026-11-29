@@ -254,13 +254,14 @@ class EntriesIT extends IntegrationTest {
     void theStatusFilterUsesTheExpiryAndTheReminderWindow() throws Exception {
         data.entryExpiringIn("EXPIRED", -1, false);
         data.entryExpiringIn("TODAY", 0, false);
-        data.entryExpiringIn("IN-9-DAYS", 9, false);
-        data.entryExpiringIn("IN-10-DAYS", 10, false);
+        // reminder_days = 10, so the window is 11 days (as on Home): 11 days is expiring, 12 is valid
+        data.entryExpiringIn("IN-11-DAYS", 11, false);
+        data.entryExpiringIn("IN-12-DAYS", 12, false);
 
-        assertThat(listed("status", "expired")).contains("EXPIRED").doesNotContain("TODAY", "IN-9-DAYS", "IN-10-DAYS");
-        assertThat(listed("status", "expiring")).contains("TODAY", "IN-9-DAYS").doesNotContain("EXPIRED", "IN-10-DAYS");
-        assertThat(listed("status", "valid")).contains("IN-10-DAYS").doesNotContain("EXPIRED", "TODAY", "IN-9-DAYS");
-        assertThat(listed("status", "")).contains("EXPIRED", "TODAY", "IN-9-DAYS", "IN-10-DAYS");
+        assertThat(listed("status", "expired")).contains("EXPIRED").doesNotContain("TODAY", "IN-11-DAYS", "IN-12-DAYS");
+        assertThat(listed("status", "expiring")).contains("TODAY", "IN-11-DAYS").doesNotContain("EXPIRED", "IN-12-DAYS");
+        assertThat(listed("status", "valid")).contains("IN-12-DAYS").doesNotContain("EXPIRED", "TODAY", "IN-11-DAYS");
+        assertThat(listed("status", "")).contains("EXPIRED", "TODAY", "IN-11-DAYS", "IN-12-DAYS");
     }
 
     @Test
