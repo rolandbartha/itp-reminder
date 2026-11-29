@@ -5,7 +5,7 @@
 // field with the value yyyy-MM-dd, so the server, the other scripts (vehicle-form.js reads #date) and the
 // page without JavaScript work as before.
 (function () {
-    const fields = document.querySelectorAll('input[type="date"]');
+    const fields = document.querySelectorAll<HTMLInputElement>('input[type="date"]');
     if (!fields.length || !window.Intl) {
         return;
     }
@@ -13,31 +13,34 @@
     const lang = document.documentElement.lang || 'en';
     // English pages write the day before the month, as the rest of the app does (29 Nov 2026)
     const locale = lang === 'en' ? 'en-GB' : lang;
-    const texts = (document.getElementById('script-texts') || { dataset: {} }).dataset;
-    const text = (name, fallback) => texts[name] || fallback;
+    const textHolder = document.getElementById('script-texts');
+    const texts: DOMStringMap = textHolder ? textHolder.dataset : {};
+    const text = (name: string, fallback: string) => texts[name] || fallback;
 
     const numeric = new Intl.DateTimeFormat(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
     const monthTitle = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
     const dayLabel = new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     const weekdayShort = new Intl.DateTimeFormat(locale, { weekday: 'short' });
     const weekdayLong = new Intl.DateTimeFormat(locale, { weekday: 'long' });
-    // The order of day, month and year in this language (ro: day, month, year; hu: year, month, day)
-    const order = numeric.formatToParts(new Date(2026, 10, 29))
-        .map((part) => part.type).filter((type) => type === 'day' || type === 'month' || type === 'year');
 
-    const pad = (number) => String(number).padStart(2, '0');
-    const iso = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    type DatePart = 'day' | 'month' | 'year';
+    const isDatePart = (type: string): type is DatePart => type === 'day' || type === 'month' || type === 'year';
+    // The order of day, month and year in this language (ro: day, month, year; hu: year, month, day)
+    const order: DatePart[] = numeric.formatToParts(new Date(2026, 10, 29)).map((part) => part.type).filter(isDatePart);
+
+    const pad = (number: number) => String(number).padStart(2, '0');
+    const iso = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
     // A year outside this range is a typing error (20266, 0999); the server accepts four-digit years only
     const FIRST_YEAR = 1900;
     const LAST_YEAR = 2100;
-    const dateOf = (year, month, day) => {
+    const dateOf = (year: number, month: number, day: number): Date | null => {
         if (year < FIRST_YEAR || year > LAST_YEAR) {
             return null;
         }
         const date = new Date(year, month - 1, day);
         return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
     };
-    const fromIso = (value) => {
+    const fromIso = (value: string): Date | null => {
         const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value || '');
         return match ? dateOf(Number(match[1]), Number(match[2]), Number(match[3])) : null;
     };
@@ -45,22 +48,22 @@
         const now = new Date();
         return new Date(now.getFullYear(), now.getMonth(), now.getDate());
     };
-    const addDays = (date, days) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+    const addDays = (date: Date, days: number) => new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
     // 31 Jan + 1 month = 28/29 Feb, so a month step never jumps over a month
-    const addMonths = (date, months) => {
+    const addMonths = (date: Date, months: number) => {
         const first = new Date(date.getFullYear(), date.getMonth() + months, 1);
         const lastDay = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
         return new Date(first.getFullYear(), first.getMonth(), Math.min(date.getDate(), lastDay));
     };
-    const sameDay = (a, b) => a && b && a.getTime() === b.getTime();
-    const capitalize = (words) => words.charAt(0).toLocaleUpperCase(locale) + words.slice(1);
+    const sameDay = (a: Date | null, b: Date | null) => a !== null && b !== null && a.getTime() === b.getTime();
+    const capitalize = (words: string) => words.charAt(0).toLocaleUpperCase(locale) + words.slice(1);
 
     /**
      * A typed date: three numbers in the order of the language, or the year first (2026-11-29). Six or
      * eight digits without separators (29112026, 291126) work too: a phone keypad may have no separator.
      */
-    const parse = (typed) => {
-        let groups = typed.match(/\d+/g) || [];
+    const parse = (typed: string): Date | null => {
+        let groups: string[] = typed.match(/\d+/g) || [];
         if (groups.length === 1 && (groups[0].length === 6 || groups[0].length === 8)) {
             const digits = groups[0];
             const yearLength = digits.length - 4;
@@ -75,8 +78,8 @@
         if (groups.length !== 3) {
             return null;
         }
-        const types = groups[0].length === 4 ? ['year', 'month', 'day'] : order;
-        const parts = {};
+        const types: DatePart[] = groups[0].length === 4 ? ['year', 'month', 'day'] : order;
+        const parts: Record<DatePart, string> = { day: '', month: '', year: '' };
         types.forEach((type, index) => { parts[type] = groups[index]; });
         // A two-digit year (29.11.26) is in this century
         const year = parts.year.length <= 2 ? 2000 + Number(parts.year) : Number(parts.year);
@@ -91,7 +94,7 @@
     const example = numeric.format(new Date(2026, 10, 29));
     const invalidText = text('dateInvalid', 'Enter a date such as {example}.').replace('{example}', example);
 
-    const element = (tag, className, label) => {
+    const element = <K extends keyof HTMLElementTagNameMap>(tag: K, className?: string, label?: string) => {
         const node = document.createElement(tag);
         if (className) {
             node.className = className;
@@ -101,7 +104,7 @@
         }
         return node;
     };
-    const iconButton = (className, icon, label) => {
+    const iconButton = (className: string, icon: string, label: string) => {
         const button = element('button', className, label);
         button.type = 'button';
         const glyph = element('i', `bi ${icon}`);
@@ -112,25 +115,26 @@
 
     fields.forEach((field) => {
         const name = field.id || field.name;
+        const placeholder = field.getAttribute('placeholder');
         const wrapper = element('div', 'date-field');
         const input = element('input', field.className);
         input.type = 'text';
         input.id = `${name}-text`;
         input.autocomplete = 'off';
-        input.placeholder = field.getAttribute('placeholder') || example;
+        input.placeholder = placeholder || example;
         input.required = field.required;
         if (field.classList.contains('w-auto')) {
             wrapper.classList.add('date-field-inline');
         }
         // The label now names the visible field; a field without a label keeps its placeholder as its name
-        const labels = field.id ? document.querySelectorAll(`label[for="${field.id}"]`) : [];
+        const labels = field.id ? Array.from(document.querySelectorAll<HTMLLabelElement>(`label[for="${field.id}"]`)) : [];
         labels.forEach((label) => { label.htmlFor = input.id; });
-        if (!labels.length && field.getAttribute('placeholder')) {
-            input.setAttribute('aria-label', field.getAttribute('placeholder'));
+        if (!labels.length && placeholder) {
+            input.setAttribute('aria-label', placeholder);
         }
 
         // "Choose a date: From date", so two calendar buttons on one page have different names
-        const fieldName = labels.length ? labels[0].textContent.trim() : field.getAttribute('placeholder');
+        const fieldName = labels.length ? (labels[0].textContent || '').trim() : placeholder;
         const chooseText = text('dateChoose', 'Choose a date');
         const toggle = iconButton('date-field-toggle', 'bi-calendar3', fieldName ? `${chooseText}: ${fieldName}` : chooseText);
         toggle.setAttribute('aria-haspopup', 'dialog');
@@ -180,8 +184,8 @@
         popup.append(head, grid, foot);
 
         // The server's message for this field (for example "A date is required!") follows the field
-        const serverMessage = field.nextElementSibling && field.nextElementSibling.matches('.invalid-feedback')
-            ? field.nextElementSibling : null;
+        const after = field.nextElementSibling;
+        const serverMessage = after && after.matches('.invalid-feedback') ? after : null;
         field.before(wrapper);
         field.type = 'hidden';
         field.required = false;
@@ -190,14 +194,20 @@
             serverMessage.classList.add('d-block');
         }
 
-        let shown; // the first day of the month in view
-        let focused; // the day that the arrow keys move
+        let shown = today(); // the first day of the month in view (set again when the calendar opens)
+        let focused = today(); // the day that the arrow keys move
         let changedSinceFinal = false; // a new value that no "change" event announced yet
 
-        const show = (date) => { input.value = date ? numeric.format(date) : ''; };
+        const show = (date: Date | null) => { input.value = date ? numeric.format(date) : ''; };
+        const announceChange = () => {
+            if (changedSinceFinal) {
+                changedSinceFinal = false;
+                field.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+        };
         // "input" on every new value, as the browser's field; "change" only for a final choice (a day in the
         // calendar, or leaving the field), so a form that submits on change does not submit while typing
-        const setValue = (date, final) => {
+        const setValue = (date: Date | null, final: boolean) => {
             const value = date ? iso(date) : '';
             input.setCustomValidity('');
             input.classList.remove('is-invalid');
@@ -211,12 +221,6 @@
             }
             if (final) {
                 announceChange();
-            }
-        };
-        const announceChange = () => {
-            if (changedSinceFinal) {
-                changedSinceFinal = false;
-                field.dispatchEvent(new Event('change', { bubbles: true }));
             }
         };
 
@@ -249,18 +253,20 @@
                 }
             }
         };
+        // render() always draws the focused day, so this button exists
+        const focusedButton = () => days.querySelector<HTMLButtonElement>('[tabindex="0"]')!;
 
-        const focusDay = (date) => {
+        const focusDay = (date: Date) => {
             focused = date;
             if (date.getMonth() !== shown.getMonth() || date.getFullYear() !== shown.getFullYear()) {
                 shown = new Date(date.getFullYear(), date.getMonth(), 1);
             }
             render();
-            days.querySelector(`[data-date="${iso(date)}"]`).focus();
+            focusedButton().focus();
         };
 
-        const outside = (event) => {
-            if (!wrapper.contains(event.target)) {
+        const outside = (event: Event) => {
+            if (!wrapper.contains(event.target as Node)) {
                 close(false);
             }
         };
@@ -282,9 +288,9 @@
             }
             toggle.setAttribute('aria-expanded', 'true');
             document.addEventListener('pointerdown', outside, true);
-            days.querySelector('[tabindex="0"]').focus();
+            focusedButton().focus();
         };
-        function close(focusField) {
+        function close(focusField: boolean) {
             if (popup.hidden) {
                 return;
             }
@@ -295,7 +301,7 @@
                 input.focus();
             }
         }
-        function choose(date) {
+        function choose(date: Date | null) {
             setValue(date, true);
             show(date);
             close(true);
@@ -307,19 +313,19 @@
         [popup, toggle].forEach((target) => target.addEventListener('mousedown', (event) => event.preventDefault()));
         toggle.addEventListener('click', () => (popup.hidden ? open() : close(true)));
         // A month step draws the days again; the focus moves to the same day in the new month
-        const stepMonth = (months) => focusDay(addMonths(focused, months));
+        const stepMonth = (months: number) => focusDay(addMonths(focused, months));
         previous.addEventListener('click', () => stepMonth(-1));
         next.addEventListener('click', () => stepMonth(1));
         todayButton.addEventListener('click', () => choose(today()));
         days.addEventListener('click', (event) => {
-            const button = event.target.closest('.date-picker-day');
-            if (button) {
+            const button = (event.target as Element).closest<HTMLButtonElement>('.date-picker-day');
+            if (button && button.dataset.date) {
                 choose(fromIso(button.dataset.date));
             }
         });
+        const steps: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
         days.addEventListener('keydown', (event) => {
-            const steps = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 };
-            let target = null;
+            let target: Date | null = null;
             if (event.key in steps) {
                 target = addDays(focused, steps[event.key]);
             } else if (event.key === 'Home') {

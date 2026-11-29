@@ -1,0 +1,11 @@
+{
+  "name": "itp-reminder-web",
+  "private": true,
+  "description": "Compiles the page scripts (src/main/typescript) with tsc. Gradle runs it: ./gradlew compileTypeScript",
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  }
+}
