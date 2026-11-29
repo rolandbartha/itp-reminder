@@ -156,6 +156,29 @@ class ListLinksTest {
     }
 
     @Test
+    void theLinkTellsTheCurrentValuesAndSortOrder() {
+        DataEntrySearchDto search = new DataEntrySearchDto();
+        search.setStatus("expired");
+        search.setSortBy("tag");
+        search.setDirection("desc");
+        ListLinks.Link link = links.of("/entries/search", search, "query", "status", "sortBy", "direction");
+
+        assertThat(link.value("status")).isEqualTo("expired");
+        assertThat(link.value("query")).isEmpty();
+        assertThat(link.sortedBy("tag")).isTrue();
+        assertThat(link.sortedBy("phone")).isFalse();
+        assertThat(link.ascending()).isFalse();
+    }
+
+    @Test
+    void askingForAParameterTheLinkDoesNotKeepIsAnError() {
+        ListLinks.Link link = links.of("/entries/search", new DataEntrySearchDto(), "size");
+
+        assertThatThrownBy(() -> link.value("status"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("'status'");
+    }
+
+    @Test
     void anUnknownFieldNameIsAnError() {
         assertThatThrownBy(() -> links.of("/entries/search", new DataEntrySearchDto(), "plate"))
                 .isInstanceOf(NotReadablePropertyException.class);

@@ -63,10 +63,10 @@
                                th:placeholder="#{entries.searchPlaceholder}" th:aria-label="#{entries.searchPlaceholder}">
                     </label>
                     <div class="clarity-chips" role="group" th:aria-label="#{common.status}">
-                        <a th:replace="~{fragments :: status-chip('', #{common.all}, ${counts.total})}"></a>
-                        <a th:replace="~{fragments :: status-chip('expiring', #{status.expiring}, ${counts.expiringSoon})}"></a>
-                        <a th:replace="~{fragments :: status-chip('expired', #{status.expired}, ${counts.expired})}"></a>
-                        <a th:replace="~{fragments :: status-chip('valid', #{status.valid}, ${counts.valid})}"></a>
+                        <a th:replace="~{fragments :: status-chip(${listLink}, '', #{common.all}, ${counts.total})}"></a>
+                        <a th:replace="~{fragments :: status-chip(${listLink}, 'expiring', #{status.expiring}, ${counts.expiringSoon})}"></a>
+                        <a th:replace="~{fragments :: status-chip(${listLink}, 'expired', #{status.expired}, ${counts.expired})}"></a>
+                        <a th:replace="~{fragments :: status-chip(${listLink}, 'valid', #{status.valid}, ${counts.valid})}"></a>
                     </div>
                     <select name="reminded" class="form-select w-auto" data-submit-on-change th:aria-label="#{column.reminded}">
                         <option value="" th:selected="${search.reminded == null}" th:text="#{entries.remindedAny}">Reminded: any</option>
@@ -104,12 +104,12 @@
                             <th scope="col" class="clarity-check">
                                 <input type="checkbox" class="form-check-input" data-select-all th:aria-label="#{entries.selectAll}">
                             </th>
-                            <th scope="col"><a th:replace="~{fragments :: sort-link('tag', #{column.plate})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'tag', #{column.plate})}"></a></th>
                             <th scope="col" th:text="#{column.phone}">Phone</th>
-                            <th scope="col" class="d-none d-lg-table-cell"><a th:replace="~{fragments :: sort-link('date', #{column.inspected})}"></a></th>
-                            <th scope="col"><a th:replace="~{fragments :: sort-link('expiryDate', #{column.expires})}"></a></th>
+                            <th scope="col" class="d-none d-lg-table-cell"><a th:replace="~{fragments :: sort-link(${listLink}, 'date', #{column.inspected})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'expiryDate', #{column.expires})}"></a></th>
                             <th scope="col" th:text="#{column.daysLeft}">Days left</th>
-                            <th scope="col"><a th:replace="~{fragments :: sort-link('reminded', #{column.reminder})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'reminded', #{column.reminder})}"></a></th>
                             <th scope="col" class="d-none d-md-table-cell" th:text="#{column.addedBy}">Added by</th>
                             <th scope="col"><span class="visually-hidden" th:text="#{column.actions}">Actions</span></th>
                         </tr>
@@ -239,13 +239,13 @@
                 <table id="entry-table" class="table table-striped table-hover table-bordered align-middle">
                     <thead class="table-dark">
                         <tr>
-                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link('id', #{common.id})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link(${listLink}, 'id', #{common.id})}"></a></th>
                             <th scope="col" th:text="#{column.phone}">Phone</th>
-                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link('tag', #{column.tag})}"></a></th>
-                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link('date', #{column.date})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link(${listLink}, 'tag', #{column.tag})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link(${listLink}, 'date', #{column.date})}"></a></th>
                             <th scope="col" th:text="#{column.expiry}">Expiry</th>
                             <th scope="col" th:text="#{column.addedBy}">Added by</th>
-                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link('reminded', #{column.reminded})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link(${listLink}, 'reminded', #{column.reminded})}"></a></th>
                             <th scope="col" th:text="#{common.status}">Status</th>
                             <th scope="col" th:text="#{column.actions}">Actions</th>
                         </tr>
@@ -287,7 +287,7 @@
                 </table>
                 </div>
 
-                <nav th:replace="~{fragments :: classic-pagination(${page})}"></nav>
+                <nav th:replace="~{fragments :: classic-pagination(${listLink}, ${page})}"></nav>
 
                 <!-- Page info -->
                 <div th:if="${page != null}" class="text-center mt-3">

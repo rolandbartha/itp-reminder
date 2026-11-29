@@ -49,7 +49,10 @@ public class ListLinks {
         return value == null ? "" : value.toString();
     }
 
-    /** A list path with the query parameters of the current search. Each method returns a URL. */
+    /**
+     * A list path with the query parameters of the current search. with(), page() and sort() return
+     * a URL; value(), sortedBy() and ascending() tell the fragments what the list shows now.
+     */
     public static final class Link {
 
         private static final String SORT_BY = "sortBy";
@@ -81,12 +84,29 @@ public class ListLinks {
          * goes back to the first page. A link without a page parameter shows the first page anyway.
          */
         public String sort(String field) {
-            boolean up = field.equals(params.get(SORT_BY)) && "asc".equals(params.get(DIRECTION));
             Map<String, String> changed = new LinkedHashMap<>(params);
             changed.put(SORT_BY, field);
-            changed.put(DIRECTION, up ? "desc" : "asc");
+            changed.put(DIRECTION, sortedBy(field) && ascending() ? "desc" : "asc");
             changed.computeIfPresent(PAGE, (name, value) -> "0");
             return url(changed);
+        }
+
+        /** The current value of a kept parameter; an empty filter is "". */
+        public String value(String name) {
+            if (!params.containsKey(name)) {
+                throw new IllegalArgumentException("The link does not keep '" + name + "'; add it to listLinks.of(...)");
+            }
+            return params.get(name);
+        }
+
+        /** True when the list is sorted by "field" now. */
+        public boolean sortedBy(String field) {
+            return field.equals(params.get(SORT_BY));
+        }
+
+        /** True when the list is sorted up now. */
+        public boolean ascending() {
+            return "asc".equals(params.get(DIRECTION));
         }
 
         /**
