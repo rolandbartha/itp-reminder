@@ -1,0 +1,41 @@
+// Vehicle form: marks the duration button that matches the months field, and (new design) shows
+// the expiry day. The expiry is the inspection date plus the months, as on the server: a day that
+// does not exist in the target month becomes the last day of that month (31 Jan + 1 month = 28/29 Feb).
+(function () {
+    const date = document.getElementById('date');
+    const duration = document.getElementById('duration');
+    if (!date || !duration) {
+        return;
+    }
+    const hint = document.getElementById('expiry-hint');
+    const presets = document.querySelectorAll('[data-months]');
+    const format = new Intl.DateTimeFormat(document.documentElement.lang || undefined,
+        { day: 'numeric', month: 'long', year: 'numeric' });
+
+    const addMonths = (day, months) => {
+        const result = new Date(day.getFullYear(), day.getMonth() + months, 1);
+        const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+        result.setDate(Math.min(day.getDate(), lastDay));
+        return result;
+    };
+
+    const update = () => {
+        const months = parseInt(duration.value, 10);
+        presets.forEach((button) => button.setAttribute('aria-pressed', String(Number(button.dataset.months) === months)));
+        if (!hint) {
+            return;
+        }
+        if (!date.value || !months) {
+            hint.hidden = true;
+            return;
+        }
+        const [year, month, day] = date.value.split('-').map(Number);
+        const expiry = addMonths(new Date(year, month - 1, day), months);
+        hint.querySelector('span').textContent = hint.dataset.template.replace('{date}', format.format(expiry));
+        hint.hidden = false;
+    };
+
+    date.addEventListener('input', update);
+    duration.addEventListener('input', update);
+    update();
+})();

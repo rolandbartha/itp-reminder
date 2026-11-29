@@ -63,6 +63,8 @@ class ApiIT extends IntegrationTest {
                 .andExpect(jsonPath("$[0].soon").value(true))
                 // The days-left values are for the web pages; the phone API stays the same
                 .andExpect(jsonPath("$[0].daysLeft").doesNotExist())
+                .andExpect(jsonPath("$[0].remindedAt").doesNotExist())
+                .andExpect(jsonPath("$[0].remindedOn").doesNotExist())
                 .andExpect(jsonPath("$[0].tone").doesNotExist());
     }
 

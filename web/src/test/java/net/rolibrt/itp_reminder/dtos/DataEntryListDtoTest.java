@@ -14,7 +14,7 @@ class DataEntryListDtoTest {
     private static DataEntryListDto expiringIn(int days, boolean soon) {
         LocalDate expiry = LocalDate.now().plusDays(days);
         return new DataEntryListDto(1L, "+40700000000", "BH 12 KLM", expiry.minusMonths(12), expiry, "admin",
-                false, days < 0, soon, null);
+                false, days < 0, soon, null, null);
     }
 
     @Test
@@ -27,7 +27,7 @@ class DataEntryListDtoTest {
     @Test
     void monthsLeftAreWholeMonths() {
         DataEntryListDto inSevenMonths = new DataEntryListDto(1L, "", "T", LocalDate.now(),
-                LocalDate.now().plusMonths(7).plusDays(3), "", false, false, false, null);
+                LocalDate.now().plusMonths(7).plusDays(3), "", false, false, false, null, null);
 
         assertThat(inSevenMonths.getMonthsLeft()).isEqualTo(7);
     }

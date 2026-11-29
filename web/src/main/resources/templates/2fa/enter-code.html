@@ -12,8 +12,12 @@
 <div th:replace="~{fragments :: header}"></div>
 
 <main class="container" style="max-width: 400px;">
-    <h2 class="mb-4" th:text="#{twofa.title}">Two-Factor Authentication</h2>
-    <form th:action="@{/2fa/enter-code}" th:method="post" novalidate>
+    <h2 th:unless="${display.clarity()}" class="mb-4" th:text="#{twofa.title}">Two-Factor Authentication</h2>
+    <form th:action="@{/2fa/enter-code}" th:method="post" novalidate th:classappend="${display.clarity()} ? 'auth-card'">
+        <th:block th:if="${display.clarity()}">
+            <div th:replace="~{fragments :: auth-brand}"></div>
+            <h1 class="h4 fw-bold mb-3" th:text="#{twofa.title}">Two-Factor Authentication</h1>
+        </th:block>
         <div class="mb-3">
             <label for="code" class="form-label" th:text="#{twofa.codeLabel}">Authentication Code</label>
             <input

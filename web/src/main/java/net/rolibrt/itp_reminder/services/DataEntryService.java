@@ -6,6 +6,7 @@ import net.rolibrt.itp_reminder.dtos.DataEntrySearchDto;
 import net.rolibrt.itp_reminder.dtos.VehicleCounts;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
+import net.rolibrt.itp_reminder.utils.ListSort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -24,6 +25,9 @@ import java.util.stream.Collectors;
 @Service
 public class DataEntryService {
 
+    /** The columns the vehicle list may be sorted by. */
+    private static final Set<String> SORTABLE = Set.of("id", "tag", "phone", "date", "expiryDate", "reminded", "duration");
+
     private final DataEntryRepository dataEntryRepository;
     private final SettingsService settingsService;
 
@@ -40,16 +44,14 @@ public class DataEntryService {
     public Page<DataEntry> searchDataEntries(DataEntrySearchDto search) {
         int safePage = Math.max(0, search.getPage() - 1);
         int safeSize = Math.min(Math.max(search.getSize(), 1), 100);
-        Sort sort = search.getDirection() != null
-                && search.getDirection().equalsIgnoreCase("asc")
-                ? Sort.by(search.getSortBy()).ascending()
-                : Sort.by(search.getSortBy()).descending();
+        Sort sort = ListSort.of(search.getSortBy(), search.getDirection(), SORTABLE);
         Pageable pageable = PageRequest.of(safePage, safeSize, sort);
-        return dataEntryRepository.findAll(DataEntrySearchDto.filter(search), pageable);
+        return dataEntryRepository.findAll(DataEntrySearchDto.filter(search, LocalDate.now(), getReminderWindow()), pageable);
     }
 
     public VehicleCounts getVehicleCounts() {
-        return dataEntryRepository.countVehicles(LocalDate.now());
+        LocalDate today = LocalDate.now();
+        return dataEntryRepository.countVehicles(today, today.plusDays(getReminderWindow()));
     }
 
     /**

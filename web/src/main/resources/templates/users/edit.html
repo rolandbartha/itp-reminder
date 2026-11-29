@@ -18,7 +18,7 @@
             <p class="text-muted" th:text="#{users.editSubtitle}">Fill out the form below to edit a user.</p>
         </div>
 
-        <form th:action="@{'/users/edit/' + ${userId}}" th:object="${user}" th:method="post" class="needs-validation"
+        <form th:action="@{'/users/edit/' + ${userId}}" th:object="${user}" th:method="post" class="needs-validation form-card"
               novalidate>
             <div class="mb-3">
                 <label for="username" class="form-label" th:text="#{common.username}">Username</label>

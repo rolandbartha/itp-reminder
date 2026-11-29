@@ -24,8 +24,10 @@ public interface DataEntryRepository extends JpaRepository<DataEntry, Long>, Jpa
 
     Optional<DataEntry> findByTag(String tag);
 
+    // A native query that returns entities must also return the @Formula column (DataEntry.expiryDate).
     // An empty duration counts as 12 months, as in DataEntry.applyDefaultValues().
-    @Query(value = "SELECT * FROM data_entry WHERE reminded = false AND " +
+    @Query(value = "SELECT *, DATE_ADD(date, INTERVAL COALESCE(duration, 12) MONTH) AS expiryDate FROM data_entry " +
+            "WHERE reminded = false AND " +
             "DATE_SUB(DATE_ADD(date, INTERVAL COALESCE(duration, 12) MONTH), INTERVAL :reminderDays DAY) <= CURDATE()",
             nativeQuery = true)
     List<DataEntry> findDue(@Param("reminderDays") int reminderDays);
@@ -38,9 +40,11 @@ public interface DataEntryRepository extends JpaRepository<DataEntry, Long>, Jpa
     @Query(value = "SELECT COUNT(*) AS total, " +
             "CAST(COALESCE(SUM(DATE_ADD(date, INTERVAL COALESCE(duration, 12) MONTH) < :today), 0) AS SIGNED) AS expired, " +
             "CAST(COALESCE(SUM(DATE_ADD(date, INTERVAL COALESCE(duration, 12) MONTH) BETWEEN :today " +
-            "AND DATE_ADD(:today, INTERVAL 7 DAY)), 0) AS SIGNED) AS expiringThisWeek " +
+            "AND DATE_ADD(:today, INTERVAL 7 DAY)), 0) AS SIGNED) AS expiringThisWeek, " +
+            "CAST(COALESCE(SUM(DATE_ADD(date, INTERVAL COALESCE(duration, 12) MONTH) BETWEEN :today " +
+            "AND :windowEnd), 0) AS SIGNED) AS expiringSoon " +
             "FROM data_entry", nativeQuery = true)
-    VehicleCounts countVehicles(@Param("today") LocalDate today);
+    VehicleCounts countVehicles(@Param("today") LocalDate today, @Param("windowEnd") LocalDate windowEnd);
 
     @Modifying
     // Bulk update skips DataEntry.setReminded, so it sets remindedAt itself. Rows that already

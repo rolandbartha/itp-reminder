@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.LocalDate;
 
@@ -227,5 +228,102 @@ class EntriesIT extends IntegrationTest {
         assertThat(imported.getPhone()).isEqualTo("+40700000000");
         assertThat(imported.getDetails()).isEqualTo("Dacia Logan");
         assertThat(entries.count()).isEqualTo(1);
+    }
+
+    private String listed(String... params) throws Exception {
+        MockHttpServletRequestBuilder request = get("/entries/search").with(loggedInAs(moderator));
+        for (int i = 0; i < params.length; i += 2) {
+            request.param(params[i], params[i + 1]);
+        }
+        return mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void theSearchBoxFindsAPlateWithoutSpacesOrAPhone() throws Exception {
+        DataEntry plate = data.entry("BH 12 KLM", INSPECTED, 12, false);
+        DataEntry other = data.entry("CJ 45 DOR", INSPECTED, 12, false);
+        other.setPhone("+40755000111");
+        entries.save(other);
+
+        assertThat(listed("query", "bh12klm")).contains("BH 12 KLM").doesNotContain("CJ 45 DOR");
+        assertThat(listed("query", "0755 000")).contains("CJ 45 DOR").doesNotContain("BH 12 KLM");
+        assertThat(plate.getId()).isNotNull();
+    }
+
+    @Test
+    void theStatusFilterUsesTheExpiryAndTheReminderWindow() throws Exception {
+        data.entryExpiringIn("EXPIRED", -1, false);
+        data.entryExpiringIn("TODAY", 0, false);
+        // reminder_days = 10, so the window is 11 days (as on Home): 11 days is expiring, 12 is valid
+        data.entryExpiringIn("IN-11-DAYS", 11, false);
+        data.entryExpiringIn("IN-12-DAYS", 12, false);
+
+        assertThat(listed("status", "expired")).contains("EXPIRED").doesNotContain("TODAY", "IN-11-DAYS", "IN-12-DAYS");
+        assertThat(listed("status", "expiring")).contains("TODAY", "IN-11-DAYS").doesNotContain("EXPIRED", "IN-12-DAYS");
+        assertThat(listed("status", "valid")).contains("IN-12-DAYS").doesNotContain("EXPIRED", "TODAY", "IN-11-DAYS");
+        assertThat(listed("status", "")).contains("EXPIRED", "TODAY", "IN-11-DAYS", "IN-12-DAYS");
+    }
+
+    @Test
+    void theListCanBeSortedByTheExpiry() throws Exception {
+        data.entry("LONG", INSPECTED, 36, false);
+        data.entry("SHORT", INSPECTED, 6, false);
+
+        String page = listed("sortBy", "expiryDate", "direction", "asc");
+
+        assertThat(page.indexOf("SHORT")).isPositive().isLessThan(page.indexOf("LONG"));
+    }
+
+    @Test
+    void exportingWithNothingSelectedReturnsToTheList() throws Exception {
+        mvc.perform(post("/entries/export").with(loggedInAs(moderator)).with(csrf()))
+                .andExpect(redirectedUrl("/entries"));
+    }
+
+    @Test
+    void anUnknownSortColumnSortsById() throws Exception {
+        data.entry("FIRST", INSPECTED, 12, false);
+        data.entry("SECOND", INSPECTED, 12, false);
+
+        String page = listed("sortBy", "createdBy.password", "direction", "asc");
+
+        assertThat(page.indexOf("FIRST")).isPositive().isLessThan(page.indexOf("SECOND"));
+    }
+
+    @Test
+    void equalValuesKeepOneOrderAcrossPages() throws Exception {
+        for (String tag : new String[]{"SAME-A", "SAME-B", "SAME-C", "SAME-D"}) {
+            data.entry(tag, INSPECTED, 12, false);
+        }
+
+        String first = listed("sortBy", "expiryDate", "direction", "asc", "size", "2", "page", "1");
+        String second = listed("sortBy", "expiryDate", "direction", "asc", "size", "2", "page", "2");
+
+        for (String tag : new String[]{"SAME-A", "SAME-B", "SAME-C", "SAME-D"}) {
+            assertThat(first.contains(tag) ^ second.contains(tag)).as(tag + " on exactly one page").isTrue();
+        }
+    }
+
+    @Test
+    void aVehicleWithoutADurationIsFilteredAsTwelveMonths() throws Exception {
+        DataEntry entry = data.entry("NO-DURATION", LocalDate.now().minusMonths(12).plusDays(3), 12, false);
+        entry.setDuration(null);
+        entries.save(entry);
+
+        assertThat(listed("status", "expiring")).contains("NO-DURATION");
+        assertThat(listed("status", "valid")).doesNotContain("NO-DURATION");
+    }
+
+    @Test
+    void theFooterButtonsGoToTheNeighbourPages() throws Exception {
+        for (String tag : new String[]{"P1", "P2", "P3"}) {
+            data.entry(tag, INSPECTED, 12, false);
+        }
+
+        String page = listed("size", "1", "page", "2", "sortBy", "id", "direction", "asc");
+
+        assertThat(page).contains("2–2 of 3", "2 / 3")
+                .containsPattern("name=\"page\" value=\"1\"[^>]*aria-label=\"Previous\"")
+                .containsPattern("name=\"page\" value=\"3\"[^>]*aria-label=\"Next\"");
     }
 }

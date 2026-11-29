@@ -54,6 +54,21 @@ class DataEntryServiceIT extends IntegrationTest {
         assertThat(counts.getTotal()).isEqualTo(5);
         assertThat(counts.getExpired()).isEqualTo(1);
         assertThat(counts.getExpiringThisWeek()).isEqualTo(2);
+        // The window is 11 days (reminder_days + 1): today, in 7 and in 8 days are inside it
+        assertThat(counts.getExpiringSoon()).isEqualTo(3);
+        assertThat(counts.getValid()).isEqualTo(1);
+    }
+
+    @Test
+    void theExpiringCountEndsAtTheEdgeOfTheWindow() {
+        // reminder_days = 10, so the window is 11 days
+        data.entryExpiringIn("IN-11-DAYS", 11, false);
+        data.entryExpiringIn("IN-12-DAYS", 12, false);
+
+        VehicleCounts counts = service.getVehicleCounts();
+
+        assertThat(counts.getExpiringSoon()).isEqualTo(1);
+        assertThat(counts.getValid()).isEqualTo(1);
     }
 
     @Test
