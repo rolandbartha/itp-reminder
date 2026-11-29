@@ -6,6 +6,7 @@ import android.content.SharedPreferences;
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.StringJoiner;
 
@@ -24,7 +25,10 @@ import okhttp3.HttpUrl;
 final class PendingMarks {
 
     static final String PREFS_NAME = "pending_marks";
-    private static final String IDS_KEY_PREFIX = "ids@"; // + the POST /update address
+    private static final String IDS_KEY_PREFIX = "ids@"; // + the name of the server (server())
+    // Earlier builds of release 1.2: all ids under one key, posted to the server in Settings
+    private static final String OLD_IDS_KEY = "ids";
+    private static final String UPDATE_PATH = "/update";
     // How far the running real send came; removed when it ends. Still there at a start of the app:
     // Android stopped the app during that send.
     private static final String SEND_HANDED = "send_handed";
@@ -33,7 +37,52 @@ final class PendingMarks {
     private final SharedPreferences prefs;
 
     PendingMarks(Context context) {
-        prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        this(context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE));
+    }
+
+    PendingMarks(SharedPreferences prefs) {
+        this.prefs = prefs;
+    }
+
+    /**
+     * Moves the marks that earlier builds of release 1.2 saved to the names of today, once:
+     * <ul>
+     * <li>"ids" (one list for every server): those builds always posted it to the server in
+     * Settings, so it goes to that server;</li>
+     * <li>"ids@" + a full POST /update address (with the scheme): to the name of that server now.</li>
+     * </ul>
+     * Ids already waiting under the new name stay; nothing is lost and no id counts twice.
+     */
+    void migrate(String currentServer) {
+        Map<String, ?> all = prefs.getAll();
+        for (Map.Entry<String, ?> saved : all.entrySet()) {
+            String key = saved.getKey();
+            if (!(saved.getValue() instanceof String)) {
+                continue;
+            }
+            String target;
+            if (OLD_IDS_KEY.equals(key)) {
+                target = currentServer;
+            } else if (key.startsWith(IDS_KEY_PREFIX)) {
+                String name = key.substring(IDS_KEY_PREFIX.length());
+                target = name.endsWith(UPDATE_PATH)
+                        ? server(name.substring(0, name.length() - UPDATE_PATH.length())) : name;
+                if (target.equals(name)) {
+                    continue; // already a name of today
+                }
+            } else {
+                continue;
+            }
+            Set<Long> ids = ids(target);
+            ids.addAll(parse((String) saved.getValue()));
+            save(target, ids);
+            remove(key);
+        }
+    }
+
+    @SuppressLint("ApplySharedPref")
+    private void remove(String key) {
+        prefs.edit().remove(key).commit();
     }
 
     /**

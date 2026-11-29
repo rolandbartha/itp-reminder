@@ -113,6 +113,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         session = new ViewModelProvider(this).get(SendSession.class);
         pendingMarks = new PendingMarks(this);
+        pendingMarks.migrate(currentTarget().server); // marks saved by earlier builds of release 1.2
         layoutLocales = ConfigurationCompat.getLocales(getResources().getConfiguration());
         setContentView(newDesign ? R.layout.activity_main_clarity : R.layout.activity_main);
         RecyclerView recyclerView = findViewById(R.id.dataEntryList);

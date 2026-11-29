@@ -862,6 +862,21 @@ public class MainScreenTest {
     }
 
     @Test
+    public void marksOfAnEarlierBuildAreMovedAndSentToTheServerInSettings() {
+        useRealSms();
+        // An earlier build of release 1.2 saved all waiting ids under one key
+        pendingMarks().edit().putString("ids", "2").commit();
+
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the old mark goes to the server in Settings", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            eventually(() -> assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty()));
+            assertFalse("the old key is gone", pendingMarks().contains("ids"));
+        }
+    }
+
+    @Test
     public void marksLeftByAStoppedAppAreSentAtTheNextStartWithoutAnSms() {
         useRealSms();
         // An earlier run handed vehicles 2 and 3 to the SMS app, and then Android stopped the app
