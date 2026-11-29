@@ -1,6 +1,7 @@
 // Vehicle form: the duration buttons set the months field, and the button that matches the field
-// is marked. With the new design it also shows the expiry day. The expiry is the inspection date plus the months, as on the server: a day that
-// does not exist in the target month becomes the last day of that month (31 Jan + 1 month = 28/29 Feb).
+// is marked. With the new design it also shows the expiry day. The expiry is the inspection date
+// plus the months, as on the server: a day that does not exist in the target month becomes the
+// last day of that month (31 Jan + 1 month = 28/29 Feb).
 (function () {
     const date = document.getElementById('date');
     const duration = document.getElementById('duration');

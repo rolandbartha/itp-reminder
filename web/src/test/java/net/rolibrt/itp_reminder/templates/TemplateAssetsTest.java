@@ -79,10 +79,12 @@ class TemplateAssetsTest {
             // Nothing stands outside the parts: <head> holds the title and page-head, <body> holds main and page-scripts
             assertThat(between(html, "<head>", "<title")).as(name + ": before <title>").isEmpty();
             assertOnlyBlock(name + ": after </title>", between(html, "</title>", "</head>"), PAGE_HEAD);
-            // A page that takes its main from a form template (add/edit pages) has no <body>
             if (html.contains("<body>")) {
                 assertThat(between(html, "<body>", "<main")).as(name + ": before <main>").isEmpty();
                 assertOnlyBlock(name + ": after </main>", between(html, "</main>", "</body>"), PAGE_SCRIPTS);
+            } else {
+                // A page that takes all its parts from a form template (add/edit pages) has nothing after <head>
+                assertThat(between(html, "</head>", "</html>")).as(name + ": after </head>").isEmpty();
             }
         });
     }

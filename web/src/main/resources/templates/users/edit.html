@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: page(title=~{::title}, content=~{users/form :: user-form(editing=true)},
-                                  scripts=~{users/form :: user-scripts})}">
+      th:replace="~{layout :: page(title=~{::title},
+                                   content=~{users/form :: user-form(editing=true)},
+                                   scripts=~{users/form :: user-scripts})}">
 <head>
     <title th:text="#{users.editTitle}">Edit User</title>
 </head>

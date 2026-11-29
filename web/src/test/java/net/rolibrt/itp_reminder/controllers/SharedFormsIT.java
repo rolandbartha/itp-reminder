@@ -18,12 +18,20 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 /** The add and edit pages share one form per kind; the differences between them stay as before. */
 class SharedFormsIT extends IntegrationTest {
 
+    private static final String[] VEHICLE_ASSETS = {"/js/vehicle-form-", "/js/phone-", "intlTelInput.min.js"};
+
     private String page(MockHttpServletRequestBuilder request, String design) throws Exception {
         String html = mvc.perform(request.with(loggedInAs(data.admin())).cookie(new Cookie("design", design)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         // A fragment name that is also an element name would select that element too (a second <head>)
         assertThat(html).containsOnlyOnce("<head>").containsOnlyOnce("<title>").containsOnlyOnce("<main");
+        // The handlers are in the scripts now; only the form is checked, not the shared header
+        assertThat(main(html)).doesNotContain("onclick=", "oninput=");
         return html;
+    }
+
+    private static String main(String html) {
+        return html.substring(html.indexOf("<main"), html.indexOf("</main>"));
     }
 
     @ParameterizedTest
@@ -32,10 +40,10 @@ class SharedFormsIT extends IntegrationTest {
         String add = page(get("/entries/add"), design);
 
         assertThat(add)
-                .contains("action=\"/entries/add\"", "placeholder=\"BH01ABC\"", "id=\"phone\"", "data-months=\"36\"",
-                        "/js/vehicle-form-", "/js/phone-", "intlTelInput.min.js")
+                .contains("action=\"/entries/add\"", "placeholder=\"BH01ABC\"", "id=\"phone\"", "data-months=\"36\"")
+                .contains(VEHICLE_ASSETS)
                 .containsPattern("id=\"date\"[^>]*required")
-                .doesNotContain("id=\"reminded\"", "onclick=");
+                .doesNotContain("id=\"reminded\"");
     }
 
     @ParameterizedTest
@@ -47,8 +55,9 @@ class SharedFormsIT extends IntegrationTest {
 
         assertThat(edit)
                 .contains("action=\"/entries/edit/" + entry.getId() + "\"", "value=\"BH 12 KLM\"", "value=\"2025-12-02\"")
+                .contains(VEHICLE_ASSETS)
                 .containsPattern("id=\"reminded\"[^>]*checked")
-                .doesNotContain("placeholder=\"BH01ABC\"", "onclick=")
+                .doesNotContainPattern("id=\"tag\"[^>]*placeholder")
                 .doesNotContainPattern("id=\"date\"[^>]*required");
     }
 
@@ -60,7 +69,7 @@ class SharedFormsIT extends IntegrationTest {
         assertThat(add)
                 .contains("action=\"/users/add\"", "data-optional=\"false\"", "/js/password-")
                 .containsPattern("id=\"password\"[^>]*required")
-                .doesNotContain("id=\"closed\"", "id=\"locked\"", "oninput=");
+                .doesNotContain("id=\"closed\"", "id=\"locked\"");
     }
 
     @ParameterizedTest
@@ -72,8 +81,7 @@ class SharedFormsIT extends IntegrationTest {
 
         assertThat(edit)
                 .contains("action=\"/users/edit/" + maria.getId() + "\"", "value=\"maria\"", "data-optional=\"true\"",
-                        "id=\"closed\"", "id=\"locked\"")
-                .doesNotContainPattern("id=\"password\"[^>]*required")
-                .doesNotContain("oninput=");
+                        "id=\"closed\"", "id=\"locked\"", "/js/password-")
+                .doesNotContainPattern("id=\"password\"[^>]*required");
     }
 }
