@@ -8,5 +8,10 @@
     const darkDevice = window.matchMedia('(prefers-color-scheme: dark)');
     const apply = () => root.setAttribute('data-bs-theme', darkDevice.matches ? 'dark' : 'light');
     apply();
-    darkDevice.addEventListener('change', apply);
+    // Safari before 14 has only the older addListener() on a MediaQueryList.
+    if (darkDevice.addEventListener) {
+        darkDevice.addEventListener('change', apply);
+    } else if (darkDevice.addListener) {
+        darkDevice.addListener(apply);
+    }
 })();
