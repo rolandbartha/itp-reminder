@@ -19,8 +19,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class SharedFormsIT extends IntegrationTest {
 
     private String page(MockHttpServletRequestBuilder request, String design) throws Exception {
-        return mvc.perform(request.with(loggedInAs(data.admin())).cookie(new Cookie("design", design)))
+        String html = mvc.perform(request.with(loggedInAs(data.admin())).cookie(new Cookie("design", design)))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        // A fragment name that is also an element name would select that element too (a second <head>)
+        assertThat(html).containsOnlyOnce("<head>").containsOnlyOnce("<title>").containsOnlyOnce("<main");
+        return html;
     }
 
     @ParameterizedTest

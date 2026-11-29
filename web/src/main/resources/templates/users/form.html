@@ -3,14 +3,16 @@
      /users/edit/{userId}, keeps the password when the field stays empty, and adds the Closed and
      Locked switches. The pages pass these fragments to the layout:
 
-       content=~{users/form :: form(editing=...)}, scripts=~{users/form :: scripts} */-->
+       content=~{users/form :: user-form(editing=...)}, scripts=~{users/form :: user-scripts}
+
+     The fragment names must not be element names: "form" would also select the <form>. */-->
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <title>User form</title>
 </head>
 <body>
 
-<main th:fragment="form(editing)">
+<main th:fragment="user-form(editing)">
     <div class="container" style="max-width: 500px;">
         <div class="mb-4">
             <h2 class="h4" th:text="${editing} ? #{users.editTitle} : #{users.addTitle}">Add User</h2>
@@ -78,7 +80,7 @@
     </div>
 </main>
 
-<th:block th:fragment="scripts">
+<th:block th:fragment="user-scripts">
     <script th:src="@{/js/password.js}"></script>
 </th:block>
 </body>

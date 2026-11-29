@@ -3,20 +3,22 @@
      /entries/edit/{entryId} and adds the Reminded switch; the add page shows an example plate and
      requires the date. The pages pass these fragments to the layout:
 
-       head=~{entries/form :: head}, content=~{entries/form :: form(editing=...)},
-       scripts=~{entries/form :: scripts} */-->
+       head=~{entries/form :: vehicle-head}, content=~{entries/form :: vehicle-form(editing=...)},
+       scripts=~{entries/form :: vehicle-scripts}
+
+     The fragment names must not be element names: "head" would also select this file's <head>. */-->
 <html xmlns:th="http://www.thymeleaf.org">
 <head>
     <title>Vehicle form</title>
     <!--/* The phone field (intl-tel-input) */-->
-    <th:block th:fragment="head">
+    <th:block th:fragment="vehicle-head">
         <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/css/intlTelInput.min.css">
         <script src="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/intlTelInput.min.js"></script>
     </th:block>
 </head>
 <body>
 
-<main th:fragment="form(editing)">
+<main th:fragment="vehicle-form(editing)">
     <div class="container" th:style="${display.clarity()} ? 'max-width: 820px;' : 'max-width: 500px;'">
         <div class="mb-4">
             <h2 class="h4" th:text="${editing} ? #{entries.editTitle} : #{entries.addTitle}">Add Data Entry</h2>
@@ -97,7 +99,7 @@
     </div>
 </main>
 
-<th:block th:fragment="scripts">
+<th:block th:fragment="vehicle-scripts">
     <script th:src="@{/js/phone.js}"></script>
     <script th:src="@{/js/vehicle-form.js}"></script>
 </th:block>

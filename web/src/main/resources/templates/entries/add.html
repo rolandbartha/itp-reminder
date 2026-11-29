@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html xmlns:th="http://www.thymeleaf.org"
-      th:replace="~{layout :: page(title=~{::title}, head=~{entries/form :: head}, content=~{entries/form :: form(editing=false)},
-                                  scripts=~{entries/form :: scripts})}">
+      th:replace="~{layout :: page(title=~{::title}, head=~{entries/form :: vehicle-head}, content=~{entries/form :: vehicle-form(editing=false)},
+                                  scripts=~{entries/form :: vehicle-scripts})}">
 <head>
     <title th:text="#{title.addEntry}">Add Entry</title>
 </head>
