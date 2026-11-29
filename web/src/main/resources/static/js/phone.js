@@ -47,6 +47,13 @@
         }
     });
 
+    // intl-tel-input moves the field into a .iti box, so Bootstrap's ".is-invalid ~ .invalid-feedback"
+    // no longer finds the server's message after it (for example "A phone number is required!").
+    const serverMessage = (input.closest('.iti') || input).nextElementSibling;
+    if (input.classList.contains('is-invalid') && serverMessage && serverMessage.matches('.invalid-feedback')) {
+        serverMessage.classList.add('d-block');
+    }
+
     // The message under the field, in the page language (from the shared footer)
     const texts = document.getElementById('script-texts');
     const invalidText = (texts && texts.dataset.phoneInvalid) || 'This is not a valid phone number.';
