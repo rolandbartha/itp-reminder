@@ -1,10 +1,12 @@
 package net.rolibrt.itp_reminder.templates;
 
+import net.rolibrt.itp_reminder.config.MessagesConfig;
 import net.rolibrt.itp_reminder.display.SupportedLocales;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.context.support.ResourceBundleMessageSource;
+import org.springframework.boot.autoconfigure.context.MessageSourceProperties;
+import org.springframework.context.MessageSource;
 
 import java.util.Locale;
 
@@ -13,13 +15,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The texts with numbers: the plural forms differ in English, Romanian and Hungarian. */
 class MessageFormatsTest {
 
-    private static final ResourceBundleMessageSource MESSAGES = new ResourceBundleMessageSource();
+    private static final MessageSource MESSAGES;
 
     static {
-        // The same settings as the application (spring.messages.*)
-        MESSAGES.setBasename("messages");
-        MESSAGES.setDefaultEncoding("UTF-8");
-        MESSAGES.setFallbackToSystemLocale(false);
+        // The message source of the application, with the settings of application.properties
+        MessageSourceProperties settings = new MessageSourceProperties();
+        settings.setFallbackToSystemLocale(false);
+        MESSAGES = new MessagesConfig().messageSource(settings);
     }
 
     private static String text(String language, String key, Object... args) {
@@ -46,9 +48,34 @@ class MessageFormatsTest {
             "hu | expiry.expiredDaysAgo   | 3  | Lejárt 3 napja",
             "en | twofa.trustDevice       | 0  | Trust this device for 0 days",
             "en | twofa.trustDevice       | 7  | Trust this device for 7 days",
-            "ro | twofa.trustDevice       | 7  | Ai încredere în acest dispozitiv pentru 7 zile"})
+            "ro | twofa.trustDevice       | 7  | Ai încredere în acest dispozitiv pentru 7 zile",
+            // Romanian "de" goes by the last two digits: 101 zile, 120 de zile
+            "ro | expiry.monthsLeft       | 101 | 101 luni",
+            "ro | expiry.expiredMonthsAgo | 112 | Expirat de 112 luni",
+            "ro | expiry.expiredMonthsAgo | 120 | Expirat de 120 de luni",
+            "ro | twofa.trustDevice       | 101 | Ai încredere în acest dispozitiv pentru 101 zile",
+            "ro | twofa.trustDevice       | 365 | Ai încredere în acest dispozitiv pentru 365 de zile"})
     void daysAndMonthsUseTheRightPluralForm(String language, String key, long number, String expected) {
         assertThat(text(language, key, number)).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "en | 0   | no vehicles",
+            "en | 1   | 1 vehicle",
+            "en | 101 | 101 vehicles",
+            "ro | 0   | niciun vehicul",
+            "ro | 1   | un vehicul",
+            "ro | 2   | 2 vehicule",
+            "ro | 19  | 19 vehicule",
+            "ro | 20  | 20 de vehicule",
+            "ro | 100 | 100 de vehicule",
+            "ro | 101 | 101 vehicule",
+            "ro | 119 | 119 vehicule",
+            "ro | 120 | 120 de vehicule",
+            "hu | 101 | 101 jármű"})
+    void theVehicleCountUsesTheRightPluralForm(String language, long count, String expected) {
+        assertThat(text(language, "entries.count", count)).isEqualTo(expected);
     }
 
     @Test
