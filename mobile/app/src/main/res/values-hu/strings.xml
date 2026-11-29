@@ -84,7 +84,7 @@
         <item quantity="other">%d emlékeztető küldése?</item>
     </plurals>
     <string name="sheet_more">+ további %d</string>
-    <string name="sheet_info_real">Minden járműhöz megnyílik az SMS-alkalmazás. A járművek a visszatérés után lesznek megjelölve.</string>
+    <string name="sheet_info_real">Minden járműhöz sorban megnyílik az SMS-alkalmazás. Az utolsó jármű után mindegyik értesítettként lesz megjelölve, akkor is, ha egy SMS-t nem küld el az SMS-alkalmazásban.</string>
     <string name="sheet_info_test">Teszt mód: nem megy ki SMS, és egy jármű sem lesz értesítettként megjelölve.</string>
     <string name="settings_new_design">Új dizájn</string>
     <string name="settings_new_design_hint">Kikapcsolva = az alkalmazás régi megjelenése</string>

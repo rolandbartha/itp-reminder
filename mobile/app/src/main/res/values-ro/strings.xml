@@ -88,7 +88,7 @@
         <item quantity="other">Trimiteți %d de reamintiri?</item>
     </plurals>
     <string name="sheet_more">+ încă %d</string>
-    <string name="sheet_info_real">Se deschide aplicația de SMS pentru fiecare vehicul. Vehiculele se marchează după ce reveniți.</string>
+    <string name="sheet_info_real">Se deschide aplicația de SMS pentru fiecare vehicul, pe rând. După ultimul vehicul, toate vehiculele se marchează ca reamintite, chiar dacă anulați un SMS în aplicația de SMS.</string>
     <string name="sheet_info_test">Mod test: nu se trimite niciun SMS și niciun vehicul nu se marchează ca reamintit.</string>
     <string name="settings_new_design">Design nou</string>
     <string name="settings_new_design_hint">Oprit = aspectul vechi al aplicației</string>

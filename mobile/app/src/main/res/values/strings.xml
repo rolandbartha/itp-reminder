@@ -92,7 +92,7 @@
         <item quantity="other">Send %d reminders?</item>
     </plurals>
     <string name="sheet_more">+ %d more</string>
-    <string name="sheet_info_real">The SMS app opens for each vehicle. The vehicles are marked after you come back.</string>
+    <string name="sheet_info_real">The SMS app opens for each vehicle, one at a time. After the last vehicle, all of them are marked as reminded, also if you cancel an SMS in the SMS app.</string>
     <string name="sheet_info_test">Test mode: no SMS is sent and no vehicle is marked as reminded.</string>
     <string name="settings_new_design">New design</string>
     <string name="settings_new_design_hint">Off = the classic look of the app</string>
