@@ -5,11 +5,13 @@
  * own CSS variables, so its components (tables, buttons, forms, menus) follow the palette.
  */
 
-/* ---------- Palette ---------- */
+/* ---------- Tokens: sizes and colours ---------- */
 
 .ui-clarity {
     /* Sizes. Every size in this file comes from these tokens, so a change is made in one place.
-       The spacing scale serves gaps, paddings and margins (rem, so it follows the browser's text size). */
+       In --c-text-N and --c-space-N, N is the size in px at the default text size (1rem = 16px).
+       These two scales use rem, so text and spacing follow the text size that the user sets in
+       the browser. */
     --c-radius-xs: 6px;
     --c-radius-sm: 8px;
     --c-radius: 10px;
@@ -17,13 +19,13 @@
     --c-radius-xl: 14px;
     --c-radius-pill: 999px;
 
-    --c-text-xs: 0.75rem;
-    --c-text-sm: 0.8125rem;
-    --c-text-md: 0.875rem;
-    --c-text-base: 0.9375rem;
-    --c-text-lg: 1rem;
-    --c-text-title: 1.75rem;
-    --c-text-display: 2rem;
+    --c-text-12: 0.75rem;
+    --c-text-13: 0.8125rem;
+    --c-text-14: 0.875rem;
+    --c-text-15: 0.9375rem;
+    --c-text-16: 1rem;
+    --c-text-28: 1.75rem;
+    --c-text-32: 2rem;
     --c-weight-medium: 500;
     --c-weight-semibold: 600;
     --c-weight-bold: 700;
@@ -32,25 +34,28 @@
     --c-tracking-wide: 0.02em;
     --c-tracking-caps: 0.04em;
 
-    --c-space-3xs: 0.125rem;
-    --c-space-2xs: 0.25rem;
-    --c-space-xs: 0.375rem;
-    --c-space-sm: 0.5rem;
-    --c-space-ms: 0.625rem;
-    --c-space-md: 0.75rem;
-    --c-space-ml: 0.875rem;
-    --c-space-lg: 1rem;
-    --c-space-xl: 1.25rem;
-    --c-space-2xl: 1.5rem;
-    --c-space-3xl: 2rem;
-    --c-space-4xl: 3rem;
+    --c-space-2: 0.125rem;
+    --c-space-4: 0.25rem;
+    --c-space-6: 0.375rem;
+    --c-space-8: 0.5rem;
+    --c-space-10: 0.625rem;
+    --c-space-12: 0.75rem;
+    --c-space-14: 0.875rem;
+    --c-space-16: 1rem;
+    --c-space-20: 1.25rem;
+    --c-space-24: 1.5rem;
+    --c-space-32: 2rem;
+    --c-space-48: 3rem;
 
     --c-control-height: 40px;
     --c-search-width: 260px;
     --c-search-min-width: 220px;
     --c-header-height: 64px;
-    --c-icon-size: 32px;
+    /* The logo box and the user's initials. rem, so the letters in them always fit. */
+    --c-icon-size: 2rem;
     --c-line-width: 1px;
+    /* --c-line and --c-focus-ring take their colour here, on body. A part of the page that sets its
+       own --c-border or --c-accent-rgb must also set these two again. */
     --c-line: var(--c-line-width) solid var(--c-border);
     --c-focus-width: 0.2rem;
     --c-focus-ring: 0 0 0 var(--c-focus-width) rgba(var(--c-accent-rgb), 0.25);
@@ -123,25 +128,25 @@
 /* ---------- Page ---------- */
 
 .ui-clarity main {
-    padding: var(--c-space-xl) var(--c-space-2xs);
+    padding: var(--c-space-20) var(--c-space-4);
 }
 
 /* Breakpoints stay literal: custom properties do not work in media queries. */
 @media (min-width: 768px) {
     .ui-clarity main {
-        padding: var(--c-space-3xl) var(--c-space-sm);
+        padding: var(--c-space-32) var(--c-space-8);
     }
 }
 
 .ui-clarity main h2.h4,
 .ui-clarity .page-title {
-    font-size: var(--c-text-title);
+    font-size: var(--c-text-28);
     font-weight: var(--c-weight-bold);
     letter-spacing: var(--c-tracking-tight);
 }
 
 .ui-clarity .display-4 {
-    font-size: var(--c-text-display);
+    font-size: var(--c-text-32);
     font-weight: var(--c-weight-bold);
 }
 
@@ -165,15 +170,15 @@
 
 .ui-clarity .clarity-header .navbar {
     min-height: var(--c-header-height);
-    --bs-navbar-padding-y: var(--c-space-sm);
+    --bs-navbar-padding-y: var(--c-space-8);
 }
 
 .ui-clarity .clarity-brand {
     display: inline-flex;
     align-items: center;
-    gap: var(--c-space-ms);
+    gap: var(--c-space-10);
     font-weight: var(--c-weight-bold);
-    font-size: var(--c-text-lg);
+    font-size: var(--c-text-16);
     color: var(--c-text);
     text-decoration: none;
 }
@@ -187,15 +192,15 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--c-text-xs);
+    font-size: var(--c-text-12);
     font-weight: var(--c-weight-bold);
 }
 
 .ui-clarity .clarity-header .nav-link {
     color: var(--c-muted);
-    font-size: var(--c-text-md);
+    font-size: var(--c-text-14);
     font-weight: var(--c-weight-medium);
-    padding: var(--c-space-sm) var(--c-space-ml);
+    padding: var(--c-space-8) var(--c-space-14);
     border-radius: var(--c-radius-sm);
 }
 
@@ -213,12 +218,12 @@
 
 .ui-clarity .clarity-user {
     color: var(--c-text);
-    font-size: var(--c-text-md);
+    font-size: var(--c-text-14);
     font-weight: var(--c-weight-medium);
     text-decoration: none;
     display: inline-flex;
     align-items: center;
-    gap: var(--c-space-sm);
+    gap: var(--c-space-8);
 }
 
 .ui-clarity .clarity-avatar {
@@ -229,29 +234,29 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    font-size: var(--c-text-sm);
+    font-size: var(--c-text-13);
     font-weight: var(--c-weight-bold);
 }
 
 /* Phones and tablets: the menu opens below the header. */
 @media (max-width: 991.98px) {
     .ui-clarity .clarity-header .navbar-collapse {
-        padding: var(--c-space-sm) 0 var(--c-space-md);
+        padding: var(--c-space-8) 0 var(--c-space-12);
     }
 
     .ui-clarity .clarity-header .clarity-account {
         border-top: var(--c-line);
-        margin-top: var(--c-space-sm);
-        padding-top: var(--c-space-md);
+        margin-top: var(--c-space-8);
+        padding-top: var(--c-space-12);
     }
 }
 
 .ui-clarity .clarity-footer {
     background: var(--c-surface);
     border-top: var(--c-line);
-    padding: var(--c-space-lg) 0;
-    margin-top: var(--c-space-4xl);
-    font-size: var(--c-text-md);
+    padding: var(--c-space-16) 0;
+    margin-top: var(--c-space-48);
+    font-size: var(--c-text-14);
 }
 
 /* ---------- Buttons ---------- */
@@ -330,7 +335,7 @@
     --bs-card-bg: var(--c-surface);
     --bs-card-border-color: var(--c-border);
     --bs-card-border-radius: var(--c-radius-lg);
-    --bs-card-inner-border-radius: calc(var(--c-radius-lg) - 1px);
+    --bs-card-inner-border-radius: calc(var(--c-radius-lg) - var(--c-line-width));
 }
 
 .ui-clarity .shadow,
@@ -350,8 +355,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--c-space-sm);
-    padding: var(--c-space-lg) var(--c-space-xl);
+    gap: var(--c-space-8);
+    padding: var(--c-space-16) var(--c-space-20);
     border-bottom: var(--c-line);
 }
 
@@ -374,11 +379,11 @@
     --bs-table-striped-color: var(--c-text);
     --bs-table-hover-bg: var(--c-surface2);
     --bs-table-hover-color: var(--c-text);
-    font-size: var(--c-text-base);
+    font-size: var(--c-text-15);
 }
 
 .ui-clarity .table > :not(caption) > * > * {
-    padding: var(--c-space-md);
+    padding: var(--c-space-12);
     border-width: 0 0 var(--c-line-width);
 }
 
@@ -399,7 +404,7 @@
 }
 
 .ui-clarity .table > thead th {
-    font-size: var(--c-text-xs);
+    font-size: var(--c-text-12);
     font-weight: var(--c-weight-semibold);
     letter-spacing: var(--c-tracking-caps);
     text-transform: uppercase;
@@ -418,7 +423,7 @@
     background: var(--c-surface);
     border: var(--c-line);
     border-radius: var(--c-radius-lg);
-    margin-bottom: var(--c-space-lg);
+    margin-bottom: var(--c-space-16);
 }
 
 .ui-clarity .table-responsive > .table,
@@ -435,7 +440,7 @@
 /* ---------- Badges and the days-left pill ---------- */
 
 .ui-clarity .badge {
-    font-size: var(--c-text-sm);
+    font-size: var(--c-text-13);
     font-weight: var(--c-weight-semibold);
     border-radius: var(--c-radius-pill);
     padding: var(--c-badge-padding);
@@ -453,10 +458,10 @@
 
 .ui-clarity .days-pill {
     display: inline-block;
-    font-size: var(--c-text-sm);
+    font-size: var(--c-text-13);
     font-weight: var(--c-weight-semibold);
     border-radius: var(--c-radius-pill);
-    padding: var(--c-space-2xs) var(--c-space-ms);
+    padding: var(--c-space-4) var(--c-space-10);
     white-space: nowrap;
 }
 
@@ -473,13 +478,13 @@
 .ui-clarity .kpi-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: var(--c-space-md);
+    gap: var(--c-space-12);
 }
 
 @media (min-width: 992px) {
     .ui-clarity .kpi-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
-        gap: var(--c-space-lg);
+        gap: var(--c-space-16);
     }
 }
 
@@ -487,15 +492,15 @@
     background: var(--c-surface);
     border: var(--c-line);
     border-radius: var(--c-radius-lg);
-    padding: var(--c-space-lg) var(--c-space-xl);
+    padding: var(--c-space-16) var(--c-space-20);
     display: flex;
     flex-direction: column;
-    gap: var(--c-space-2xs);
+    gap: var(--c-space-4);
 }
 
-.ui-clarity .kpi-label { font-size: var(--c-text-sm); font-weight: 500; color: var(--c-muted); }
-.ui-clarity .kpi-value { font-size: var(--c-text-display); font-weight: 700; line-height: var(--c-leading-tight); }
-.ui-clarity .kpi-hint { font-size: var(--c-text-xs); color: var(--c-muted); }
+.ui-clarity .kpi-label { font-size: var(--c-text-13); font-weight: var(--c-weight-medium); color: var(--c-muted); }
+.ui-clarity .kpi-value { font-size: var(--c-text-32); font-weight: var(--c-weight-bold); line-height: var(--c-leading-tight); }
+.ui-clarity .kpi-hint { font-size: var(--c-text-12); color: var(--c-muted); }
 .ui-clarity .kpi-accent .kpi-value { color: var(--c-accent); }
 .ui-clarity .kpi-warn .kpi-value { color: var(--c-warn); }
 .ui-clarity .kpi-danger .kpi-value { color: var(--c-danger); }
@@ -504,7 +509,7 @@
 
 .ui-clarity .form-label,
 .ui-clarity legend.form-label {
-    font-size: var(--c-text-md);
+    font-size: var(--c-text-14);
     font-weight: var(--c-weight-semibold);
 }
 
@@ -557,16 +562,16 @@
     background: var(--c-surface);
     border-color: var(--c-border);
     border-radius: var(--c-radius-lg);
-    padding: var(--c-space-sm);
+    padding: var(--c-space-8);
 }
 
 /* "6 months / 1 year / 2 years / 3 years" become one segmented control. */
 .ui-clarity .duration-presets {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--c-space-3xs);
+    gap: var(--c-space-2);
     padding: var(--c-segment-padding);
-    margin-bottom: var(--c-space-lg);
+    margin-bottom: var(--c-space-16);
     background: var(--c-surface2);
     border-radius: var(--c-radius);
 }
@@ -586,9 +591,9 @@
     --bs-btn-active-bg: var(--c-surface);
     --bs-btn-active-color: var(--c-text);
     --bs-btn-active-border-color: transparent;
-    --bs-btn-font-size: var(--c-text-sm);
+    --bs-btn-font-size: var(--c-text-13);
     --bs-btn-padding-y: var(--c-preset-padding-y);
-    --bs-btn-padding-x: var(--c-space-2xs);
+    --bs-btn-padding-x: var(--c-space-4);
     width: 100%;
 }
 
@@ -609,7 +614,7 @@
     --bs-dropdown-link-hover-bg: var(--c-surface2);
     --bs-dropdown-link-active-color: var(--c-accent-ink);
     --bs-dropdown-link-active-bg: var(--c-accent-soft);
-    --bs-dropdown-font-size: var(--c-text-md);
+    --bs-dropdown-font-size: var(--c-text-14);
 }
 
 .ui-clarity .pagination {
@@ -630,9 +635,9 @@
 }
 
 .ui-clarity .pagination-lg {
-    --bs-pagination-padding-x: var(--c-space-ml);
-    --bs-pagination-padding-y: var(--c-space-xs);
-    --bs-pagination-font-size: var(--c-text-md);
+    --bs-pagination-padding-x: var(--c-space-14);
+    --bs-pagination-padding-y: var(--c-space-6);
+    --bs-pagination-font-size: var(--c-text-14);
 }
 
 /* ---------- List pages: search box, status chips, selection bar, table footer ---------- */
@@ -640,12 +645,12 @@
 .ui-clarity .clarity-search {
     display: flex;
     align-items: center;
-    gap: var(--c-space-sm);
+    gap: var(--c-space-8);
     flex: 0 1 var(--c-search-width);
     min-width: min(var(--c-search-min-width), 100%);
     height: var(--c-control-height);
     margin: 0;
-    padding: 0 var(--c-space-md);
+    padding: 0 var(--c-space-12);
     background: var(--c-surface);
     border: var(--c-line);
     border-radius: var(--c-radius);
@@ -663,13 +668,13 @@
     outline: 0;
     background: transparent;
     color: var(--c-text);
-    font-size: var(--c-text-md);
+    font-size: var(--c-text-14);
 }
 
 .ui-clarity .clarity-chips {
     display: inline-flex;
     flex-wrap: wrap;
-    gap: var(--c-space-3xs);
+    gap: var(--c-space-2);
     padding: var(--c-segment-padding);
     background: var(--c-surface2);
     border-radius: var(--c-radius);
@@ -678,11 +683,11 @@
 .ui-clarity .chip {
     display: inline-flex;
     align-items: center;
-    gap: var(--c-space-xs);
-    padding: var(--c-chip-padding-y) var(--c-space-md);
+    gap: var(--c-space-6);
+    padding: var(--c-chip-padding-y) var(--c-space-12);
     border-radius: var(--c-radius-sm);
     color: var(--c-muted);
-    font-size: var(--c-text-sm);
+    font-size: var(--c-text-13);
     font-weight: var(--c-weight-medium);
     text-decoration: none;
 }
@@ -707,12 +712,12 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--c-space-lg);
-    padding: var(--c-space-sm) var(--c-space-ml);
+    gap: var(--c-space-16);
+    padding: var(--c-space-8) var(--c-space-14);
     border-radius: var(--c-radius);
     background: var(--c-accent-soft);
     color: var(--c-accent-ink);
-    font-size: var(--c-text-md);
+    font-size: var(--c-text-14);
 }
 
 /* display: flex above would show the bar even with the hidden attribute. */
@@ -724,7 +729,7 @@
 .ui-clarity .clarity-bulk .btn-link {
     --bs-btn-color: var(--c-accent-ink);
     --bs-btn-hover-color: var(--c-accent-ink);
-    font-size: var(--c-text-md);
+    font-size: var(--c-text-14);
     font-weight: var(--c-weight-semibold);
 }
 
@@ -735,7 +740,7 @@
 .ui-clarity .sort-link {
     display: inline-flex;
     align-items: center;
-    gap: var(--c-space-2xs);
+    gap: var(--c-space-4);
     color: inherit;
     text-decoration: none;
 }
@@ -752,7 +757,7 @@
     --bs-btn-hover-border-color: transparent;
     --bs-btn-active-bg: var(--c-surface2);
     --bs-btn-active-border-color: transparent;
-    --bs-btn-padding-x: var(--c-space-xs);
+    --bs-btn-padding-x: var(--c-space-6);
 }
 
 .ui-clarity .clarity-table-foot {
@@ -760,11 +765,11 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: var(--c-space-sm);
-    padding: var(--c-space-md) var(--c-space-lg);
+    gap: var(--c-space-8);
+    padding: var(--c-space-12) var(--c-space-16);
     border-top: var(--c-line);
     color: var(--c-muted);
-    font-size: var(--c-text-sm);
+    font-size: var(--c-text-13);
 }
 
 .ui-clarity .badge.bg-secondary {
@@ -778,14 +783,14 @@
     background: var(--c-surface);
     border: var(--c-line);
     border-radius: var(--c-radius-lg);
-    padding: var(--c-space-2xl);
+    padding: var(--c-space-24);
 }
 
 @media (min-width: 768px) {
     .ui-clarity .form-grid {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: var(--c-space-lg);
+        column-gap: var(--c-space-16);
         align-items: start;
     }
 
@@ -797,13 +802,13 @@
 .ui-clarity .clarity-hint {
     display: flex;
     align-items: center;
-    gap: var(--c-space-ms);
-    margin-bottom: var(--c-space-lg);
-    padding: var(--c-space-ms) var(--c-space-ml);
+    gap: var(--c-space-10);
+    margin-bottom: var(--c-space-16);
+    padding: var(--c-space-10) var(--c-space-14);
     border-radius: var(--c-radius);
     background: var(--c-warn-soft);
     color: var(--c-warn);
-    font-size: var(--c-text-md);
+    font-size: var(--c-text-14);
     font-weight: var(--c-weight-medium);
 }
 
@@ -815,27 +820,27 @@
 }
 
 .ui-clarity .auth-card {
-    margin-top: var(--c-space-lg);
-    padding: var(--c-space-3xl);
+    margin-top: var(--c-space-16);
+    padding: var(--c-space-32);
     background: var(--c-surface);
     border: var(--c-line);
     border-radius: var(--c-radius-xl);
 }
 
 .ui-clarity .settings-field + .settings-field {
-    margin-top: var(--c-space-lg);
+    margin-top: var(--c-space-16);
 }
 
 .ui-clarity .device-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--c-space-md);
-    padding: var(--c-space-ms) var(--c-space-md);
+    gap: var(--c-space-12);
+    padding: var(--c-space-10) var(--c-space-12);
     border: var(--c-line);
     border-radius: var(--c-radius);
 }
 
 .ui-clarity .device-row + .device-row {
-    margin-top: var(--c-space-sm);
+    margin-top: var(--c-space-8);
 }
