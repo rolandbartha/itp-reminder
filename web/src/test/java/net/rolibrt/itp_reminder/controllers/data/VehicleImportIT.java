@@ -32,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
@@ -168,6 +169,22 @@ class VehicleImportIT extends IntegrationTest {
         // Without the Reminded column the vehicle stays reminded, so it is not due again (no second SMS)
         assertThat(stored("BH 12 KLM")).extracting(DataEntry::getPhone, DataEntry::isReminded, DataEntry::getDetails)
                 .containsExactly("+40711111111", true, "Dacia Logan");
+    }
+
+    @Test
+    void anOldExportDoesNotMakeVehiclesDueThatThePhoneAppRemindedSince() throws Exception {
+        DataEntry vehicle = data.entry("BH 12 KLM", INSPECTED, 12, false);
+        byte[] mondayExport = mvc.perform(post("/entries/export-all").with(loggedInAs(moderator)).with(csrf()))
+                .andReturn().getResponse().getContentAsByteArray();
+        // Tuesday: the phone app reminds the customer
+        mvc.perform(post("/api/update").header("X-API-KEY", "your-secret-api-key")
+                        .contentType("application/json").content("{\"ids\":[" + vehicle.getId() + "]}"))
+                .andExpect(status().isOk());
+
+        // Wednesday: the Monday export (Reminded = FALSE) is imported again
+        upload(mondayExport).andExpect(redirectedUrl("/entries"));
+
+        assertThat(stored("BH 12 KLM").isReminded()).isTrue();
     }
 
     @Test

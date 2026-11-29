@@ -8,7 +8,8 @@ import java.util.Set;
  *
  * @param rows           the rows that could be read
  * @param problems       the cells that could not be read, a missing column, or a file that is not Excel
- * @param missingColumns the required columns that the file does not have
+ * @param missingColumns the required columns that the file does not have with their exact name; the rows
+ *                       are not checked for them, as the file has one problem for each
  */
 record VehicleSheet(List<SheetRow> rows, List<ImportProblem> problems, Set<String> missingColumns) {
 

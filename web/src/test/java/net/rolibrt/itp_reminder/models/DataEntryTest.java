@@ -126,9 +126,35 @@ class DataEntryTest {
         assertThat(entry.isReminded()).isTrue();
     }
 
+    @Test
+    void anImportWithFalseDoesNotClearAStoredTrue() {
+        // An export made before the phone app sent its SMS still says FALSE
+        DataEntry entry = importedOn(LocalDate.of(2025, 12, 2));
+        entry.setReminded(true);
+        DataEntryCSV row = importRow(null);
+        row.setReminded(false);
+
+        entry.importCSV(row);
+
+        assertThat(entry.isReminded()).isTrue();
+    }
+
+    @Test
+    void aNewVehicleTakesTrueFromTheFile() {
+        // For example a backup file imported into an empty database
+        DataEntry entry = new DataEntry();
+        DataEntryCSV row = importRow(null);
+        row.setReminded(true);
+
+        entry.importCSV(row);
+
+        assertThat(entry.isReminded()).isTrue();
+    }
+
     /** A stored vehicle with this inspection date (importRow uses 2 Dec 2025). */
     private static DataEntry importedOn(LocalDate date) {
         DataEntry entry = new DataEntry();
+        entry.setId(7L);
         entry.setTag("BH 12 KLM");
         entry.setDate(date);
         entry.setDuration(12);

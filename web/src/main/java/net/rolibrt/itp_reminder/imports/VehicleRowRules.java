@@ -9,6 +9,7 @@ import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -92,7 +93,7 @@ final class VehicleRowRules {
                 return null;
             }
             String text = raw.strip();
-            if (EXCEL_ERRORS.contains(text.toUpperCase())) {
+            if (EXCEL_ERRORS.contains(text.toUpperCase(Locale.ROOT))) {
                 problem("import.problem.excelError", column, text);
                 return null;
             }

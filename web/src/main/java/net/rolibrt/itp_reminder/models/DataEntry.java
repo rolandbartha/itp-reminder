@@ -11,6 +11,7 @@ import org.hibernate.annotations.Formula;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Objects;
 
 @Entity
 @Getter
@@ -100,10 +101,13 @@ public class DataEntry {
         LocalDate previousDate = date;
         date = csv.getDate();
         duration = csv.getDuration();
-        if (csv.getReminded() != null) { // an empty cell or a file without the column keeps the flag
-            setReminded(csv.getReminded());
+        // A file can mark a vehicle as reminded, but FALSE never clears a stored TRUE: an export made
+        // before the phone app sent its SMS would make those vehicles due again (a second SMS). An empty
+        // cell or a file without the column keeps the flag. The edit form can clear it.
+        if (Boolean.TRUE.equals(csv.getReminded())) {
+            setReminded(true);
         }
-        if (previousDate != null && !previousDate.equals(date)) {
+        if (id != null && !Objects.equals(previousDate, date)) {
             // A new inspection date starts a new reminder cycle, as on the Add form
             setReminded(false);
         }

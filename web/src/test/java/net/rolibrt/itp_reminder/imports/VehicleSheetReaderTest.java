@@ -96,8 +96,9 @@ class VehicleSheetReaderTest {
                 .containsExactly(tuple("import.problem.misspelledColumn", List.of("ID", "Id")),
                         tuple("import.problem.misspelledColumn", List.of("duration", "Duration")),
                         tuple("import.problem.misspelledColumn", List.of("reminded", "Reminded")));
-        // Duration is reported once, as misspelled, not also as missing
-        assertThat(sheet.missingColumns()).isEmpty();
+        // Duration is reported once, as misspelled: not also as missing, and not as empty in every row
+        assertThat(sheet.missingColumns()).containsExactly("Duration");
+        assertThat(VehicleRowRules.check(sheet.rows(), sheet.missingColumns()).problems()).isEmpty();
     }
 
     @Test
@@ -152,11 +153,12 @@ class VehicleSheetReaderTest {
     }
 
     @Test
-    void theOldXlsFormatIsRead() {
+    void theOldXlsFormatIsRefusedAsThePageAsksForXlsx() {
+        // The library reads an error value in an .xls file (#N/A) as TRUE, so such files are not read at all
         VehicleSheet sheet = read(xls(EXPORT_HEADER, row(null, "+40744123456", "BH 12 KLM", "2025-12-02", 12, null, true, null)));
 
-        assertThat(sheet.problems()).isEmpty();
-        assertThat(sheet.rows()).extracting(SheetRow::plate, row -> row.cells().getReminded()).containsExactly(tuple("BH 12 KLM", "true"));
+        assertThat(sheet.rows()).isEmpty();
+        assertThat(sheet.problems()).extracting(ImportProblem::messageKey).containsExactly("import.problem.notExcel");
     }
 
     @Test
@@ -172,8 +174,9 @@ class VehicleSheetReaderTest {
         List<ImportProblem> problems = new ArrayList<>(sheet.problems());
         problems.addAll(VehicleRowRules.check(sheet.rows(), sheet.missingColumns()).problems());
 
-        // Whatever the library makes of the cell, the user gets a problem, never an error page
-        assertThat(problems).isNotEmpty();
+        // The user gets a problem with the row, never an error page
+        assertThat(problems).extracting(ImportProblem::row, ImportProblem::messageKey)
+                .containsExactly(tuple(2, "import.problem.unreadableSheet"));
     }
 
     @ParameterizedTest

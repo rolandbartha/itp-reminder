@@ -35,7 +35,6 @@ final class VehicleSheetReader {
 
     private static final int SIGNATURE_LENGTH = 4;
     private static final byte[] ZIP = {0x50, 0x4B, 0x03, 0x04};
-    private static final byte[] OLE2 = {(byte) 0xD0, (byte) 0xCF, 0x11, (byte) 0xE0};
 
     private VehicleSheetReader() {
     }
@@ -52,19 +51,23 @@ final class VehicleSheetReader {
             if (!listener.headerRead) {
                 return VehicleSheet.unreadable(ImportProblem.ofFile("import.problem.notExcel"));
             }
-            // A cell type the library does not know (an ISO date cell, ...): a message instead of an error page
-            logger.warn("Import: the sheet could not be read to the end", failure);
-            listener.problems.add(ImportProblem.ofFile("import.problem.unreadableSheet"));
+            // A cell type the library does not know (an ISO date cell, ...): a message instead of an error
+            // page. Logged as an error: it can also be a fault in this code.
+            logger.error("Import: the sheet could not be read after row {}", listener.lastRow, failure);
+            listener.problems.add(new ImportProblem(listener.lastRow + 1, null, "import.problem.unreadableSheet"));
         }
         return new VehicleSheet(listener.rows, listener.problems, listener.missingColumns);
     }
 
-    /** .xlsx files are ZIP archives and old .xls files OLE2 documents; the library would read any other file as CSV. */
+    /**
+     * .xlsx files are ZIP archives; the library would read any other file as CSV. Old .xls files are
+     * refused too, as the page asks for .xlsx: the library reads an error value there (#N/A) as TRUE.
+     */
     private static boolean looksLikeExcel(BufferedInputStream in) throws IOException {
         in.mark(SIGNATURE_LENGTH);
         byte[] start = in.readNBytes(SIGNATURE_LENGTH);
         in.reset();
-        return Arrays.equals(start, ZIP) || Arrays.equals(start, OLE2);
+        return Arrays.equals(start, ZIP);
     }
 
     private static String text(CellData<?> cell) {
@@ -85,6 +88,8 @@ final class VehicleSheetReader {
         private final Map<Integer, String> header = new HashMap<>();
         private boolean headerRead;
         private boolean headerProblemReported;
+        /** The last row read, as Excel shows it (the header is row 1) */
+        private int lastRow = 1;
 
         @Override
         public void invokeHead(Map<Integer, ReadCellData<?>> cells, AnalysisContext context) {
@@ -99,12 +104,15 @@ final class VehicleSheetReader {
                             problems.add(ImportProblem.ofFile("import.problem.misspelledColumn", name, column));
                         });
             }
-            REQUIRED_COLUMNS.stream()
-                    .filter(column -> !header.containsValue(column) && !misspelled.contains(column))
-                    .forEach(column -> {
-                        missingColumns.add(column);
+            for (String column : REQUIRED_COLUMNS) {
+                if (!header.containsValue(column)) {
+                    // A misspelled column is not read either, but it has its own problem already
+                    missingColumns.add(column);
+                    if (!misspelled.contains(column)) {
                         problems.add(ImportProblem.ofFile("import.problem.missingColumn", column));
-                    });
+                    }
+                }
+            }
         }
 
         @Override
@@ -117,7 +125,8 @@ final class VehicleSheetReader {
                 }
                 return;
             }
-            rows.add(new SheetRow(context.readRowHolder().getRowIndex() + 1, cells));
+            lastRow = context.readRowHolder().getRowIndex() + 1;
+            rows.add(new SheetRow(lastRow, cells));
         }
 
         /** A cell that cannot be read as text: a problem with its row and column, then the next row. */
@@ -125,6 +134,10 @@ final class VehicleSheetReader {
         public void onException(Exception exception, AnalysisContext context) throws Exception {
             if (!(exception instanceof ExcelDataConvertException cell)) {
                 throw exception;
+            }
+            lastRow = cell.getRowIndex() + 1;
+            if (!headerRead) {
+                return; // the header is not in row 1, which invoke() reports once
             }
             problems.add(new ImportProblem(cell.getRowIndex() + 1, plateInCurrentRow(context).orElse(null),
                     "import.problem.badCell", text(cell.getCellData()), header.get(cell.getColumnIndex())));
