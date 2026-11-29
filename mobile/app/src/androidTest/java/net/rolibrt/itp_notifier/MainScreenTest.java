@@ -9,6 +9,7 @@ import static androidx.test.espresso.intent.Intents.intended;
 import static androidx.test.espresso.intent.Intents.intending;
 import static androidx.test.espresso.intent.Intents.times;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasData;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.GONE;
@@ -44,6 +45,7 @@ import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.view.View;
 import android.widget.Button;
 
 import androidx.annotation.NonNull;
@@ -52,6 +54,7 @@ import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
+import androidx.test.espresso.Espresso;
 import androidx.test.espresso.intent.Intents;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -748,6 +751,29 @@ public class MainScreenTest {
     }
 
     // --- settings and texts
+
+    @Test
+    public void aDoubleTapOnTheGearOpensSettingsOnce() {
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            // Two taps before Settings covers the screen
+            scenario.onActivity(activity -> {
+                View gear = activity.findViewById(R.id.button_settings);
+                gear.performClick();
+                gear.performClick();
+            });
+            eventually(() -> onView(withId(R.id.btnSaveSettings)).check(matches(isDisplayed())));
+            intended(hasComponent(SettingsActivity.class.getName()), times(1));
+
+            // One Back closes Settings, and the gear works again
+            Espresso.pressBack();
+            waitForText("BH 12 KLM");
+            onView(withId(R.id.button_settings)).perform(click());
+            eventually(() -> onView(withId(R.id.btnSaveSettings)).check(matches(isDisplayed())));
+            intended(hasComponent(SettingsActivity.class.getName()), times(2));
+            Espresso.pressBack();
+            waitForText("BH 12 KLM");
+        }
+    }
 
     @Test
     public void theSettingsSwitchTurnsTheNewDesignOff() {

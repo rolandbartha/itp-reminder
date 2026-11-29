@@ -81,6 +81,7 @@ public class MainActivity extends AppCompatActivity {
     private Button sendAllButton;
     private SwipeRefreshLayout swipeRefreshLayout;
     private ActivityResultLauncher<Intent> settingsLauncher;
+    private boolean settingsOpening; // Settings was started and this screen did not come back yet
     private boolean allSelected = false;
 
     private boolean newDesign;      // the look this screen was created with
@@ -136,10 +137,6 @@ public class MainActivity extends AppCompatActivity {
             fetchData();
             swipeRefreshLayout.setRefreshing(false);
         });
-        findViewById(R.id.button_settings).setOnClickListener(v -> {
-            Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
-            startActivity(intent);
-        });
         sendAllButton.setOnClickListener(v -> {
             if (session.sending) return; // the button is disabled; this also covers a click queued just before
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
@@ -173,8 +170,10 @@ public class MainActivity extends AppCompatActivity {
                 }
         );
         findViewById(R.id.button_settings).setOnClickListener(v -> {
-            Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
-            settingsLauncher.launch(intent);
+            // A second tap before Settings covers this screen (a double tap) must not open it twice
+            if (settingsOpening) return;
+            settingsOpening = true;
+            settingsLauncher.launch(new Intent(MainActivity.this, SettingsActivity.class));
         });
         selectAllButton.setOnClickListener(v -> {
             if (visibleEntries.isEmpty()) return;
@@ -637,6 +636,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onResume() {
         super.onResume();
+        settingsOpening = false; // back on this screen: the gear opens Settings again
         // The look was changed in Settings: rebuild the screen (never in the middle of a send)
         if (!session.sending && newDesign != DisplaySettings.newDesign(this)) {
             recreate();
