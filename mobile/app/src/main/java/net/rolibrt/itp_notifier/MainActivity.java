@@ -156,6 +156,8 @@ public class MainActivity extends AppCompatActivity {
             if (visibleEntries.isEmpty()) return;
             setSelected(!allSelected, true);
         });
+        // Empty state, counts and filter labels also when the first fetch fails
+        refreshVisible();
         fetchData();
     }
 
