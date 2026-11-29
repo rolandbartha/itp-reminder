@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.context.MessageSourceProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.servlet.FlashMap;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
@@ -181,6 +182,11 @@ class TranslatedPagesIT extends IntegrationTest {
     void theMessageSourceUsesTheSettingsOfApplicationProperties() {
         assertThat(messageSource).isInstanceOf(PluralMessageSource.class);
         assertThat(messageSourceProperties.isFallbackToSystemLocale()).isFalse();
+        // The bean itself: on an English JVM the German check below would pass also with the fallback on
+        PluralMessageSource bean = (PluralMessageSource) messageSource;
+        assertThat((Boolean) ReflectionTestUtils.invokeMethod(bean, "isFallbackToSystemLocale")).isFalse();
+        assertThat((String) ReflectionTestUtils.invokeMethod(bean, "getDefaultEncoding")).isEqualTo("UTF-8");
+        assertThat(bean.getBasenameSet()).containsExactly("messages");
         assertThat(messageSource.getMessage("expiry.today", null, Locale.GERMAN)).isEqualTo("Today");
     }
 
