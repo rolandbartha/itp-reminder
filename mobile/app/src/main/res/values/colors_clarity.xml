@@ -20,4 +20,6 @@
     <color name="clarity_test_ink">#FF8A3A00</color>
     <color name="clarity_info">#FF1D47B0</color>
     <color name="clarity_info_soft">#FFE8EEFC</color>
+    <!-- Navigation bar on API 26, which has only light bar icons: black, as in release 1.1 -->
+    <color name="clarity_nav_bar_api26">#FF000000</color>
 </resources>

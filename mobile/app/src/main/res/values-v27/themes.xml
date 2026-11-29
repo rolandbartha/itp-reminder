@@ -1,0 +1,9 @@
+<resources>
+    <!-- The new design from API 27: the navigation bar has the colour of the bottom bar, with dark
+         icons in the light theme and light icons in the dark theme (clarity_light_bars is false in
+         values-night). Without windowLightNavigationBar the icons are white on the white bar. -->
+    <style name="Theme.ITPNotifier.Clarity" parent="Base.Theme.ITPNotifier.Clarity">
+        <item name="android:navigationBarColor">@color/clarity_surface</item>
+        <item name="android:windowLightNavigationBar">@bool/clarity_light_bars</item>
+    </style>
+</resources>

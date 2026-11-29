@@ -13,8 +13,9 @@
     <style name="Theme.ITPNotifier" parent="Base.Theme.ITPNotifier" />
 
     <!-- The new design ("Clarity"). The colours come from colors_clarity.xml, which has a night
-         variant, so this one style serves the light and the dark theme. -->
-    <style name="Theme.ITPNotifier.Clarity" parent="Theme.Material3.DayNight.NoActionBar">
+         variant, so this one style serves the light and the dark theme. Theme.ITPNotifier.Clarity
+         below adds the navigation bar. -->
+    <style name="Base.Theme.ITPNotifier.Clarity" parent="Theme.Material3.DayNight.NoActionBar">
         <item name="android:colorBackground">@color/clarity_bg</item>
         <item name="colorSurface">@color/clarity_surface</item>
         <item name="colorSurfaceContainerLow">@color/clarity_surface</item>
@@ -36,11 +37,16 @@
         <item name="android:textColorPrimary">@color/clarity_text</item>
         <item name="android:textColorSecondary">@color/clarity_muted</item>
         <item name="android:statusBarColor">@color/clarity_bg</item>
-        <item name="android:navigationBarColor">@color/clarity_surface</item>
         <item name="android:windowLightStatusBar">@bool/clarity_light_bars</item>
         <item name="settingsSaveColor">@color/clarity_accent</item>
         <item name="settingsOnSaveColor">@color/clarity_accent_text</item>
         <item name="settingsBackColor">@color/clarity_surface2</item>
         <item name="settingsOnBackColor">@color/clarity_text</item>
+    </style>
+
+    <!-- API 26: the navigation bar icons are always light (windowLightNavigationBar comes with API 27),
+         so the bar stays dark. values-v27/themes.xml has the light bar with dark icons. -->
+    <style name="Theme.ITPNotifier.Clarity" parent="Base.Theme.ITPNotifier.Clarity">
+        <item name="android:navigationBarColor">@color/clarity_nav_bar_api26</item>
     </style>
 </resources>
