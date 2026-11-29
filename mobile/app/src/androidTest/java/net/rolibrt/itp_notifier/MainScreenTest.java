@@ -980,6 +980,34 @@ public class MainScreenTest {
     }
 
     @Test
+    public void aReloadThatIsNotTheEndOfASendKeepsTheSelection() {
+        useRealSms();
+        // A mark of an earlier send waits and the server still fails: every return retries and reloads
+        updateCode = 500;
+        new PendingMarks(context()).add(apiServer(), 9);
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            eventually(() -> assertEquals(1, postCount()));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).perform(click());
+
+            // Back on the screen: the retry fails and loads the list again; the selection stays
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            eventually(() -> assertEquals("the retry", 2, postCount()));
+            SystemClock.sleep(1500); // its answer and the new list
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).check(matches(isChecked()));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 1))));
+
+            // A pull to refresh keeps it too
+            onView(withId(R.id.dataEntryList)).perform(swipeDown());
+            eventually(() -> assertEquals("the retry of the pull to refresh", 3, postCount()));
+            SystemClock.sleep(1500);
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).check(matches(isChecked()));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 1))));
+        }
+    }
+
+    @Test
     public void marksForAnotherServerWaitAndAreNotHiddenThenGoOutOnTheirServer() throws IOException {
         useRealSms();
         // Vehicle 2 of server A got its SMS, but A did not mark it yet

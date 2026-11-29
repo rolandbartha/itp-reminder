@@ -50,6 +50,7 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -225,7 +226,7 @@ public class MainActivity extends AppCompatActivity {
         if (session.sending || session.updateRunning() || !isSmsServiceOn() || pendingMarks.ids(target.server).isEmpty()) {
             return false;
         }
-        postUpdate(target, new ArrayList<>(pendingMarks.ids(target.server)), announceFailure);
+        postUpdate(target, new ArrayList<>(pendingMarks.ids(target.server)), announceFailure, false);
         return true;
     }
 
@@ -396,7 +397,19 @@ public class MainActivity extends AppCompatActivity {
         return ContextCompat.getColor(this, colorRes);
     }
 
+    /** Loads the list again and keeps the user's selection. */
     private void fetchData() {
+        fetchData(true);
+    }
+
+    /**
+     * Loads the list again.
+     *
+     * @param keepSelection false at the end of a send: then no vehicle stays selected. Otherwise the
+     *                      vehicles the user selected stay selected (by id, if they are still in the
+     *                      list of the same server and can get an SMS).
+     */
+    private void fetchData(boolean keepSelection) {
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
         String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
         String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
@@ -422,7 +435,7 @@ public class MainActivity extends AppCompatActivity {
                 // Runs on a background thread
                 Log.e("API_ERROR", "Exception fetching data", e);
                 runOnUiThread(() -> {
-                    setSelected(false, true);
+                    showSelectionState(); // the list stays as it is, with the user's selection
                     Toast.makeText(MainActivity.this, getString(R.string.error_fetch_failed, e.getMessage()),
                             Toast.LENGTH_LONG).show();
                 });
@@ -432,7 +445,7 @@ public class MainActivity extends AppCompatActivity {
             public void onResponse(Call call, Response response) throws IOException {
                 if (!response.isSuccessful()) {
                     runOnUiThread(() -> {
-                        setSelected(false, true);
+                        showSelectionState(); // the list stays as it is, with the user's selection
                         Toast.makeText(MainActivity.this, R.string.error_server, Toast.LENGTH_SHORT).show();
                     });
                     return;
@@ -466,21 +479,28 @@ public class MainActivity extends AppCompatActivity {
                         // The ids of another server are other vehicles.
                         Set<Long> pending = pendingMarks.ids(server);
                         fetched.removeIf(entry -> pending.contains(entry.getId()));
+                        // The user's selection stays, except at the end of a send and when the list
+                        // comes from another server (the same id is another vehicle there)
+                        Set<Long> kept = new HashSet<>();
+                        if (keepSelection && server.equals(listServer)) {
+                            for (DataEntry entry : dataEntryList) {
+                                if (entry.isSelected()) kept.add(entry.getId());
+                            }
+                        }
                         dataEntryList.clear();
                         dataEntryList.addAll(fetched);
                         listServer = server;
                         refreshVisible();
-                        setSelected(false, true);
-                        if (listIsFromTheSendServer()) {
-                            // The list only shows what the send will still do: its vehicles that the
-                            // user did not take out are checked (for example after a recreate). The
-                            // send uses its own copies. The list of another server shows none.
-                            for (DataEntry entry : visibleEntries) {
-                                if (session.willSend(entry.getId())) entry.setSelected(true);
-                            }
-                            adapter.notifyDataSetChanged();
-                            showSelectionState();
+                        // During a send the list also shows what the send will still do: its vehicles
+                        // that the user did not take out (for example after a recreate). The send uses
+                        // its own copies; the list of another server shows none of them.
+                        boolean sendServer = listIsFromTheSendServer();
+                        for (DataEntry entry : visibleEntries) {
+                            entry.setSelected(Utils.hasPhone(entry.getPhone()) && (kept.contains(entry.getId())
+                                    || sendServer && session.willSend(entry.getId())));
                         }
+                        adapter.notifyDataSetChanged();
+                        showSelectionState();
                     });
                 } catch (JSONException e) {
                     Log.e("TEST", "Parse error", e);
@@ -549,7 +569,7 @@ public class MainActivity extends AppCompatActivity {
         }
         // The server of the send, with its address, header name and key from the start of the send,
         // also when Settings changed meanwhile
-        postUpdate(target, handed, true);
+        postUpdate(target, handed, true, true);
     }
 
     /**
@@ -559,8 +579,10 @@ public class MainActivity extends AppCompatActivity {
      *
      * @param target the server the vehicles belong to, with its address, header name and API key
      * @param announceFailure whether a failed request shows a message
+     * @param endOfSend whether this is the update at the end of a send: the reload then clears the
+     *                  selection; any other reload keeps it
      */
-    private void postUpdate(UpdateTarget target, List<Long> ids, boolean announceFailure) {
+    private void postUpdate(UpdateTarget target, List<Long> ids, boolean announceFailure, boolean endOfSend) {
         String server = target.server;
         JSONObject jsonBody = new JSONObject();
         try {
@@ -593,7 +615,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onFailure(Call call, IOException e) {
                 Log.e("SMSUpdate", "Failed to send update", e);
-                runOnUiThread(() -> updateDone(server, ids, false, announceFailure));
+                runOnUiThread(() -> updateDone(server, ids, false, announceFailure, endOfSend));
             }
 
             @Override
@@ -605,20 +627,21 @@ public class MainActivity extends AppCompatActivity {
                     Log.e("SMSUpdate", "Server error: " + response.code());
                 }
                 response.close();
-                runOnUiThread(() -> updateDone(server, ids, marked, announceFailure));
+                runOnUiThread(() -> updateDone(server, ids, marked, announceFailure, endOfSend));
             }
         });
     }
 
     /** The answer to POST /update, on the UI thread (PendingMarks changes only there). */
-    private void updateDone(String server, List<Long> ids, boolean marked, boolean announceFailure) {
+    private void updateDone(String server, List<Long> ids, boolean marked, boolean announceFailure,
+                            boolean endOfSend) {
         session.updateEnded();
         if (marked) {
             pendingMarks.remove(server, ids);
         } else if (announceFailure) {
             Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
         }
-        fetchData();
+        fetchData(!endOfSend);
     }
 
     private void sendNextSms() {
