@@ -52,14 +52,14 @@ class MessageFormatsTest {
     }
 
     @Test
-    void theHomeSubtitleShowsTheDateAndTheReminderWindow() {
-        assertThat(text("en", "home.subtitle", "Sunday, 29 November 2026", 10))
-                .isEqualTo("Sunday, 29 November 2026 · reminder window: 10 days");
-        assertThat(text("ro", "home.subtitle", "duminică, 29 noiembrie 2026", 1))
-                .isEqualTo("duminică, 29 noiembrie 2026 · fereastra de reamintire: o zi");
-        assertThat(text("ro", "home.subtitle", "x", 30)).endsWith("30 de zile");
-        assertThat(text("hu", "home.subtitle", "2026. november 29., vasárnap", 10))
-                .isEqualTo("2026. november 29., vasárnap · emlékeztetési időszak: 10 nap");
+    void theHomeSubtitleShowsTheDateAndTheLastDayOfTheReminderWindow() {
+        // The last day is the date, not a number of days: a number hid that the window is reminder_days + 1
+        assertThat(text("en", "home.subtitle", "Sunday, 29 November 2026", "10 Dec 2026"))
+                .isEqualTo("Sunday, 29 November 2026 · reminder window: until 10 Dec 2026");
+        assertThat(text("ro", "home.subtitle", "duminică, 29 noiembrie 2026", "10 dec. 2026"))
+                .isEqualTo("duminică, 29 noiembrie 2026 · fereastra de reamintire: până la 10 dec. 2026");
+        assertThat(text("hu", "home.subtitle", "2026. november 29., vasárnap", "2026. dec. 10."))
+                .isEqualTo("2026. november 29., vasárnap · emlékeztetési időszak vége: 2026. dec. 10.");
     }
 
     @Test

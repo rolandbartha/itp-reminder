@@ -50,8 +50,7 @@ public class DataEntryService {
     }
 
     public VehicleCounts getVehicleCounts() {
-        LocalDate today = LocalDate.now();
-        return dataEntryRepository.countVehicles(today, today.plusDays(getReminderWindow()));
+        return dataEntryRepository.countVehicles(LocalDate.now(), getReminderWindowEnd());
     }
 
     /**
@@ -61,6 +60,11 @@ public class DataEntryService {
      */
     public int getReminderWindow() {
         return getReminderDays() + 1;
+    }
+
+    /** The last expiry day inside the reminder window: today plus {@link #getReminderWindow()} days. */
+    public LocalDate getReminderWindowEnd() {
+        return LocalDate.now().plusDays(getReminderWindow());
     }
 
     public List<DataEntryListDto> getDueEntries() {

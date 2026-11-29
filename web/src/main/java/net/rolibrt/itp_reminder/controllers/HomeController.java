@@ -29,7 +29,9 @@ public class HomeController {
             // The new design shows the most urgent vehicle first, with the counts on top.
             entries = entries.stream().sorted(Comparator.comparing(DataEntryListDto::getExpiry)).toList();
             model.addAttribute("counts", dataEntryService.getVehicleCounts());
-            model.addAttribute("reminderDays", dataEntryService.getReminderDays());
+            // The last expiry day that the list and the "expiring" counts include (reminder_days + 1
+            // days from today), so the subtitle tells the real range.
+            model.addAttribute("reminderEnd", dataEntryService.getReminderWindowEnd());
         }
         model.addAttribute("entries", entries);
         return "home";
