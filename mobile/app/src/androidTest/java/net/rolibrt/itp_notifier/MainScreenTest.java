@@ -61,6 +61,7 @@ import org.junit.runner.RunWith;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -85,10 +86,13 @@ public class MainScreenTest {
     private SharedPreferences prefs;
     /** What GET /api/entries answers; null = a server error. */
     private volatile String entriesBody = threeVehicles();
+    /** The status code of POST /api/update. */
+    private volatile int updateCode = 200;
 
     @Before
     public void startTheFakeServer() throws IOException {
         TestVariant.requireTestApp(); // before the first change to the settings
+        pendingMarks().edit().clear().commit();
         server = new MockWebServer();
         server.setDispatcher(new Dispatcher() {
             @NonNull
@@ -101,7 +105,7 @@ public class MainScreenTest {
                             : new MockResponse().addHeader("Content-Type", "application/json").setBody(body);
                 }
                 if ("POST".equals(request.getMethod()) && "/api/update".equals(request.getPath())) {
-                    return new MockResponse().setBody("{}");
+                    return new MockResponse().setResponseCode(updateCode).setBody("{}");
                 }
                 return new MockResponse().setResponseCode(404);
             }
@@ -129,6 +133,11 @@ public class MainScreenTest {
         Intents.release();
         server.shutdown();
         prefs.edit().clear().commit();
+        pendingMarks().edit().clear().commit();
+    }
+
+    private static SharedPreferences pendingMarks() {
+        return context().getSharedPreferences(PendingMarks.PREFS_NAME, Context.MODE_PRIVATE);
     }
 
     // --- test data
@@ -500,6 +509,86 @@ public class MainScreenTest {
             assertEquals("exactly one update request", 1, postCount());
             // After the send, the button shows the new mode
             eventually(() -> onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send_count, 0)))));
+        }
+    }
+
+    @Test
+    public void aRecreateWhileTheSmsAppIsOpenKeepsTheSendAndMarksEveryVehicleOnce() {
+        useRealSms();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+
+            // The SMS app is open, the phone turns (Android recreates the screen), the user comes back
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.recreate();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+
+            // The send goes on with the second vehicle; the first one is not offered again meanwhile
+            eventually(() -> intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40741909330")))));
+            onView(withText("BH 12 KLM")).check(doesNotExist());
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request after the last vehicle", update);
+            assertEquals("both vehicles of the send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
+            SystemClock.sleep(1000);
+            assertEquals("exactly one update request", 1, postCount());
+            intended(hasAction(Intent.ACTION_SENDTO), times(2));
+            eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
+                    assertTrue("send button enabled again", view.isEnabled())));
+            assertTrue("no mark waits any more", new PendingMarks(context()).ids().isEmpty());
+        }
+    }
+
+    @Test
+    public void marksLeftByAStoppedAppAreSentAtTheNextStartWithoutAnSms() {
+        useRealSms();
+        // An earlier run handed vehicles 2 and 3 to the SMS app, and then Android stopped the app
+        PendingMarks marks = new PendingMarks(context());
+        marks.add(2);
+        marks.add(3);
+
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the marks go to the server at the start", update);
+            assertEquals("{\"ids\":[2,3]}", update.getBody().readUtf8());
+            waitForText("BH 12 KLM");
+            intended(hasAction(Intent.ACTION_SENDTO), times(0)); // no SMS again
+            assertEquals("exactly one update request", 1, postCount());
+            assertTrue("no mark waits any more", marks.ids().isEmpty());
+        }
+    }
+
+    @Test
+    public void aFailedUpdateKeepsTheMarksAndTheNextStartSendsThem() {
+        useRealSms();
+        updateCode = 500;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            assertNotNull("update request", returnFromTheSmsAppUntilTheUpdate(scenario, 1));
+
+            // The server did not mark it: the mark waits, and the vehicle is not offered for a second SMS
+            eventually(() -> assertEquals(Collections.singleton(2L), new PendingMarks(context()).ids()));
+            SystemClock.sleep(1000); // the list loads again after the failed update
+            onView(withText("BH 07 RTX")).check(matches(isDisplayed()));
+            onView(withText("BH 12 KLM")).check(doesNotExist());
+        }
+
+        updateCode = 200;
+        requests.clear();
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the next start sends the waiting mark", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            waitForText("BH 12 KLM"); // the fake server still lists it
+            assertTrue("no mark waits any more", new PendingMarks(context()).ids().isEmpty());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // only the SMS of the first run
         }
     }
 

@@ -29,6 +29,7 @@ import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.core.graphics.ColorUtils;
 import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -46,9 +47,8 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.LinkedList;
 import java.util.List;
-import java.util.Queue;
+import java.util.Set;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -90,15 +90,12 @@ public class MainActivity extends AppCompatActivity {
 
     private final List<DataEntry> dataEntryList = new ArrayList<>();
     private final List<DataEntry> visibleEntries = new ArrayList<>(); // dataEntryList through the filter
-    private final Queue<DataEntry> entryQueue = new LinkedList<>();
-    private JSONArray jsonArray = new JSONArray();
-    private boolean sendingSms = false;
-    private boolean realRun;        // mode when the send started; a change in Settings applies to the next send
-    private final RealSendSteps steps = new RealSendSteps(); // when a real send goes on with the next vehicle
+    private SendSession session;      // the running send; it outlives a recreate of this screen
+    private PendingMarks pendingMarks; // handed to an SMS app, not marked on the server yet
     // Every delayed step of a send; onDestroy cancels them, so none runs on a closed screen
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Runnable realSendStep = () -> {
-        if (steps.stepDue(getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED))) {
+        if (session.steps.stepDue(getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED))) {
             sendNextSms();
         }
     };
@@ -108,6 +105,8 @@ public class MainActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         newDesign = DisplaySettings.applyDesign(this);
         super.onCreate(savedInstanceState);
+        session = new ViewModelProvider(this).get(SendSession.class);
+        pendingMarks = new PendingMarks(this);
         setContentView(newDesign ? R.layout.activity_main_clarity : R.layout.activity_main);
         RecyclerView recyclerView = findViewById(R.id.dataEntryList);
         selectAllButton = findViewById(R.id.selectAllButton);
@@ -142,7 +141,7 @@ public class MainActivity extends AppCompatActivity {
             startActivity(intent);
         });
         sendAllButton.setOnClickListener(v -> {
-            if (sendingSms) return; // the button is disabled; this also covers a click queued just before
+            if (session.sending) return; // the button is disabled; this also covers a click queued just before
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
             if (selectedCount == 0) {
                 runOnUiThread(() ->
@@ -183,7 +182,18 @@ public class MainActivity extends AppCompatActivity {
         });
         // Empty state, counts and filter labels also when the first fetch fails
         refreshVisible();
-        fetchData();
+        if (session.sending && !session.realRun) {
+            // Recreated during a test send: go on with it. A real send goes on after the return from
+            // the SMS app (onResume).
+            handler.postDelayed(testSendStep, TEST_SEND_DELAY_MILLIS);
+        }
+        if (!session.sending && !session.updateRunning && !pendingMarks.ids().isEmpty()) {
+            // An earlier send handed these vehicles to an SMS app, but the server did not mark them
+            // (Android stopped the app, or POST /update failed): mark them now. No SMS is sent again.
+            postUpdate(new ArrayList<>(pendingMarks.ids()));
+        } else {
+            fetchData();
+        }
     }
 
     /** Selects or clears the vehicles on screen; with a filter, hidden vehicles stay unselected. */
@@ -385,6 +395,10 @@ public class MainActivity extends AppCompatActivity {
                     }
                     // Change the adapter's list only on the UI thread
                     runOnUiThread(() -> {
+                        // A vehicle that was handed to an SMS app waits for its mark on the server
+                        // (for example during a send, or after a failed update): never offer it again
+                        Set<Long> pending = pendingMarks.ids();
+                        fetched.removeIf(entry -> pending.contains(entry.getId()));
                         dataEntryList.clear();
                         dataEntryList.addAll(fetched);
                         refreshVisible();
@@ -417,16 +431,13 @@ public class MainActivity extends AppCompatActivity {
     public void sendSelectedSms() {
         // A second send would start a new list of IDs: the vehicles of the running send that already
         // got an SMS would not be marked on the server, and could get a second SMS later
-        if (sendingSms) return;
-        entryQueue.clear();
-        dataEntryList.stream()
-                .filter(DataEntry::isSelected)
-                .forEach(entryQueue::add);
-        if (entryQueue.isEmpty()) return;
-        jsonArray = new JSONArray();
-        realRun = isSmsServiceOn();
-        steps.reset();
-        sendingSms = true;
+        if (session.sending) return;
+        List<DataEntry> selected = new ArrayList<>();
+        for (DataEntry entry : dataEntryList) {
+            if (entry.isSelected()) selected.add(entry);
+        }
+        if (selected.isEmpty()) return;
+        session.start(selected, isSmsServiceOn());
         showSendMode();
         sendNextSms();
     }
@@ -438,13 +449,14 @@ public class MainActivity extends AppCompatActivity {
      * @param showResult false when the user already got a message about why the send ended
      */
     private void finishSend(boolean showResult) {
-        sendingSms = false;
-        steps.reset();
+        boolean real = session.realRun;
+        List<Long> handed = new ArrayList<>(session.handedIds);
+        session.end();
         showSendMode();
-        if (jsonArray.length() == 0) {
+        if (handed.isEmpty()) {
             // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
             if (showResult) {
-                Toast.makeText(this, realRun ? R.string.no_sms_sent : R.string.test_mode_nothing_sent,
+                Toast.makeText(this, real ? R.string.no_sms_sent : R.string.test_mode_nothing_sent,
                         Toast.LENGTH_LONG).show();
             }
             return;
@@ -452,13 +464,22 @@ public class MainActivity extends AppCompatActivity {
         if (showResult) {
             Toast.makeText(this, R.string.all_sms_handled, Toast.LENGTH_SHORT).show();
         }
+        postUpdate(handed);
+    }
+
+    /**
+     * Asks the server to mark these vehicles as reminded, then loads the list again. The ids stay in
+     * PendingMarks until the server answers with success, so a failed request is repeated at the next
+     * start of this screen. No SMS is sent again.
+     */
+    private void postUpdate(List<Long> ids) {
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
         String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
         String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
         String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
         JSONObject jsonBody = new JSONObject();
         try {
-            jsonBody.put("ids", jsonArray);
+            jsonBody.put("ids", new JSONArray(ids));
         } catch (JSONException e) {
             Log.e("TEST", "Failed to convert to json", e);
             Toast.makeText(this, R.string.error_json, Toast.LENGTH_SHORT).show();
@@ -482,31 +503,45 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
+        session.updateRunning = true;
         client.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
                 Log.e("SMSUpdate", "Failed to send update", e);
-                fetchData();
+                runOnUiThread(() -> updateDone(ids, false));
             }
 
             @Override
             public void onResponse(Call call, Response response) {
-                if (response.isSuccessful()) {
+                boolean marked = response.isSuccessful();
+                if (marked) {
                     Log.d("SMSUpdate", "Server updated successfully");
                 } else {
                     Log.e("SMSUpdate", "Server error: " + response.code());
                 }
-                fetchData();
+                response.close();
+                runOnUiThread(() -> updateDone(ids, marked));
             }
         });
     }
 
+    /** The answer to POST /update, on the UI thread (PendingMarks changes only there). */
+    private void updateDone(List<Long> ids, boolean marked) {
+        session.updateRunning = false;
+        if (marked) {
+            pendingMarks.remove(ids);
+        } else {
+            Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
+        }
+        fetchData();
+    }
+
     private void sendNextSms() {
-        if (entryQueue.isEmpty()) {
+        if (session.queue.isEmpty()) {
             finishSend(true);
             return;
         }
-        DataEntry entry = entryQueue.poll();
+        DataEntry entry = session.queue.poll();
         if (entry == null || !entry.isSelected() || entry.isReminded()) {
             sendNextSms(); // skip it (for example unchecked meanwhile) and go on with the next one
             return;
@@ -517,7 +552,7 @@ public class MainActivity extends AppCompatActivity {
                 .replace("{TAG}", entry.getTag())
                 .replace("{DATE}", Utils.smsDates(this).format(entry.getExpiry()));
 
-        if (realRun) {
+        if (session.realRun) {
             Intent intent = new Intent(Intent.ACTION_SENDTO);
             intent.setData(Uri.parse(smsUriScheme + ":" + entry.getPhone()));
             intent.putExtra("sms_body", message);
@@ -530,14 +565,15 @@ public class MainActivity extends AppCompatActivity {
                 // already handed to an SMS app.
                 Log.e("SMS", "No app can send an SMS", e);
                 Toast.makeText(this, R.string.no_sms_app, Toast.LENGTH_LONG).show();
-                entryQueue.clear();
                 finishSend(false);
                 return;
             }
-            steps.smsAppOpened(); // the pause that follows is the way to the SMS app
+            session.steps.smsAppOpened(); // the pause that follows is the way to the SMS app
             entry.setReminded(true);
-            jsonArray.put(entry.getId());
-            dataEntryList.remove(entry);
+            session.handedIds.add(entry.getId());
+            pendingMarks.add(entry.getId()); // on disk now: the mark survives a stop of the app
+            // By id: after a recreate the list holds other objects for the same vehicles
+            dataEntryList.removeIf(shown -> shown.getId().equals(entry.getId()));
             refreshVisible();
         } else {
             // Test mode: nothing is sent, so the entry stays unreminded, on the server and in the list
@@ -557,8 +593,8 @@ public class MainActivity extends AppCompatActivity {
     // Make test mode obvious, so nobody believes that the reminders went out. During a send the
     // button shows the mode of that send: a change in Settings applies only to the next send.
     private void showSendMode() {
-        sendAllButton.setEnabled(!sendingSms);
-        boolean real = sendingSms ? realRun : isSmsServiceOn();
+        sendAllButton.setEnabled(!session.sending);
+        boolean real = session.sending ? session.realRun : isSmsServiceOn();
         if (newDesign) {
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
             sendAllButton.setText(getString(real ? R.string.send_sms_count : R.string.test_send_count, selectedCount));
@@ -594,16 +630,17 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         // The look was changed in Settings: rebuild the screen (never in the middle of a send)
-        if (!sendingSms && newDesign != DisplaySettings.newDesign(this)) {
+        if (!session.sending && newDesign != DisplaySettings.newDesign(this)) {
             recreate();
             return;
         }
         showSendMode();
 
         // Back from the SMS app during a real send (or back on the screen after it was left during the
-        // delay): go on with the next entry after a short delay. Only then: a test send drives itself,
-        // and other resumes (for example after the permission dialog) must not start a second send loop.
-        if (sendingSms && realRun && steps.resumed()) {
+        // delay, also on a recreated screen): go on with the next entry after a short delay. Only then:
+        // a test send drives itself, and other resumes (for example after the permission dialog) must
+        // not start a second send loop.
+        if (session.sending && session.realRun && session.steps.resumed()) {
             handler.postDelayed(realSendStep, returnDelayMillis);
         }
     }
@@ -614,14 +651,15 @@ public class MainActivity extends AppCompatActivity {
         // After the SMS app opened, the next resume is the return from it. A step that still waits for
         // its delay is cancelled: the next SMS app never opens from a hidden screen (it would not pause
         // this screen again, and the send would stall). The next resume schedules the step again.
-        if (steps.paused()) {
+        if (session.steps.paused()) {
             handler.removeCallbacks(realSendStep);
         }
     }
 
     @Override
     protected void onDestroy() {
-        // The steps of a send belong to this screen; after a recreate they must not run (or show toasts)
+        // The steps of a send belong to this screen object: after a recreate they must not run here (or
+        // show toasts). The send itself (SendSession) goes on in the new screen.
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
     }

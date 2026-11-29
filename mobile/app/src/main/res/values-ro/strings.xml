@@ -27,6 +27,7 @@
     <string name="error_invalid_api_settings_update">Setări API nevalide, serverul nu a fost actualizat: %s</string>
     <string name="test_mode_not_sent_to">Mod test, nu s-a trimis SMS la %s</string>
     <string name="no_sms_app">Nu există o aplicație de SMS. Trimiterea s-a oprit.</string>
+    <string name="update_failed">Serverul nu a marcat vehiculele reamintite. Aplicația încearcă din nou la următoarea pornire.</string>
 
     <!-- Vehicle row (classic look) -->
     <string name="entry_id">Id: %s</string>
