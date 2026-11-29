@@ -25,6 +25,7 @@
     <string name="error_json">A JSON-átalakítás nem sikerült!</string>
     <string name="error_invalid_api_settings_update">Érvénytelen API-beállítások, a szerver nem frissült: %s</string>
     <string name="test_mode_not_sent_to">Teszt mód, nem ment SMS ide: %s</string>
+    <string name="no_sms_app">Nincs SMS-alkalmazás. A küldés leállt.</string>
 
     <!-- Vehicle row (classic look) -->
     <string name="entry_id">Azonosító: %s</string>

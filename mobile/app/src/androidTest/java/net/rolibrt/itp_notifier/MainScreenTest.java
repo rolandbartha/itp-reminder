@@ -122,6 +122,7 @@ public class MainScreenTest {
     @After
     public void stopTheFakeServer() throws IOException {
         MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+        MainActivity.smsUriScheme = MainActivity.SMS_URI_SCHEME;
         Intents.release();
         server.shutdown();
         prefs.edit().clear().commit();
@@ -423,6 +424,31 @@ public class MainScreenTest {
             intended(hasAction(Intent.ACTION_SENDTO), times(2));
             eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
                     assertTrue("send button enabled again", view.isEnabled())));
+        }
+    }
+
+    @Test
+    public void withoutAnSmsAppTheSendStopsCleanlyAndMarksNothing() {
+        useRealSms();
+        // As on a phone without an SMS app: no app handles this scheme, so startActivity fails. The
+        // stub of the SMS intent would hide that, so record the intents without stubs.
+        MainActivity.smsUriScheme = "itp-no-sms-app";
+        Intents.release();
+        Intents.init();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click()); // the app must not crash
+
+            eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
+                    assertTrue("send button enabled again: the send ended", view.isEnabled())));
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no try for the second vehicle
+            onView(withText("BH 12 KLM")).check(matches(isDisplayed())); // not marked as reminded
+            SystemClock.sleep(1000);
+            assertEquals("no update request: no vehicle was handed to an SMS app", 0, postCount());
+            assertEquals(Lifecycle.State.RESUMED, scenario.getState());
         }
     }
 

@@ -67,6 +67,11 @@ public class MainActivity extends AppCompatActivity {
     static long returnDelayMillis = RETURN_DELAY_MILLIS;
     private static final long TEST_SEND_DELAY_MILLIS = 1000;
 
+    static final String SMS_URI_SCHEME = "smsto";
+    /** Device tests set a scheme that no app handles, to act as a phone without an SMS app. */
+    @VisibleForTesting
+    static String smsUriScheme = SMS_URI_SCHEME;
+
     private final OkHttpClient client = new OkHttpClient();
     private RecyclerView.Adapter<?> adapter;
     private Button selectAllButton;
@@ -423,65 +428,79 @@ public class MainActivity extends AppCompatActivity {
         sendNextSms();
     }
 
-    private void sendNextSms() {
-        if (entryQueue.isEmpty()) {
-            sendingSms = false;
-            steps.reset();
-            showSendMode();
-            if (jsonArray.length() == 0) {
-                // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
+    /**
+     * Ends the send. The server marks as reminded only the vehicles that were handed to an SMS app
+     * (none in test mode).
+     *
+     * @param showResult false when the user already got a message about why the send ended
+     */
+    private void finishSend(boolean showResult) {
+        sendingSms = false;
+        steps.reset();
+        showSendMode();
+        if (jsonArray.length() == 0) {
+            // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
+            if (showResult) {
                 Toast.makeText(this, realRun ? R.string.no_sms_sent : R.string.test_mode_nothing_sent,
                         Toast.LENGTH_LONG).show();
-                return;
             }
+            return;
+        }
+        if (showResult) {
             Toast.makeText(this, R.string.all_sms_handled, Toast.LENGTH_SHORT).show();
-            SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
-            String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
-            String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
-            String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
-            JSONObject jsonBody = new JSONObject();
-            try {
-                jsonBody.put("ids", jsonArray);
-            } catch (JSONException e) {
-                Log.e("TEST", "Failed to convert to json", e);
-                Toast.makeText(this, R.string.error_json, Toast.LENGTH_SHORT).show();
-                return;
+        }
+        SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
+        String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
+        String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
+        String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
+        JSONObject jsonBody = new JSONObject();
+        try {
+            jsonBody.put("ids", jsonArray);
+        } catch (JSONException e) {
+            Log.e("TEST", "Failed to convert to json", e);
+            Toast.makeText(this, R.string.error_json, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        RequestBody requestBody = RequestBody.create(jsonBody.toString(),
+                MediaType.parse("application/json"));
+
+        Request request;
+        try {
+            request = new Request.Builder()
+                    .url(apiUrl + "/update")
+                    .addHeader(apiHeader, apiKey)
+                    .post(requestBody)
+                    .build();
+        } catch (IllegalArgumentException e) {
+            Log.e("SMSUpdate", "Invalid API settings", e);
+            Toast.makeText(this, getString(R.string.error_invalid_api_settings_update, e.getMessage()),
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        client.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                Log.e("SMSUpdate", "Failed to send update", e);
+                fetchData();
             }
 
-            RequestBody requestBody = RequestBody.create(jsonBody.toString(),
-                    MediaType.parse("application/json"));
-
-            Request request;
-            try {
-                request = new Request.Builder()
-                        .url(apiUrl + "/update")
-                        .addHeader(apiHeader, apiKey)
-                        .post(requestBody)
-                        .build();
-            } catch (IllegalArgumentException e) {
-                Log.e("SMSUpdate", "Invalid API settings", e);
-                Toast.makeText(this, getString(R.string.error_invalid_api_settings_update, e.getMessage()),
-                        Toast.LENGTH_LONG).show();
-                return;
+            @Override
+            public void onResponse(Call call, Response response) {
+                if (response.isSuccessful()) {
+                    Log.d("SMSUpdate", "Server updated successfully");
+                } else {
+                    Log.e("SMSUpdate", "Server error: " + response.code());
+                }
+                fetchData();
             }
+        });
+    }
 
-            client.newCall(request).enqueue(new Callback() {
-                @Override
-                public void onFailure(Call call, IOException e) {
-                    Log.e("SMSUpdate", "Failed to send update", e);
-                    fetchData();
-                }
-
-                @Override
-                public void onResponse(Call call, Response response) {
-                    if (response.isSuccessful()) {
-                        Log.d("SMSUpdate", "Server updated successfully");
-                    } else {
-                        Log.e("SMSUpdate", "Server error: " + response.code());
-                    }
-                    fetchData();
-                }
-            });
+    private void sendNextSms() {
+        if (entryQueue.isEmpty()) {
+            finishSend(true);
             return;
         }
         DataEntry entry = entryQueue.poll();
@@ -497,11 +516,22 @@ public class MainActivity extends AppCompatActivity {
 
         if (realRun) {
             Intent intent = new Intent(Intent.ACTION_SENDTO);
-            intent.setData(Uri.parse("smsto:" + entry.getPhone()));
+            intent.setData(Uri.parse(smsUriScheme + ":" + entry.getPhone()));
             intent.putExtra("sms_body", message);
 
-            steps.smsAppOpened();
-            startActivity(intent);
+            try {
+                startActivity(intent);
+            } catch (ActivityNotFoundException e) {
+                // No app on the phone can send an SMS. Stop the send: the next vehicles would fail the
+                // same way. This vehicle stays unmarked; the server marks only the vehicles that were
+                // already handed to an SMS app.
+                Log.e("SMS", "No app can send an SMS", e);
+                Toast.makeText(this, R.string.no_sms_app, Toast.LENGTH_LONG).show();
+                entryQueue.clear();
+                finishSend(false);
+                return;
+            }
+            steps.smsAppOpened(); // the pause that follows is the way to the SMS app
             entry.setReminded(true);
             jsonArray.put(entry.getId());
             dataEntryList.remove(entry);
