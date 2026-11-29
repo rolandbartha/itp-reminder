@@ -191,13 +191,21 @@ public class MainActivity extends AppCompatActivity {
             // the SMS app (onResume).
             handler.postDelayed(testSendStep, TEST_SEND_DELAY_MILLIS);
         }
-        if (!session.sending && !session.updateRunning && !pendingMarks.ids().isEmpty()) {
-            // An earlier send handed these vehicles to an SMS app, but the server did not mark them
-            // (Android stopped the app, or POST /update failed): mark them now. No SMS is sent again.
-            postUpdate(new ArrayList<>(pendingMarks.ids()));
+        String server = currentServer();
+        if (!session.sending && !session.updateRunning && !pendingMarks.ids(server).isEmpty()) {
+            // An earlier send to this server handed these vehicles to an SMS app, but the server did
+            // not mark them (Android stopped the app, or POST /update failed): mark them now. No SMS
+            // is sent again. Marks for another server wait until the app uses that server again.
+            postUpdate(server, new ArrayList<>(pendingMarks.ids(server)));
         } else {
             fetchData();
         }
+    }
+
+    /** The server in Settings now, as PendingMarks names it (its POST /update address). */
+    private String currentServer() {
+        return PendingMarks.server(getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE)
+                .getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL));
     }
 
     /**
@@ -406,9 +414,10 @@ public class MainActivity extends AppCompatActivity {
                     }
                     // Change the adapter's list only on the UI thread
                     runOnUiThread(() -> {
-                        // A vehicle that was handed to an SMS app waits for its mark on the server
-                        // (for example during a send, or after a failed update): never offer it again
-                        Set<Long> pending = pendingMarks.ids();
+                        // A vehicle of this server that was handed to an SMS app waits for its mark
+                        // (for example during a send, or after a failed update): never offer it again.
+                        // The ids of another server are other vehicles.
+                        Set<Long> pending = pendingMarks.ids(currentServer());
                         fetched.removeIf(entry -> pending.contains(entry.getId()));
                         dataEntryList.clear();
                         dataEntryList.addAll(fetched);
@@ -448,7 +457,7 @@ public class MainActivity extends AppCompatActivity {
             if (entry.isSelected() && Utils.hasPhone(entry.getPhone())) selected.add(entry);
         }
         if (selected.isEmpty()) return;
-        session.start(selected, isSmsServiceOn());
+        session.start(selected, isSmsServiceOn(), currentServer());
         showSendMode();
         sendNextSms();
     }
@@ -461,6 +470,7 @@ public class MainActivity extends AppCompatActivity {
      */
     private void finishSend(boolean showResult) {
         boolean real = session.realRun;
+        String server = session.server;
         List<Long> handed = new ArrayList<>(session.handedIds);
         session.end();
         showSendMode();
@@ -475,17 +485,18 @@ public class MainActivity extends AppCompatActivity {
         if (showResult) {
             Toast.makeText(this, R.string.all_sms_handled, Toast.LENGTH_SHORT).show();
         }
-        postUpdate(handed);
+        postUpdate(server, handed); // the server of the send, also when Settings changed meanwhile
     }
 
     /**
-     * Asks the server to mark these vehicles as reminded, then loads the list again. The ids stay in
-     * PendingMarks until the server answers with success, so a failed request is repeated at the next
+     * Asks a server to mark these vehicles as reminded, then loads the list again. The ids stay in
+     * PendingMarks until the server answers with success, so a failed request is repeated at a later
      * start of this screen. No SMS is sent again.
+     *
+     * @param server the POST /update address of the server the vehicles belong to
      */
-    private void postUpdate(List<Long> ids) {
+    private void postUpdate(String server, List<Long> ids) {
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
-        String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
         String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
         String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
         JSONObject jsonBody = new JSONObject();
@@ -503,7 +514,7 @@ public class MainActivity extends AppCompatActivity {
         Request request;
         try {
             request = new Request.Builder()
-                    .url(apiUrl + "/update")
+                    .url(server)
                     .addHeader(apiHeader, apiKey)
                     .post(requestBody)
                     .build();
@@ -519,7 +530,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onFailure(Call call, IOException e) {
                 Log.e("SMSUpdate", "Failed to send update", e);
-                runOnUiThread(() -> updateDone(ids, false));
+                runOnUiThread(() -> updateDone(server, ids, false));
             }
 
             @Override
@@ -531,16 +542,16 @@ public class MainActivity extends AppCompatActivity {
                     Log.e("SMSUpdate", "Server error: " + response.code());
                 }
                 response.close();
-                runOnUiThread(() -> updateDone(ids, marked));
+                runOnUiThread(() -> updateDone(server, ids, marked));
             }
         });
     }
 
     /** The answer to POST /update, on the UI thread (PendingMarks changes only there). */
-    private void updateDone(List<Long> ids, boolean marked) {
+    private void updateDone(String server, List<Long> ids, boolean marked) {
         session.updateRunning = false;
         if (marked) {
-            pendingMarks.remove(ids);
+            pendingMarks.remove(server, ids);
         } else {
             Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
         }
@@ -583,7 +594,7 @@ public class MainActivity extends AppCompatActivity {
             session.steps.smsAppOpened(); // the pause that follows is the way to the SMS app
             entry.setReminded(true);
             session.handedIds.add(entry.getId());
-            pendingMarks.add(entry.getId()); // on disk now: the mark survives a stop of the app
+            pendingMarks.add(session.server, entry.getId()); // on disk now: the mark survives a stop of the app
             // By id: after a recreate the list holds other objects for the same vehicles
             dataEntryList.removeIf(shown -> shown.getId().equals(entry.getId()));
             refreshVisible();

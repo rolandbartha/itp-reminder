@@ -17,6 +17,9 @@ public class SendSession extends ViewModel {
     boolean sending;
     /** The mode when the send started; a change in Settings applies to the next send. */
     boolean realRun;
+    /** The server of the send (PendingMarks.server()): its vehicles are marked there, also when
+     *  Settings changes the server during the send. */
+    String server;
     /** The vehicles that the send did not handle yet. */
     final Queue<DataEntry> queue = new LinkedList<>();
     /** The vehicles handed to an SMS app: the server marks them as reminded after the last vehicle. */
@@ -26,12 +29,13 @@ public class SendSession extends ViewModel {
     /** A POST /update waits for its answer: do not send the same marks again meanwhile. */
     boolean updateRunning;
 
-    /** Starts a send with these vehicles. */
-    void start(List<DataEntry> vehicles, boolean real) {
+    /** Starts a send with these vehicles of this server. */
+    void start(List<DataEntry> vehicles, boolean real, String server) {
         queue.clear();
         queue.addAll(vehicles);
         handedIds.clear();
         realRun = real;
+        this.server = server;
         steps.reset();
         sending = true;
     }

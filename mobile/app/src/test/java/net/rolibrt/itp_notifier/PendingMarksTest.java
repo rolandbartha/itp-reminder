@@ -1,6 +1,7 @@
 package net.rolibrt.itp_notifier;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -9,7 +10,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 
-/** The saved text of the vehicles that wait for their mark on the server. */
+/** The saved text of the vehicles that wait for their mark, and the name of their server. */
 public class PendingMarksTest {
 
     @Test
@@ -34,5 +35,29 @@ public class PendingMarksTest {
     @Test
     public void aDamagedPartIsLeftOutAndAnIdCountsOnce() {
         assertEquals(Arrays.asList(2L, 5L), new ArrayList<>(PendingMarks.parse(" 2, x,,5,2")));
+    }
+
+    @Test
+    public void theServerIsThePostUpdateAddress() {
+        assertEquals("https://itp.example.ro/api/update", PendingMarks.server("https://itp.example.ro/api"));
+    }
+
+    @Test
+    public void writingsOfTheSameAddressAreTheSameServer() {
+        String server = PendingMarks.server("http://itp.example.ro/api");
+        assertEquals(server, PendingMarks.server("HTTP://ITP.example.ro:80/api"));
+    }
+
+    @Test
+    public void anotherHostPortOrPathIsAnotherServer() {
+        String server = PendingMarks.server("https://a.example.ro/api");
+        assertNotEquals(server, PendingMarks.server("https://b.example.ro/api"));
+        assertNotEquals(server, PendingMarks.server("https://a.example.ro:8443/api"));
+        assertNotEquals(server, PendingMarks.server("https://a.example.ro/api2"));
+    }
+
+    @Test
+    public void anAddressOkHttpCannotReadStaysAsItIs() {
+        assertEquals("not a url/update", PendingMarks.server("not a url"));
     }
 }

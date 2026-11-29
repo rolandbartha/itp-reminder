@@ -9,16 +9,22 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.StringJoiner;
 
+import okhttp3.HttpUrl;
+
 /**
  * The vehicles that a send handed to an SMS app, but that the server did not mark yet. The app saves
  * each one at once, so a mark is not lost when Android stops the app in the middle of a send, or when
- * POST /update fails: the next start of the main screen sends the marks to the server. No SMS is sent
+ * POST /update fails: a later start of the main screen sends the marks to the server. No SMS is sent
  * again. The ids are in their own file, never in the settings file.
+ *
+ * <p>The ids belong to the server of the send (its POST /update address): vehicle 2 of another server
+ * is another vehicle. The marks wait while the app uses another server, and go out when it uses that
+ * server again.
  */
 final class PendingMarks {
 
     static final String PREFS_NAME = "pending_marks";
-    private static final String KEY_IDS = "ids";
+    private static final String IDS_KEY_PREFIX = "ids@"; // + the POST /update address
 
     private final SharedPreferences prefs;
 
@@ -26,31 +32,47 @@ final class PendingMarks {
         prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
     }
 
-    /** The ids, in the order the vehicles were handed to the SMS app. */
-    Set<Long> ids() {
-        return parse(prefs.getString(KEY_IDS, ""));
+    /**
+     * The POST /update address of an API base URL, as OkHttp normalizes it ("HTTP://Host:80/api" and
+     * "http://host/api" are the same server). An address that OkHttp cannot read stays as it is.
+     */
+    static String server(String apiUrl) {
+        String update = apiUrl + "/update";
+        HttpUrl url = HttpUrl.parse(update);
+        return url != null ? url.toString() : update;
     }
 
-    /** Saves the id before the next step of the send (commit: on disk at once). */
-    void add(long id) {
-        Set<Long> ids = ids();
+    /** The ids that wait for this server, in the order the vehicles were handed to the SMS app. */
+    Set<Long> ids(String server) {
+        return parse(prefs.getString(IDS_KEY_PREFIX + server, ""));
+    }
+
+    /** Saves the id before the next step of the send. */
+    void add(String server, long id) {
+        Set<Long> ids = ids(server);
         if (ids.add(id)) {
-            save(ids);
+            save(server, ids);
         }
     }
 
     /** The server marked these vehicles. */
-    void remove(Collection<Long> marked) {
-        Set<Long> ids = ids();
+    void remove(String server, Collection<Long> marked) {
+        Set<Long> ids = ids(server);
         if (ids.removeAll(marked)) {
-            save(ids);
+            save(server, ids);
         }
     }
 
     // commit(), not apply(): the id must be on disk before Android can stop the app (a few bytes)
     @SuppressLint("ApplySharedPref")
-    private void save(Set<Long> ids) {
-        prefs.edit().putString(KEY_IDS, format(ids)).commit();
+    private void save(String server, Set<Long> ids) {
+        SharedPreferences.Editor editor = prefs.edit();
+        if (ids.isEmpty()) {
+            editor.remove(IDS_KEY_PREFIX + server);
+        } else {
+            editor.putString(IDS_KEY_PREFIX + server, format(ids));
+        }
+        editor.commit();
     }
 
     /** "2,3" → [2, 3]; a part that is not a number is left out. */

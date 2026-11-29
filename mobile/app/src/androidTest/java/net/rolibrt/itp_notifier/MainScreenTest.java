@@ -101,24 +101,7 @@ public class MainScreenTest {
     public void startTheFakeServer() throws IOException {
         TestVariant.requireTestApp(); // before the first change to the settings
         pendingMarks().edit().clear().commit();
-        server = new MockWebServer();
-        server.setDispatcher(new Dispatcher() {
-            @NonNull
-            @Override
-            public MockResponse dispatch(@NonNull RecordedRequest request) {
-                requests.add(request);
-                if ("GET".equals(request.getMethod()) && "/api/entries".equals(request.getPath())) {
-                    String body = entriesBody;
-                    return body == null ? new MockResponse().setResponseCode(500)
-                            : new MockResponse().addHeader("Content-Type", "application/json").setBody(body);
-                }
-                if ("POST".equals(request.getMethod()) && "/api/update".equals(request.getPath())) {
-                    return new MockResponse().setResponseCode(updateCode).setBody("{}");
-                }
-                return new MockResponse().setResponseCode(404);
-            }
-        });
-        server.start();
+        server = fakeServer(requests);
 
         prefs = context().getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().clear()
@@ -144,8 +127,36 @@ public class MainScreenTest {
         pendingMarks().edit().clear().commit();
     }
 
+    /** A started fake server that answers with entriesBody and updateCode and records its requests. */
+    private MockWebServer fakeServer(List<RecordedRequest> log) throws IOException {
+        MockWebServer fake = new MockWebServer();
+        fake.setDispatcher(new Dispatcher() {
+            @NonNull
+            @Override
+            public MockResponse dispatch(@NonNull RecordedRequest request) {
+                log.add(request);
+                if ("GET".equals(request.getMethod()) && "/api/entries".equals(request.getPath())) {
+                    String body = entriesBody;
+                    return body == null ? new MockResponse().setResponseCode(500)
+                            : new MockResponse().addHeader("Content-Type", "application/json").setBody(body);
+                }
+                if ("POST".equals(request.getMethod()) && "/api/update".equals(request.getPath())) {
+                    return new MockResponse().setResponseCode(updateCode).setBody("{}");
+                }
+                return new MockResponse().setResponseCode(404);
+            }
+        });
+        fake.start();
+        return fake;
+    }
+
     private static SharedPreferences pendingMarks() {
         return context().getSharedPreferences(PendingMarks.PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    /** The fake server as PendingMarks names it. */
+    private String apiServer() {
+        return PendingMarks.server(server.url("/api").toString());
     }
 
     // --- test data
@@ -627,7 +638,7 @@ public class MainScreenTest {
             intended(hasAction(Intent.ACTION_SENDTO), times(2));
             eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
                     assertTrue("send button enabled again", view.isEnabled())));
-            assertTrue("no mark waits any more", new PendingMarks(context()).ids().isEmpty());
+            assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty());
         }
     }
 
@@ -636,8 +647,8 @@ public class MainScreenTest {
         useRealSms();
         // An earlier run handed vehicles 2 and 3 to the SMS app, and then Android stopped the app
         PendingMarks marks = new PendingMarks(context());
-        marks.add(2);
-        marks.add(3);
+        marks.add(apiServer(), 2);
+        marks.add(apiServer(), 3);
 
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
             RecordedRequest update = waitForPost(10_000);
@@ -646,7 +657,7 @@ public class MainScreenTest {
             waitForText("BH 12 KLM");
             intended(hasAction(Intent.ACTION_SENDTO), times(0)); // no SMS again
             assertEquals("exactly one update request", 1, postCount());
-            assertTrue("no mark waits any more", marks.ids().isEmpty());
+            assertTrue("no mark waits any more", marks.ids(apiServer()).isEmpty());
         }
     }
 
@@ -662,7 +673,7 @@ public class MainScreenTest {
             assertNotNull("update request", returnFromTheSmsAppUntilTheUpdate(scenario, 1));
 
             // The server did not mark it: the mark waits, and the vehicle is not offered for a second SMS
-            eventually(() -> assertEquals(Collections.singleton(2L), new PendingMarks(context()).ids()));
+            eventually(() -> assertEquals(Collections.singleton(2L), new PendingMarks(context()).ids(apiServer())));
             SystemClock.sleep(1000); // the list loads again after the failed update
             onView(withText("BH 07 RTX")).check(matches(isDisplayed()));
             onView(withText("BH 12 KLM")).check(doesNotExist());
@@ -675,8 +686,39 @@ public class MainScreenTest {
             assertNotNull("the next start sends the waiting mark", update);
             assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
             waitForText("BH 12 KLM"); // the fake server still lists it
-            assertTrue("no mark waits any more", new PendingMarks(context()).ids().isEmpty());
+            assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty());
             intended(hasAction(Intent.ACTION_SENDTO), times(1)); // only the SMS of the first run
+        }
+    }
+
+    @Test
+    public void marksForAnotherServerWaitAndAreNotHiddenThenGoOutOnTheirServer() throws IOException {
+        useRealSms();
+        // Vehicle 2 of server A got its SMS, but A did not mark it yet
+        new PendingMarks(context()).add(apiServer(), 2);
+        List<RecordedRequest> otherRequests = new CopyOnWriteArrayList<>();
+        MockWebServer other = fakeServer(otherRequests); // server B, with its own vehicle 2
+        try {
+            prefs.edit().putString(SettingsActivity.KEY_API_URL, other.url("/api").toString()).commit();
+            try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
+                SystemClock.sleep(1500);
+                assertEquals("no update request to server A", 0, postCount());
+                assertEquals("no update request to server B",
+                        0, otherRequests.stream().filter(request -> "POST".equals(request.getMethod())).count());
+                assertEquals("the mark waits for server A", Collections.singleton(2L),
+                        new PendingMarks(context()).ids(apiServer()));
+            }
+        } finally {
+            other.shutdown();
+        }
+
+        // Back on server A: the mark goes out there
+        prefs.edit().putString(SettingsActivity.KEY_API_URL, server.url("/api").toString()).commit();
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the mark goes to server A", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            eventually(() -> assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty()));
         }
     }
 
