@@ -6,8 +6,10 @@
 <body>
 
 <main>
-    <!--/* The new design: header with the count, compact filters, and a table with one status pill and a row menu. */-->
-    <div th:if="${display.clarity()}" class="container">
+    <!--/* The new design: header with the count, compact filters, and a table with one status pill and a row menu.
+         The sort links keep these fields of the search (see ListLinks). */-->
+    <div th:if="${display.clarity()}" class="container"
+         th:with="listLink=${@listLinks.of('/users/search', search, 'username', 'email', 'role', 'closed', 'locked', 'size', 'sortBy', 'direction')}">
         <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
             <div class="d-flex align-items-baseline gap-2">
                 <h1 class="page-title mb-0" th:text="#{nav.users}">Users</h1>
@@ -54,25 +56,9 @@
                 <table class="table align-middle">
                     <thead>
                     <tr>
-                        <th scope="col">
-                            <a class="sort-link" th:href="@{/users/search(username=${search.username}, email=${search.email},
-                                    role=${search.role}, closed=${search.closed}, locked=${search.locked}, size=${search.size},
-                                    sortBy='username', direction=${search.sortBy == 'username' and search.direction == 'asc' ? 'desc' : 'asc'})}">
-                                <span th:text="#{column.user}">User</span>
-                                <i th:if="${search.sortBy == 'username'}" class="bi" aria-hidden="true"
-                                   th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                            </a>
-                        </th>
+                        <th scope="col"><a th:replace="~{fragments :: sort-link('username', #{column.user})}"></a></th>
                         <th scope="col" th:text="#{common.roles}">Roles</th>
-                        <th scope="col">
-                            <a class="sort-link" th:href="@{/users/search(username=${search.username}, email=${search.email},
-                                    role=${search.role}, closed=${search.closed}, locked=${search.locked}, size=${search.size},
-                                    sortBy='locked', direction=${search.sortBy == 'locked' and search.direction == 'asc' ? 'desc' : 'asc'})}">
-                                <span th:text="#{common.status}">Status</span>
-                                <i th:if="${search.sortBy == 'locked'}" class="bi" aria-hidden="true"
-                                   th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                            </a>
-                        </th>
+                        <th scope="col"><a th:replace="~{fragments :: sort-link('locked', #{common.status})}"></a></th>
                         <th scope="col"><span class="visually-hidden" th:text="#{column.actions}">Actions</span></th>
                     </tr>
                     </thead>
@@ -105,7 +91,10 @@
         </div>
     </div>
 
-    <div th:unless="${display.clarity()}" class="container">
+    <!--/* The sort and page links keep these fields of the search (see ListLinks). They do not keep
+         the role: the classic links never did. */-->
+    <div th:unless="${display.clarity()}" class="container"
+         th:with="listLink=${@listLinks.of('/users/search', search, 'size', 'username', 'email', 'closed', 'locked', 'sortBy', 'direction', 'page')}">
         <div class="mb-4">
             <h2 class="h4" th:text="#{nav.users}">Users</h2>
             <p class="text-muted" th:text="#{users.subtitle}">Displays all users below.</p>
@@ -176,102 +165,12 @@
             <table class="table table-striped table-hover table-bordered align-middle">
                 <thead class="table-dark">
                 <tr>
-                    <th scope="col">
-                        <a th:href="@{/users/search(
-                        size=${search.size},
-                        username=${search.username},
-                        email=${search.email},
-                        closed=${search.closed},
-                        locked=${search.locked},
-                        sortBy='id',
-                        direction=${search.sortBy == 'id' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}"
-                           class="text-white text-decoration-none d-flex align-items-center gap-1">
-                            <span th:text="#{common.id}">Id</span>
-                            <i th:if="${search.sortBy == 'id'}"
-                               class="bi"
-                               th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                        </a>
-                    </th>
-
-                    <th scope="col">
-                        <a th:href="@{/users/search(
-                        size=${search.size},
-                        username=${search.username},
-                        email=${search.email},
-                        closed=${search.closed},
-                        locked=${search.locked},
-                        sortBy='username',
-                        direction=${search.sortBy == 'username' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}"
-                           class="text-white text-decoration-none d-flex align-items-center gap-1">
-                            <span th:text="#{common.username}">Username</span>
-                            <i th:if="${search.sortBy == 'username'}"
-                               class="bi"
-                               th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                        </a>
-                    </th>
-
-                    <th scope="col">
-                        <a th:href="@{/users/search(
-                        size=${search.size},
-                        username=${search.username},
-                        email=${search.email},
-                        closed=${search.closed},
-                        locked=${search.locked},
-                        sortBy='email',
-                        direction=${search.sortBy == 'email' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}"
-                           class="text-white text-decoration-none d-flex align-items-center gap-1">
-                            <span th:text="#{common.email}">Email</span>
-                            <i th:if="${search.sortBy == 'email'}"
-                               class="bi"
-                               th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                        </a>
-                    </th>
-
-
+                    <th scope="col"><a th:replace="~{fragments :: classic-sort-link('id', #{common.id})}"></a></th>
+                    <th scope="col"><a th:replace="~{fragments :: classic-sort-link('username', #{common.username})}"></a></th>
+                    <th scope="col"><a th:replace="~{fragments :: classic-sort-link('email', #{common.email})}"></a></th>
                     <th scope="col" th:text="#{common.roles}">Roles</th>
-
-                    <th scope="col">
-                        <a th:href="@{/users/search(
-                        size=${search.size},
-                        username=${search.username},
-                        email=${search.email},
-                        closed=${search.closed},
-                        locked=${search.locked},
-                        sortBy='closed',
-                        direction=${search.sortBy == 'closed' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}"
-                           class="text-white text-decoration-none d-flex align-items-center gap-1">
-                            <span th:text="#{common.status}">Status</span>
-                            <i th:if="${search.sortBy == 'closed'}"
-                               class="bi"
-                               th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                        </a>
-                    </th>
-                    <th scope="col">
-                        <a th:href="@{/users/search(
-                        size=${search.size},
-                        username=${search.username},
-                        email=${search.email},
-                        closed=${search.closed},
-                        locked=${search.locked},
-                        sortBy='locked',
-                        direction=${search.sortBy == 'locked' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}"
-                           class="text-white text-decoration-none d-flex align-items-center gap-1">
-                            <span th:text="#{common.locked}">Locked</span>
-                            <i th:if="${search.sortBy == 'locked'}"
-                               class="bi"
-                               th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                        </a>
-                    </th>
+                    <th scope="col"><a th:replace="~{fragments :: classic-sort-link('closed', #{common.status})}"></a></th>
+                    <th scope="col"><a th:replace="~{fragments :: classic-sort-link('locked', #{common.locked})}"></a></th>
                     <th scope="col" th:text="#{column.actions}">Actions</th>
                 </tr>
                 </thead>
@@ -307,91 +206,7 @@
             </table>
             </div>
 
-            <!-- Pagination -->
-            <nav th:if="${page != null}" th:aria-label="#{pagination.label}">
-                <ul class="pagination pagination-lg justify-content-center flex-wrap gap-2">
-
-                    <!-- Previous button -->
-                    <li class="page-item" th:classappend="${page.first} ? 'disabled'">
-                        <a class="page-link"
-                           th:href="@{/users/search(
-                    page=${page.number},
-                    size=${search.size},
-                    username=${search.username},
-                    email=${search.email},
-                    closed=${search.closed},
-                    locked=${search.locked},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                )}"
-                           th:aria-label="#{pagination.previous}">‹</a>
-                    </li>
-
-                    <!-- Bounding buttons -->
-                    <li class="page-item" th:if="${page.number > 1 + 1}">
-                        <a class="page-link" th:href="@{/users/search(
-                    page=${1},
-                    size=${search.size},
-                    username=${search.username},
-                    email=${search.email},
-                    closed=${search.closed},
-                    locked=${search.locked},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                )}"
-                           th:aria-label="#{pagination.first}">1</a>
-                    </li>
-
-                    <!-- Page numbers (show max 5 pages around current) -->
-                    <li th:each="i : ${#numbers.sequence(
-                page.number + 1 - 2 > 1 ? page.number + 1 - 2 : 1,
-                page.number + 1 + 2 < page.totalPages ? page.number + 1 + 2 : page.totalPages)}"
-                        class="page-item" th:classappend="${i == page.number + 1} ? 'active'">
-                        <a class="page-link"
-                           th:href="@{/users/search(
-                    page=${i},
-                    size=${search.size},
-                    username=${search.username},
-                    email=${search.email},
-                    closed=${search.closed},
-                    locked=${search.locked},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                )}"
-                           th:text="${i}">1</a>
-                    </li>
-
-                    <li class="page-item" th:if="${page.number < page.totalPages - 1 - 2}">
-                        <a class="page-link" th:href="@{/users/search(
-                    page=${page.totalPages},
-                    size=${search.size},
-                    username=${search.username},
-                    email=${search.email},
-                    closed=${search.closed},
-                    locked=${search.locked},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                    )}" th:aria-label="#{pagination.last}"><span th:text="${page.totalPages}"></span></a>
-                    </li>
-
-                    <!-- Next button -->
-                    <li class="page-item" th:classappend="${page.last} ? 'disabled'">
-                        <a class="page-link"
-                           th:href="@{/users/search(
-                    page=${page.number + 2},
-                    size=${search.size},
-                    username=${search.username},
-                    email=${search.email},
-                    closed=${search.closed},
-                    locked=${search.locked},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                )}"
-                           th:aria-label="#{pagination.next}">›</a>
-                    </li>
-
-                </ul>
-            </nav>
+            <nav th:replace="~{fragments :: classic-pagination(${page})}"></nav>
 
             <!-- Page info -->
             <div th:if="${page != null}" class="text-center mt-3">

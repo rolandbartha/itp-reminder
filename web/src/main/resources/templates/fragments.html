@@ -180,26 +180,58 @@
     <span>ITP Reminder</span>
 </div>
 
-<!--/* A status chip of the vehicle list (new design). It keeps the other filters of ${search}. */-->
+<!--/* The list fragments below use two variables of the page: ${search}, the list's form object, and
+     ${listLink}, its links (th:with="listLink=${@listLinks.of(...)}", see ListLinks). A link keeps
+     the other filters of the search. */-->
+
+<!--/* A status chip of the vehicle list (new design). */-->
 <a th:fragment="status-chip(value, label, count)" class="chip"
    th:with="active=${(search.status == null ? '' : search.status) == value}"
    th:classappend="${active} ? 'active'" th:attr="aria-current=${active} ? 'true'"
-   th:href="@{/entries/search(query=${search.query}, status=${value}, reminded=${search.reminded},
-            fromDate=${search.fromDate}, toDate=${search.toDate}, size=${search.size},
-            sortBy=${search.sortBy}, direction=${search.direction})}">
+   th:href="@{${listLink.with('status', value)}}">
     <span th:text="${label}">All</span>
     <span class="chip-count" th:text="${count}">8</span>
 </a>
 
-<!--/* A column header of the vehicle list that sorts by "field" (new design); a second click reverses it. */-->
-<a th:fragment="entries-sort(field, label)" class="sort-link"
-   th:href="@{/entries/search(query=${search.query}, status=${search.status}, reminded=${search.reminded},
-            fromDate=${search.fromDate}, toDate=${search.toDate}, size=${search.size}, sortBy=${field},
-            direction=${search.sortBy == field and search.direction == 'asc' ? 'desc' : 'asc'})}">
+<!--/* A column header that sorts the list by "field" (new design); a second click reverses it. */-->
+<a th:fragment="sort-link(field, label)" class="sort-link" th:href="@{${listLink.sort(field)}}">
     <span th:text="${label}">Plate</span>
     <i th:if="${search.sortBy == field}" class="bi" aria-hidden="true"
        th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
 </a>
+
+<!--/* A column header that sorts the list by "field" (classic design); a second click reverses it. */-->
+<a th:fragment="classic-sort-link(field, label)" th:href="@{${listLink.sort(field)}}"
+   class="text-white text-decoration-none d-flex align-items-center gap-1">
+    <span th:text="${label}">Id</span>
+    <i th:if="${search.sortBy == field}" class="bi"
+       th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
+</a>
+
+<!--/* The page buttons under a list table (classic design): previous, the first page, at most five
+     pages around the current one, the last page and next. Pages are numbered from 1 in the URL. */-->
+<nav th:fragment="classic-pagination(page)" th:if="${page != null}" th:aria-label="#{pagination.label}">
+    <ul class="pagination pagination-lg justify-content-center flex-wrap gap-2">
+        <li class="page-item" th:classappend="${page.first} ? 'disabled'">
+            <a class="page-link" th:href="@{${listLink.page(page.number)}}" th:aria-label="#{pagination.previous}">‹</a>
+        </li>
+        <li class="page-item" th:if="${page.number > 1 + 1}">
+            <a class="page-link" th:href="@{${listLink.page(1)}}" th:aria-label="#{pagination.first}">1</a>
+        </li>
+        <li th:each="i : ${#numbers.sequence(
+                page.number + 1 - 2 > 1 ? page.number + 1 - 2 : 1,
+                page.number + 1 + 2 < page.totalPages ? page.number + 1 + 2 : page.totalPages)}" class="page-item"
+            th:classappend="${i == page.number + 1} ? 'active'">
+            <a class="page-link" th:href="@{${listLink.page(i)}}" th:text="${i}">1</a>
+        </li>
+        <li class="page-item" th:if="${page.number < page.totalPages - 1 - 2}">
+            <a class="page-link" th:href="@{${listLink.page(page.totalPages)}}" th:aria-label="#{pagination.last}"><span th:text="${page.totalPages}"></span></a>
+        </li>
+        <li class="page-item" th:classappend="${page.last} ? 'disabled'">
+            <a class="page-link" th:href="@{${listLink.page(page.number + 2)}}" th:aria-label="#{pagination.next}">›</a>
+        </li>
+    </ul>
+</nav>
 
 <!--/* The "more actions" menu of a table row (new design). The fixed strategy keeps the menu
      visible inside the scrolling table box. */-->

@@ -6,8 +6,10 @@
 <body>
 
     <main>
-        <!--/* The new design: header with actions, search box with status chips, selection bar, table and footer. */-->
-        <div th:if="${display.clarity()}" class="container">
+        <!--/* The new design: header with actions, search box with status chips, selection bar, table and footer.
+             The status chips and the sort links keep these fields of the search (see ListLinks). */-->
+        <div th:if="${display.clarity()}" class="container"
+             th:with="listLink=${@listLinks.of('/entries/search', search, 'query', 'status', 'reminded', 'fromDate', 'toDate', 'size', 'sortBy', 'direction')}">
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
                 <div class="d-flex align-items-baseline gap-2">
                     <h1 class="page-title mb-0" th:text="#{nav.vehicles}">Vehicles</h1>
@@ -102,12 +104,12 @@
                             <th scope="col" class="clarity-check">
                                 <input type="checkbox" class="form-check-input" data-select-all th:aria-label="#{entries.selectAll}">
                             </th>
-                            <th scope="col"><a th:replace="~{fragments :: entries-sort('tag', #{column.plate})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: sort-link('tag', #{column.plate})}"></a></th>
                             <th scope="col" th:text="#{column.phone}">Phone</th>
-                            <th scope="col" class="d-none d-lg-table-cell"><a th:replace="~{fragments :: entries-sort('date', #{column.inspected})}"></a></th>
-                            <th scope="col"><a th:replace="~{fragments :: entries-sort('expiryDate', #{column.expires})}"></a></th>
+                            <th scope="col" class="d-none d-lg-table-cell"><a th:replace="~{fragments :: sort-link('date', #{column.inspected})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: sort-link('expiryDate', #{column.expires})}"></a></th>
                             <th scope="col" th:text="#{column.daysLeft}">Days left</th>
-                            <th scope="col"><a th:replace="~{fragments :: entries-sort('reminded', #{column.reminder})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: sort-link('reminded', #{column.reminder})}"></a></th>
                             <th scope="col" class="d-none d-md-table-cell" th:text="#{column.addedBy}">Added by</th>
                             <th scope="col"><span class="visually-hidden" th:text="#{column.actions}">Actions</span></th>
                         </tr>
@@ -149,7 +151,9 @@
             </div>
         </div>
 
-        <div th:unless="${display.clarity()}" class="container">
+        <!--/* The sort and page links keep these fields of the search (see ListLinks). */-->
+        <div th:unless="${display.clarity()}" class="container"
+             th:with="listLink=${@listLinks.of('/entries/search', search, 'size', 'phone', 'tag', 'fromDate', 'toDate', 'reminded', 'sortBy', 'direction', 'page')}">
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-start mb-3">
                 <!-- Left: Text -->
                 <div class="mb-2 mb-md-0">
@@ -235,83 +239,14 @@
                 <table id="entry-table" class="table table-striped table-hover table-bordered align-middle">
                     <thead class="table-dark">
                         <tr>
-                            <th scope="col">
-                                <a th:href="@{/entries/search(
-                        size=${search.size},
-                        phone=${search.phone},
-                        tag=${search.tag},
-                        fromDate=${search.fromDate},
-                        toDate=${search.toDate},
-                        reminded=${search.reminded},
-                        sortBy='id',
-                        direction=${search.sortBy == 'id' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}" class="text-white text-decoration-none d-flex align-items-center gap-1">
-                                    <span th:text="#{common.id}">Id</span>
-                                    <i th:if="${search.sortBy == 'id'}" class="bi"
-                                        th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                                </a>
-                            </th>
-
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link('id', #{common.id})}"></a></th>
                             <th scope="col" th:text="#{column.phone}">Phone</th>
-
-                            <th scope="col">
-                                <a th:href="@{/entries/search(
-                        size=${search.size},
-                        phone=${search.phone},
-                        tag=${search.tag},
-                        fromDate=${search.fromDate},
-                        toDate=${search.toDate},
-                        reminded=${search.reminded},
-                        sortBy='tag',
-                        direction=${search.sortBy == 'tag' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}" class="text-white text-decoration-none d-flex align-items-center gap-1">
-                                    <span th:text="#{column.tag}">Tag</span>
-                                    <i th:if="${search.sortBy == 'tag'}" class="bi"
-                                        th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                                </a>
-                            </th>
-
-                            <th scope="col">
-                                <a th:href="@{/entries/search(
-                        size=${search.size},
-                        phone=${search.phone},
-                        tag=${search.tag},
-                        fromDate=${search.fromDate},
-                        toDate=${search.toDate},
-                        reminded=${search.reminded},
-                        sortBy='date',
-                        direction=${search.sortBy == 'date' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}" class="text-white text-decoration-none d-flex align-items-center gap-1">
-                                    <span th:text="#{column.date}">Date</span>
-                                    <i th:if="${search.sortBy == 'date'}" class="bi"
-                                        th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                                </a>
-                            </th>
-
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link('tag', #{column.tag})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link('date', #{column.date})}"></a></th>
                             <th scope="col" th:text="#{column.expiry}">Expiry</th>
                             <th scope="col" th:if="${display.clarity()}" th:text="#{column.daysLeft}">Days left</th>
                             <th scope="col" th:text="#{column.addedBy}">Added by</th>
-
-                            <th scope="col">
-                                <a th:href="@{/entries/search(
-                        size=${search.size},
-                        phone=${search.phone},
-                        tag=${search.tag},
-                        fromDate=${search.fromDate},
-                        toDate=${search.toDate},
-                        reminded=${search.reminded},
-                        sortBy='reminded',
-                        direction=${search.sortBy == 'reminded' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}" class="text-white text-decoration-none d-flex align-items-center gap-1">
-                                    <span th:text="#{column.reminded}">Reminded</span>
-                                    <i th:if="${search.sortBy == 'reminded'}" class="bi"
-                                        th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                                </a>
-                            </th>
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link('reminded', #{column.reminded})}"></a></th>
                             <th scope="col" th:unless="${display.clarity()}" th:text="#{common.status}">Status</th>
 
                             <th scope="col" th:text="#{column.actions}">Actions</th>
@@ -362,89 +297,7 @@
                 </table>
                 </div>
 
-                <!-- Pagination -->
-                <nav th:if="${page != null}" th:aria-label="#{pagination.label}">
-                    <ul class="pagination pagination-lg justify-content-center flex-wrap gap-2">
-
-                        <!-- Previous button -->
-                        <li class="page-item" th:classappend="${page.first} ? 'disabled'">
-                            <a class="page-link" th:href="@{/entries/search(
-                    page=${page.number},
-                    size=${search.size},
-                    phone=${search.phone},
-                    tag=${search.tag},
-                    fromDate=${search.fromDate},
-                    toDate=${search.toDate},
-                    reminded=${search.reminded},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                    )}" th:aria-label="#{pagination.previous}">‹</a>
-                        </li>
-
-                        <!-- Bounding buttons -->
-                        <li class="page-item" th:if="${page.number > 1 + 1}">
-                            <a class="page-link" th:href="@{/entries/search(
-                    page=${1},
-                    size=${search.size},
-                    phone=${search.phone},
-                    tag=${search.tag},
-                    fromDate=${search.fromDate},
-                    toDate=${search.toDate},
-                    reminded=${search.reminded},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                    )}" th:aria-label="#{pagination.first}">1</a>
-                        </li>
-
-                        <!-- Page numbers (show max 5 pages around current) -->
-                        <li th:each="i : ${#numbers.sequence(
-                page.number + 1 - 2 > 1 ? page.number + 1 - 2 : 1,
-                page.number + 1 + 2 < page.totalPages ? page.number + 1 + 2 : page.totalPages)}" class="page-item"
-                            th:classappend="${i == page.number + 1} ? 'active'">
-                            <a class="page-link" th:href="@{/entries/search(
-                    page=${i},
-                    size=${search.size},
-                    phone=${search.phone},
-                    tag=${search.tag},
-                    fromDate=${search.fromDate},
-                    toDate=${search.toDate},
-                    reminded=${search.reminded},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                )}" th:text="${i}">1</a>
-                        </li>
-
-                        <li class="page-item" th:if="${page.number < page.totalPages - 1 - 2}">
-                            <a class="page-link" th:href="@{/entries/search(
-                    page=${page.totalPages},
-                    size=${search.size},
-                    phone=${search.phone},
-                    tag=${search.tag},
-                    fromDate=${search.fromDate},
-                    toDate=${search.toDate},
-                    reminded=${search.reminded},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                    )}" th:aria-label="#{pagination.last}"><span th:text="${page.totalPages}"></span></a>
-                        </li>
-
-                        <!-- Next button -->
-                        <li class="page-item" th:classappend="${page.last} ? 'disabled'">
-                            <a class="page-link" th:href="@{/entries/search(
-                    page=${page.number + 2},
-                    size=${search.size},
-                    phone=${search.phone},
-                    tag=${search.tag},
-                    fromDate=${search.fromDate},
-                    toDate=${search.toDate},
-                    reminded=${search.reminded},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                )}" th:aria-label="#{pagination.next}">›</a>
-                        </li>
-
-                    </ul>
-                </nav>
+                <nav th:replace="~{fragments :: classic-pagination(${page})}"></nav>
 
                 <!-- Page info -->
                 <div th:if="${page != null}" class="text-center mt-3">
