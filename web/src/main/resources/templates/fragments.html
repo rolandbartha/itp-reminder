@@ -18,7 +18,10 @@
     <link rel="stylesheet" th:href="@{/css/clarity.css}">
 </th:block>
 
-<div th:fragment="header" th:with="authenticated=${#authorization.expression('isAuthenticated()')}">
+<!--/* The roles decide which menu links a user sees; the pages behind the links check the same roles. */-->
+<div th:fragment="header" th:with="authenticated=${#authorization.expression('isAuthenticated()')},
+        admin=${#authorization.expression('hasRole(''ADMIN'')')},
+        adminOrModerator=${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}">
 
     <!--/* The new design. On phones and tablets the main menu folds into the menu button. */-->
     <header th:if="${display.clarity()}" class="clarity-header">
@@ -37,26 +40,10 @@
             </div>
             <div th:if="${authenticated}" class="collapse navbar-collapse" id="main-menu">
                 <ul class="navbar-nav gap-lg-1 me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" th:href="@{/home}" th:text="#{nav.home}"
-                           th:classappend="${#strings.startsWith(returnTo, '/home')} ? 'active'"
-                           th:attr="aria-current=${#strings.startsWith(returnTo, '/home')} ? 'page'">Home</a>
-                    </li>
-                    <li class="nav-item" th:if="${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}">
-                        <a class="nav-link" th:href="@{/entries}" th:text="#{nav.vehicles}"
-                           th:classappend="${#strings.startsWith(returnTo, '/entries')} ? 'active'"
-                           th:attr="aria-current=${#strings.startsWith(returnTo, '/entries')} ? 'page'">Vehicles</a>
-                    </li>
-                    <li class="nav-item" th:if="${#authorization.expression('hasRole(''ADMIN'')')}">
-                        <a class="nav-link" th:href="@{/users}" th:text="#{nav.users}"
-                           th:classappend="${#strings.startsWith(returnTo, '/users')} ? 'active'"
-                           th:attr="aria-current=${#strings.startsWith(returnTo, '/users')} ? 'page'">Users</a>
-                    </li>
-                    <li class="nav-item" th:if="${#authorization.expression('hasRole(''ADMIN'')')}">
-                        <a class="nav-link" th:href="@{/admin/settings}" th:text="#{nav.settings}"
-                           th:classappend="${#strings.startsWith(returnTo, '/admin')} ? 'active'"
-                           th:attr="aria-current=${#strings.startsWith(returnTo, '/admin')} ? 'page'">Settings</a>
-                    </li>
+                    <li th:replace="~{fragments :: nav-item(@{/home}, #{nav.home}, '/home', true)}"></li>
+                    <li th:replace="~{fragments :: nav-item(@{/entries}, #{nav.vehicles}, '/entries', ${adminOrModerator})}"></li>
+                    <li th:replace="~{fragments :: nav-item(@{/users}, #{nav.users}, '/users', ${admin})}"></li>
+                    <li th:replace="~{fragments :: nav-item(@{/admin/settings}, #{nav.settings}, '/admin', ${admin})}"></li>
                 </ul>
                 <div class="clarity-account d-flex align-items-center gap-3 me-lg-3">
                     <a class="clarity-user" th:href="@{/profile}" th:title="#{nav.profile}">
@@ -83,13 +70,10 @@
             <th:block th:if="${authenticated}">
 
                 <nav class="nav">
-                    <a class="nav-link px-2 text-dark" th:href="@{/home}" th:text="#{nav.home}">Home</a>
-
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}" th:href="@{/entries}" th:text="#{nav.entries}">Data Entries</a>
-
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'')')}" th:href="@{/users}" th:text="#{nav.users}">Users</a>
-
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'')')}" th:href="@{/admin/settings}" th:text="#{nav.settings}">Settings</a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/home}, #{nav.home}, true)}"></a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/entries}, #{nav.entries}, ${adminOrModerator})}"></a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/users}, #{nav.users}, ${admin})}"></a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/admin/settings}, #{nav.settings}, ${admin})}"></a>
                 </nav>
 
                 <div class="d-flex align-items-center gap-2">
@@ -104,6 +88,18 @@
         </div>
     </header>
 </div>
+
+<!--/* A link of the main menu (new design). "section" is the path its pages start with: the link is
+     active on all of them, for example on the vehicle list and on the vehicle form. "shown" is false
+     when the user's roles do not allow the page. */-->
+<li th:fragment="nav-item(url, label, section, shown)" th:if="${shown}" class="nav-item"
+    th:with="active=${#strings.startsWith(returnTo, section)}">
+    <a class="nav-link" th:href="${url}" th:text="${label}"
+       th:classappend="${active} ? 'active'" th:attr="aria-current=${active} ? 'page'">Home</a>
+</li>
+
+<!--/* A link of the main menu (classic design). "shown" is false when the user's roles do not allow the page. */-->
+<a th:fragment="classic-nav-link(url, label, shown)" th:if="${shown}" class="nav-link px-2 text-dark" th:href="${url}" th:text="${label}">Home</a>
 
 <!--/* Language and theme menus in the header. They also work on the login page. Each choice is a
      small POST form, so it works without JavaScript; Bootstrap's dropdown opens the menu. */-->
@@ -174,32 +170,89 @@
     <i class="bi bi-sticky-fill text-warning" aria-hidden="true"></i>
 </button>
 
+<!--/* The expiry status of a vehicle as a badge (classic design): Expired, Expiring (inside the
+     reminder window) or Valid. */-->
+<th:block th:fragment="status-badge(entry)">
+    <span th:if="${entry.expired}" class="badge bg-danger" th:text="#{status.expired}">Expired</span>
+    <span th:if="${entry.soon}" class="badge bg-warning" th:text="#{status.expiring}">Expiring</span>
+    <span th:if="${!entry.expired && !entry.soon}" class="badge bg-success" th:text="#{status.valid}">Valid</span>
+</th:block>
+
+<!--/* Whether the reminder of a vehicle was sent, as a Yes or No badge (classic design). */-->
+<th:block th:fragment="reminded-badge(entry)">
+    <span th:if="${entry.reminded}" class="badge bg-success" th:text="#{common.yes}">Yes</span>
+    <span th:unless="${entry.reminded}" class="badge bg-danger" th:text="#{common.no}">No</span>
+</th:block>
+
+<!--/* Whether a user account is closed, as a badge (classic design). */-->
+<th:block th:fragment="closed-badge(user)">
+    <span th:if="${user.closed}" class="badge bg-danger" th:text="#{common.closed}">Closed</span>
+    <span th:unless="${user.closed}" class="badge bg-success" th:text="#{common.active}">Active</span>
+</th:block>
+
+<!--/* Whether a user account is locked, as a badge (classic design). */-->
+<th:block th:fragment="locked-badge(user)">
+    <span th:if="${user.locked}" class="badge bg-danger" th:text="#{common.locked}">Locked</span>
+    <span th:unless="${user.locked}" class="badge bg-success" th:text="#{common.unlocked}">Unlocked</span>
+</th:block>
+
 <!--/* Brand on the login and two-step login cards (new design). */-->
 <div th:fragment="auth-brand" class="clarity-brand mb-3">
     <span class="clarity-logo" aria-hidden="true">ITP</span>
     <span>ITP Reminder</span>
 </div>
 
-<!--/* A status chip of the vehicle list (new design). It keeps the other filters of ${search}. */-->
-<a th:fragment="status-chip(value, label, count)" class="chip"
-   th:with="active=${(search.status == null ? '' : search.status) == value}"
+<!--/* The list fragments below take "link", the links of the list. The page builds it once with
+     th:with="listLink=${@listLinks.of(...)}" (see ListLinks). Each link keeps the other filters. */-->
+
+<!--/* A status chip of the vehicle list (new design). It is active when the list shows this status. */-->
+<a th:fragment="status-chip(link, value, label, count)" class="chip"
+   th:with="active=${link.value('status') == value}"
    th:classappend="${active} ? 'active'" th:attr="aria-current=${active} ? 'true'"
-   th:href="@{/entries/search(query=${search.query}, status=${value}, reminded=${search.reminded},
-            fromDate=${search.fromDate}, toDate=${search.toDate}, size=${search.size},
-            sortBy=${search.sortBy}, direction=${search.direction})}">
+   th:href="@{${link.with('status', value)}}">
     <span th:text="${label}">All</span>
     <span class="chip-count" th:text="${count}">8</span>
 </a>
 
-<!--/* A column header of the vehicle list that sorts by "field" (new design); a second click reverses it. */-->
-<a th:fragment="entries-sort(field, label)" class="sort-link"
-   th:href="@{/entries/search(query=${search.query}, status=${search.status}, reminded=${search.reminded},
-            fromDate=${search.fromDate}, toDate=${search.toDate}, size=${search.size}, sortBy=${field},
-            direction=${search.sortBy == field and search.direction == 'asc' ? 'desc' : 'asc'})}">
+<!--/* A column header that sorts the list by "field" (new design); a second click reverses it. */-->
+<a th:fragment="sort-link(link, field, label)" class="sort-link" th:href="@{${link.sort(field)}}">
     <span th:text="${label}">Plate</span>
-    <i th:if="${search.sortBy == field}" class="bi" aria-hidden="true"
-       th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
+    <i th:if="${link.sortedBy(field)}" class="bi" aria-hidden="true"
+       th:classappend="${link.ascending()} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
 </a>
+
+<!--/* A column header that sorts the list by "field" (classic design); a second click reverses it. */-->
+<a th:fragment="classic-sort-link(link, field, label)" th:href="@{${link.sort(field)}}"
+   class="text-white text-decoration-none d-flex align-items-center gap-1">
+    <span th:text="${label}">Id</span>
+    <i th:if="${link.sortedBy(field)}" class="bi"
+       th:classappend="${link.ascending()} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
+</a>
+
+<!--/* The page buttons under a list table (classic design): previous, the first page, at most five
+     pages around the current one, the last page and next. Pages are numbered from 1 in the URL. */-->
+<nav th:fragment="classic-pagination(link, page)" th:if="${page != null}" th:aria-label="#{pagination.label}">
+    <ul class="pagination pagination-lg justify-content-center flex-wrap gap-2">
+        <li class="page-item" th:classappend="${page.first} ? 'disabled'">
+            <a class="page-link" th:href="@{${link.page(page.number)}}" th:aria-label="#{pagination.previous}">‹</a>
+        </li>
+        <li class="page-item" th:if="${page.number > 1 + 1}">
+            <a class="page-link" th:href="@{${link.page(1)}}" th:aria-label="#{pagination.first}">1</a>
+        </li>
+        <li th:each="i : ${#numbers.sequence(
+                page.number + 1 - 2 > 1 ? page.number + 1 - 2 : 1,
+                page.number + 1 + 2 < page.totalPages ? page.number + 1 + 2 : page.totalPages)}" class="page-item"
+            th:classappend="${i == page.number + 1} ? 'active'">
+            <a class="page-link" th:href="@{${link.page(i)}}" th:text="${i}">1</a>
+        </li>
+        <li class="page-item" th:if="${page.number < page.totalPages - 1 - 2}">
+            <a class="page-link" th:href="@{${link.page(page.totalPages)}}" th:aria-label="#{pagination.last}"><span th:text="${page.totalPages}"></span></a>
+        </li>
+        <li class="page-item" th:classappend="${page.last} ? 'disabled'">
+            <a class="page-link" th:href="@{${link.page(page.number + 2)}}" th:aria-label="#{pagination.next}">›</a>
+        </li>
+    </ul>
+</nav>
 
 <!--/* The "more actions" menu of a table row (new design). The fixed strategy keeps the menu
      visible inside the scrolling table box. */-->
