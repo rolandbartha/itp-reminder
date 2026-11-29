@@ -692,6 +692,26 @@ public class MainScreenTest {
     }
 
     @Test
+    public void testModeSendsNoWaitingMarkAndKeepsTheVehicleHidden() {
+        // Vehicle 2 got its SMS in a real send; then the user switched to test mode
+        new PendingMarks(context()).add(apiServer(), 2);
+
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 07 RTX")) {
+            SystemClock.sleep(1500);
+            assertEquals("test mode sends nothing to the server", 0, postCount());
+            onView(withText("BH 12 KLM")).check(doesNotExist()); // it already got its SMS
+            assertEquals(Collections.singleton(2L), new PendingMarks(context()).ids(apiServer()));
+        }
+
+        useRealSms();
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("real mode sends the waiting mark", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+        }
+    }
+
+    @Test
     public void marksForAnotherServerWaitAndAreNotHiddenThenGoOutOnTheirServer() throws IOException {
         useRealSms();
         // Vehicle 2 of server A got its SMS, but A did not mark it yet

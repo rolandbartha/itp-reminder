@@ -192,10 +192,11 @@ public class MainActivity extends AppCompatActivity {
             handler.postDelayed(testSendStep, TEST_SEND_DELAY_MILLIS);
         }
         String server = currentServer();
-        if (!session.sending && !session.updateRunning && !pendingMarks.ids(server).isEmpty()) {
+        if (!session.sending && !session.updateRunning && isSmsServiceOn() && !pendingMarks.ids(server).isEmpty()) {
             // An earlier send to this server handed these vehicles to an SMS app, but the server did
             // not mark them (Android stopped the app, or POST /update failed): mark them now. No SMS
-            // is sent again. Marks for another server wait until the app uses that server again.
+            // is sent again. Marks for another server wait until the app uses that server again, and
+            // test mode never sends anything to the server (the vehicles stay hidden meanwhile).
             postUpdate(server, new ArrayList<>(pendingMarks.ids(server)));
         } else {
             fetchData();
