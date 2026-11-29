@@ -160,3 +160,8 @@ header, footer {
     padding-right: 0;
     text-decoration: none;
 }
+
+/* Import problems: a plate longer than this ends with "…" (import-problems.html), so the Problem column stays on screen */
+.import-plate {
+    max-width: 12rem;
+}

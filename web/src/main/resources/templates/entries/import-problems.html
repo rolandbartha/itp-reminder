@@ -27,7 +27,9 @@
                     <tbody>
                     <tr th:each="problem : ${problems}">
                         <td th:text="${problem.row()} ?: '—'">5</td>
-                        <td class="text-nowrap" th:text="${problem.plate()} ?: '—'">BH 12 KLM</td>
+                        <!--/* A very long plate ends with "…" (the full plate is in the title), so the Problem column stays on screen */-->
+                        <td class="text-nowrap"><span class="import-plate d-inline-block text-truncate align-bottom"
+                                                      th:title="${problem.plate()}" th:text="${problem.plate()} ?: '—'">BH 12 KLM</span></td>
                         <!--/* text-wrap: the table cells of the new design stay on one line */-->
                         <td class="text-wrap" th:text="${#messages.msgWithParams(problem.messageKey(), problem.arguments())}">The duration is empty.</td>
                     </tr>
