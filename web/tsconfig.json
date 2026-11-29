@@ -1,0 +1,36 @@
+{
+  // The page scripts: src/main/typescript/NAME.ts becomes build/generated/typescript/static/js/NAME.js.
+  // build.gradle.kts adds build/generated/typescript as a resource folder, so the jar has static/js/NAME.js,
+  // as the templates load it. Run it with ./gradlew compileTypeScript (or any build).
+  //
+  // The templates load the scripts as classic scripts (no type="module"), so a source has no import or
+  // export (PageScriptsTest checks the output), and each script keeps its names inside a function.
+  "compilerOptions": {
+    // ES2019 keeps the syntax of the old JavaScript files as it is. Newer syntax (?. and ??) is changed
+    // into ES2019 code, so it also runs in Safari 13, as theme.js must.
+    "target": "ES2019",
+    "lib": ["dom", "es2020"],
+    // No type packages from node_modules/@types: the scripts run in the browser.
+    "types": [],
+
+    "strict": true,
+    "noImplicitAny": true,
+    // The old scripts were not in strict mode, and tsc writes "use strict" at the top of each file when
+    // alwaysStrict is on. Off, the output is the code of the old scripts with no change in behaviour.
+    // The type checks of "strict" stay on.
+    "alwaysStrict": false,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "forceConsistentCasingInFileNames": true,
+    // A type error writes no file, so the build cannot continue with old or half-written scripts.
+    "noEmitOnError": true,
+
+    // Readable output with the comments, and no source maps: the output is nearly the same as the source.
+    "removeComments": false,
+    "sourceMap": false,
+    "newLine": "lf",
+    "rootDir": "src/main/typescript",
+    "outDir": "build/generated/typescript/static/js"
+  },
+  "include": ["src/main/typescript"]
+}
