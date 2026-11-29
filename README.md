@@ -59,7 +59,7 @@ A full-featured Spring Boot web application to manage expiring periodic technica
 
 | Backend         | Frontend          | Security             | Database      |
 |----------------|-------------------|----------------------|---------------|
-| Java 17         | Thymeleaf (HTML/CSS/JS) | Spring Security w/ 2FA & TD |  |
+| Java 17         | Thymeleaf (HTML/CSS/TypeScript) | Spring Security w/ 2FA & TD |  |
 | Spring Boot     | Bootstrap 5       | Mobile Authenticator | Spring Data JPA |
 | Gradle          |                   |                      |               |
 
@@ -72,6 +72,20 @@ To upgrade one, change only its version in `web/build.gradle.kts`. Templates lea
 All pages load them through `templates/fragments.html` (`head-links` in `<head>`, the Bootstrap script in `footer`).
 Static file URLs written with `@{...}` get a content hash (`/css/style-<md5>.css`) and a one-year browser cache, so a changed file reaches users at once.
 Plain URLs without the hash still work, but browsers check them again on each use, so always link static files with `th:href`/`th:src`.
+
+### Page scripts (TypeScript)
+
+The page scripts are written in TypeScript: `web/src/main/typescript/NAME.ts`, one file for each script.
+The build compiles them with `tsc` (no bundler) into `static/js/NAME.js`, and the templates load them as before: `<script th:src="@{/js/NAME.js}">`.
+
+- You do not need to install Node. The Gradle plugin `com.github.node-gradle.node` downloads the Node version that `web/build.gradle.kts` sets (into `web/.gradle/nodejs`), and `npm ci` installs the TypeScript version from `web/package-lock.json`.
+- `./gradlew compileTypeScript` compiles the scripts into `web/build/generated/typescript/static/js`. `build`, `bootJar`, `test` and `bootRun` do this first. A type error stops the build.
+- `web/tsconfig.json` has the settings: strict type checks, ES2019 output that keeps the comments, no source maps.
+- The scripts are classic scripts, not modules: do not use `import` or `export`. Put the code of a script in a function, `(function () { ... })();`, so that its names do not become global names.
+- `globals.d.ts` has the types of the libraries that the templates load with their own `<script>` tags (Bootstrap, intl-tel-input). Add a member there when a script starts to use it.
+- To add a script, add `NAME.ts` and load `@{/js/NAME.js}` in a template. Do not put `.js` files in `src/main/resources/static/js`: `PageScriptsTest` fails the build.
+- While `bootRun` runs, `./gradlew processResources` puts a changed script into the app (then reload the page). `./gradlew -t processResources` does this each time you save a file.
+- IntelliJ IDEA: when IntelliJ runs the app with Gradle (the default for a Gradle project), it compiles the scripts. When IntelliJ builds the app itself, run `./gradlew compileTypeScript` first, and again after you change a script, or start the app with `./gradlew bootRun`. For the type checks in the editor, IntelliJ IDEA Ultimate uses `web/node_modules/typescript` after the first build; as the Node interpreter, select the one in `web/.gradle/nodejs`.
 
 ---
 
@@ -164,8 +178,9 @@ project-root/
 │           │       ├── models/                    # JPA entities (User, DataEntry, etc.)
 │           │       ├── repositories/              # Spring Data JPA interfaces
 │           │       └── services/                  # Application services
+│           ├── typescript/                        # Page scripts, compiled to static/js
 │           └── resources/
-│               ├── static/                        # CSS, JS & images
+│               ├── static/                        # CSS & images
 │               ├── templates/                     # Thymeleaf templates (views)
 │               └── application.properties         # Configuration
 │
