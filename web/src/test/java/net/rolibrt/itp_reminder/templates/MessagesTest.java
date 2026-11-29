@@ -60,6 +60,19 @@ class MessagesTest {
     }
 
     @Test
+    void theVehicleFormsSayVehicleAsTheMenuDoes() {
+        Map<String, String> word = Map.of("messages.properties", "vehicle",
+                "messages_ro.properties", "vehicul", "messages_hu.properties", "jármű");
+        LANGUAGES.forEach((file, texts) -> {
+            for (String key : new String[]{"title.addEntry", "title.editEntry", "entries.addTitle", "entries.editTitle",
+                    "entries.addSubtitle", "entries.editSubtitle"}) {
+                assertThat(texts.getProperty(key)).as(file + ": " + key)
+                        .containsIgnoringCase(word.get(file)).doesNotContainIgnoringCase("entry");
+            }
+        });
+    }
+
+    @Test
     void everyKeyInTheTemplatesHasAText() throws IOException {
         Set<String> keys = new TreeSet<>();
         Set<String> prefixes = new TreeSet<>();

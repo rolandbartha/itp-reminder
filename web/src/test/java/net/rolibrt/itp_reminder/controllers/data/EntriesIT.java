@@ -95,6 +95,18 @@ class EntriesIT extends IntegrationTest {
     }
 
     @Test
+    void theVehicleFormsSayVehicleAsTheMenuDoes() throws Exception {
+        DataEntry entry = data.entryExpiringIn("BH 12 KLM", 30, false);
+
+        String add = mvc.perform(get("/entries/add").with(loggedInAs(moderator))).andReturn().getResponse().getContentAsString();
+        String edit = mvc.perform(get("/entries/edit/" + entry.getId()).with(loggedInAs(moderator)))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(add).contains("<title>Add Vehicle</title>", ">Add Vehicle</h2>", "to add a vehicle.").doesNotContain("Data Entry");
+        assertThat(edit).contains("<title>Edit Vehicle</title>", ">Edit Vehicle</h2>", "to edit the vehicle.").doesNotContain("Data Entry");
+    }
+
+    @Test
     void missingFieldsShowTheFormWithErrors() throws Exception {
         mvc.perform(post("/entries/add").with(loggedInAs(moderator)).with(csrf())
                         .param("phone", "").param("tag", "").param("date", ""))
