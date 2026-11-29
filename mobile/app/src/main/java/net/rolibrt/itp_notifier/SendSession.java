@@ -30,8 +30,9 @@ public class SendSession extends ViewModel {
     final List<Long> handedIds = new ArrayList<>();
     /** When a real send goes on with the next vehicle. */
     final RealSendSteps steps = new RealSendSteps();
-    /** A POST /update waits for its answer: do not send the same marks again meanwhile. */
-    boolean updateRunning;
+    /** The POST /update requests that wait for their answer (the update of a send can overlap with
+     *  a retry of older marks). */
+    private int updatesRunning;
 
     /** Starts a send with these vehicles of this server. */
     void start(List<DataEntry> vehicles, boolean real, String server) {
@@ -52,6 +53,23 @@ public class SendSession extends ViewModel {
             ids.add(entry.getId());
         }
         return ids;
+    }
+
+    /** A POST /update starts. */
+    void updateStarted() {
+        updatesRunning++;
+    }
+
+    /** A POST /update got its answer (or failed). */
+    void updateEnded() {
+        if (updatesRunning > 0) {
+            updatesRunning--;
+        }
+    }
+
+    /** Whether a POST /update waits for its answer: do not send the same marks again meanwhile. */
+    boolean updateRunning() {
+        return updatesRunning > 0;
     }
 
     /** Ends the send; the vehicles that were not handled yet stay as they are. */

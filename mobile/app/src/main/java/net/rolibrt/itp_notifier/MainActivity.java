@@ -198,7 +198,7 @@ public class MainActivity extends AppCompatActivity {
                     stopped[0], stopped[1]), Toast.LENGTH_LONG).show();
         }
         String server = currentServer();
-        if (!session.sending && !session.updateRunning && isSmsServiceOn() && !pendingMarks.ids(server).isEmpty()) {
+        if (!session.sending && !session.updateRunning() && isSmsServiceOn() && !pendingMarks.ids(server).isEmpty()) {
             // An earlier send to this server handed these vehicles to an SMS app, but the server did
             // not mark them (Android stopped the app, or POST /update failed): mark them now. No SMS
             // is sent again. Marks for another server wait until the app uses that server again, and
@@ -547,7 +547,7 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
 
-        session.updateRunning = true;
+        session.updateStarted();
         client.newCall(request).enqueue(new Callback() {
             @Override
             public void onFailure(Call call, IOException e) {
@@ -571,7 +571,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** The answer to POST /update, on the UI thread (PendingMarks changes only there). */
     private void updateDone(String server, List<Long> ids, boolean marked) {
-        session.updateRunning = false;
+        session.updateEnded();
         if (marked) {
             pendingMarks.remove(server, ids);
         } else {
