@@ -397,6 +397,18 @@ public class MainScreenTest {
     }
 
     @Test
+    public void selectAllWithOnlyVehiclesWithoutAPhoneNumberSelectsNothing() {
+        entriesBody = json(entry(1, "BH 01 NUL", JSONObject.NULL, 2, null), entry(2, "BH 02 EMP", "", 3, null));
+
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 02 EMP")) {
+            onView(withId(R.id.selectAllButton)).perform(click());
+
+            onView(withId(R.id.selectAllButton)).check(matches(withText(str(R.string.select_all))));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send_count, 0))));
+        }
+    }
+
+    @Test
     public void aVehicleWithoutAPhoneNumberShowsNoEmptyPhoneLine() {
         entriesBody = vehiclesWithoutPhones();
 

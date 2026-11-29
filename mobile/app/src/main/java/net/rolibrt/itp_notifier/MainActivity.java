@@ -234,16 +234,19 @@ public class MainActivity extends AppCompatActivity {
      * vehicle without a phone number cannot get an SMS, so it is never selected.
      */
     private void setSelected(boolean value, boolean notify) {
-        allSelected = value;
         for (DataEntry entry : visibleEntries) {
-            entry.setSelected(allSelected && Utils.hasPhone(entry.getPhone()));
+            entry.setSelected(value && Utils.hasPhone(entry.getPhone()));
         }
-        selectAllButton.setText(allSelected ? R.string.deselect_all : R.string.select_all);
         if (notify) adapter.notifyDataSetChanged();
-        showSendMode();
+        // The same rule as after a tap: with only phone-less vehicles on screen nothing is selected,
+        // so the button keeps "Select all"
+        showSelectionState();
     }
 
-    /** After a tap on one vehicle: the "select all" text and the count on the send button. */
+    /**
+     * After a tap on one vehicle (or "Select all"): the "select all" text and the count on the send
+     * button. "All selected" counts only the vehicles that can be selected (with a phone number).
+     */
     private void showSelectionState() {
         List<DataEntry> selectable = new ArrayList<>();
         for (DataEntry entry : visibleEntries) {
