@@ -343,4 +343,23 @@ class EntriesIT extends IntegrationTest {
                 .containsPattern("name=\"page\" value=\"1\"[^>]*aria-label=\"Previous\"")
                 .containsPattern("name=\"page\" value=\"3\"[^>]*aria-label=\"Next\"");
     }
+
+    @Test
+    void aPageAfterTheEndShowsTheLastPageInBothDesigns() throws Exception {
+        for (int i = 1; i <= 21; i++) {
+            data.entry("P" + i, INSPECTED, 12, false);
+        }
+
+        String clarity = listed("size", "10", "page", "999", "sortBy", "id", "direction", "asc");
+        String classic = mvc.perform(get("/entries/search").with(loggedInAs(moderator)).cookie(new Cookie("design", "classic"))
+                        .param("size", "10").param("page", "999"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // Not "9,981–9,980 of 21" and "999 / 3"
+        assertThat(clarity).contains("21–21 of 21", "3 / 3", ">P21<").doesNotContain("999 / 3");
+        assertThat(classic).contains("Page 3 of 3, Total entries: 21", ">P21<")
+                // The search form sends the shown page again
+                .contains("type=\"hidden\" name=\"page\" value=\"3\"");
+    }
 }

@@ -6,12 +6,12 @@ import net.rolibrt.itp_reminder.dtos.DataEntrySearchDto;
 import net.rolibrt.itp_reminder.dtos.VehicleCounts;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
+import net.rolibrt.itp_reminder.utils.ListPages;
 import net.rolibrt.itp_reminder.utils.ListSort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,12 +41,17 @@ public class DataEntryService {
         return settingsService.getInt("reminder_days", 10);
     }
 
+    /** The page of the search; a page after the last one gives the last page (see ListPages). */
     public Page<DataEntry> searchDataEntries(DataEntrySearchDto search) {
-        int safePage = Math.max(0, search.getPage() - 1);
-        int safeSize = Math.min(Math.max(search.getSize(), 1), 100);
         Sort sort = ListSort.of(search.getSortBy(), search.getDirection(), SORTABLE);
-        Pageable pageable = PageRequest.of(safePage, safeSize, sort);
-        return dataEntryRepository.findAll(DataEntrySearchDto.filter(search, LocalDate.now(), getReminderWindow()), pageable);
+        Specification<DataEntry> filter = DataEntrySearchDto.filter(search, LocalDate.now(), getReminderWindow());
+        Page<DataEntry> page = ListPages.find(search.getPage(), search.getSize(), sort,
+                pageable -> dataEntryRepository.findAll(filter, pageable));
+        if (page.getNumber() + 1 < search.getPage()) {
+            // The forms of the list send the page again: the page that is shown
+            search.setPage(page.getNumber() + 1);
+        }
+        return page;
     }
 
     public VehicleCounts getVehicleCounts() {
