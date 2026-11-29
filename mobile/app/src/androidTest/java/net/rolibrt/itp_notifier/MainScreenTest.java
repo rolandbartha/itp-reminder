@@ -455,6 +455,9 @@ public class MainScreenTest {
     @Test
     public void aSecondSendCannotStartWhileASendRuns() {
         useRealSms();
+        // The stub of the SMS intent can pause and resume the screen at once; on a slow device the
+        // send could end before the checks below. The longer wait keeps it running meanwhile.
+        MainActivity.returnDelayMillis = 3000;
 
         try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
             onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
@@ -474,6 +477,7 @@ public class MainScreenTest {
             });
             onView(withId(R.id.sheetConfirm)).check(doesNotExist());
 
+            MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
             RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 2);
             assertNotNull("update request after the returns", update);
             assertEquals("both vehicles of the one send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
@@ -595,6 +599,9 @@ public class MainScreenTest {
     @Test
     public void aRecreateWhileTheSmsAppIsOpenKeepsTheSendAndMarksEveryVehicleOnce() {
         useRealSms();
+        // The stub of the SMS intent can pause and resume the screen at once; the longer wait keeps
+        // the second SMS app until after the recreate
+        MainActivity.returnDelayMillis = 3000;
 
         try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
             onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
@@ -611,6 +618,7 @@ public class MainScreenTest {
             // The send goes on with the second vehicle; the first one is not offered again meanwhile
             eventually(() -> intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40741909330")))));
             onView(withText("BH 12 KLM")).check(doesNotExist());
+            MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
             RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
             assertNotNull("update request after the last vehicle", update);
             assertEquals("both vehicles of the send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
