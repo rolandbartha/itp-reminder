@@ -34,10 +34,11 @@
     document.addEventListener('pointerdown', () => { stepping = false; }, true);
 
     document.addEventListener('keydown', (event) => {
-        const typeAhead = event.key.length === 1 && event.key !== ' '
-            && !event.ctrlKey && !event.altKey && !event.metaKey;
-        stepping = (STEP_KEYS.has(event.key) && !event.altKey) || typeAhead;
-        if (event.key === 'Enter' && pending && sameField(event.target, pending)) {
+        // Some keydown events have no key, for example from Chrome's autofill
+        const key = event.key || '';
+        const typeAhead = key.length === 1 && key !== ' ' && !event.ctrlKey && !event.altKey && !event.metaKey;
+        stepping = (STEP_KEYS.has(key) && !event.altKey) || typeAhead;
+        if (key === 'Enter' && pending && sameField(event.target, pending)) {
             event.preventDefault();
             sendPending();
         }
