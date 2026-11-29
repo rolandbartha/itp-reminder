@@ -13,12 +13,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.context.MessageSourceProperties;
+import org.springframework.context.MessageSource;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.servlet.FlashMap;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -44,6 +48,12 @@ class TranslatedPagesIT extends IntegrationTest {
 
     @Autowired
     private WebUserRepository users;
+
+    @Autowired
+    private MessageSource messageSource;
+
+    @Autowired
+    private MessageSourceProperties messageSourceProperties;
 
     private static String visibleText(String html) {
         return NOT_TEXT.matcher(html).replaceAll(" ");
@@ -152,6 +162,32 @@ class TranslatedPagesIT extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(page).contains("Format de cod greșit.").doesNotContain("??");
+    }
+
+    @Test
+    void theRomanianVehicleCountHasDeOnlyWhereRomanianNeedsIt() throws Exception {
+        for (int i = 1; i <= 101; i++) {
+            data.entryExpiringIn("CJ " + i + " ABC", 100, false);
+        }
+
+        String page = mvc.perform(get("/entries").with(loggedInAs(data.admin())).cookie(new Cookie("lang", "ro")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // A choice format alone gives "101 de vehicule"
+        assertThat(page).contains("101 vehicule").doesNotContain("101 de vehicule");
+    }
+
+    @Test
+    void theMessageSourceUsesTheSettingsOfApplicationProperties() {
+        assertThat(messageSource).isInstanceOf(PluralMessageSource.class);
+        assertThat(messageSourceProperties.isFallbackToSystemLocale()).isFalse();
+        // The bean itself: on an English JVM the German check below would pass also with the fallback on
+        PluralMessageSource bean = (PluralMessageSource) messageSource;
+        assertThat((Boolean) ReflectionTestUtils.invokeMethod(bean, "isFallbackToSystemLocale")).isFalse();
+        assertThat((String) ReflectionTestUtils.invokeMethod(bean, "getDefaultEncoding")).isEqualTo("UTF-8");
+        assertThat(bean.getBasenameSet()).containsExactly("messages");
+        assertThat(messageSource.getMessage("expiry.today", null, Locale.GERMAN)).isEqualTo("Today");
     }
 
     @Test

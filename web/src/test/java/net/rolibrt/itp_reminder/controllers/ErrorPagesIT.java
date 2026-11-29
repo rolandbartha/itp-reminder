@@ -76,6 +76,42 @@ class ErrorPagesIT extends IntegrationTest {
                 .containsPattern(HASHED_BOOTSTRAP_CSS);
     }
 
+    /** A POST to a POST-only path that fails: /entries/import without a file. */
+    private HttpResponse<String> failedImport(String session, String referer) throws IOException, InterruptedException {
+        Matcher csrf = CSRF_FIELD.matcher(open("/entries", session).body());
+        assertThat(csrf.find()).as("CSRF field on the vehicle list").isTrue();
+        HttpRequest.Builder post = request("/entries/import")
+                .header("Cookie", session)
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(HttpRequest.BodyPublishers.ofString(form("_csrf", csrf.group(1))));
+        if (referer != null) {
+            post.header("Referer", referer);
+        }
+        HttpResponse<String> response = send(post);
+        assertThat(response.statusCode()).as("the import fails").isGreaterThanOrEqualTo(400);
+        return response;
+    }
+
+    @Test
+    void afterAFailedPostTheMenusReturnToThePageThatSentTheForm() throws Exception {
+        String session = logIn(TestData.ADMIN, TestData.ADMIN_PASSWORD);
+
+        HttpResponse<String> response = failedImport(session, "http://127.0.0.1/entries?page=2&sortBy=tag");
+
+        // Not the POST-only path: a GET of /entries/import answers 405
+        assertThat(response.body()).contains("name=\"returnTo\" value=\"/entries?page=2&amp;sortBy=tag\"")
+                .doesNotContain("name=\"returnTo\" value=\"/entries/import\"");
+        assertThat(open("/entries?page=2&sortBy=tag", session).statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    void afterAFailedPostWithoutALocalRefererTheMenusReturnToHome() throws Exception {
+        String session = logIn(TestData.ADMIN, TestData.ADMIN_PASSWORD);
+
+        assertThat(failedImport(session, null).body()).contains("name=\"returnTo\" value=\"/home\"");
+        assertThat(failedImport(session, "https://evil.example/entries").body()).contains("name=\"returnTo\" value=\"/home\"");
+    }
+
     @Test
     void aForbiddenPageShowsTheAccessDeniedPage() throws Exception {
         data.user("maria", Role.MODERATOR);

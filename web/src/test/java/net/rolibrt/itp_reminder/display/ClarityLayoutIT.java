@@ -84,7 +84,8 @@ class ClarityLayoutIT extends IntegrationTest {
         String classic = page(get("/admin/settings").with(admin()).cookie(CLASSIC));
 
         assertThat(clarity).contains("Account lock (minutes)", "Reminder window (days)",
-                "Vehicles show on Home this many days before they expire.", "for=\"setting-reminder_days\"");
+                "Vehicles show on Home this many days plus one before they expire (for example 10 → 11 days).",
+                "for=\"setting-reminder_days\"");
         assertThat(classic).contains(">reminder_days<").doesNotContain("Reminder window (days)");
     }
 

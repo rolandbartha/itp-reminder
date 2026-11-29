@@ -6,12 +6,12 @@ import net.rolibrt.itp_reminder.dtos.DataEntrySearchDto;
 import net.rolibrt.itp_reminder.dtos.VehicleCounts;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
+import net.rolibrt.itp_reminder.utils.ListPages;
 import net.rolibrt.itp_reminder.utils.ListSort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,17 +41,26 @@ public class DataEntryService {
         return settingsService.getInt("reminder_days", 10);
     }
 
+    /** The page of the search; a page after the last one gives the last page (see ListPages). */
     public Page<DataEntry> searchDataEntries(DataEntrySearchDto search) {
-        int safePage = Math.max(0, search.getPage() - 1);
-        int safeSize = Math.min(Math.max(search.getSize(), 1), 100);
         Sort sort = ListSort.of(search.getSortBy(), search.getDirection(), SORTABLE);
-        Pageable pageable = PageRequest.of(safePage, safeSize, sort);
-        return dataEntryRepository.findAll(DataEntrySearchDto.filter(search, LocalDate.now(), getReminderWindow()), pageable);
+        Specification<DataEntry> filter = DataEntrySearchDto.filter(search, LocalDate.now(), getReminderWindow());
+        Page<DataEntry> page = ListPages.find(search.getPage(), search.getSize(), sort,
+                pageable -> dataEntryRepository.findAll(filter, pageable));
+        if (page.getNumber() + 1 < search.getPage()) {
+            // The forms of the list send the page again: the page that is shown
+            search.setPage(page.getNumber() + 1);
+        }
+        return page;
     }
 
     public VehicleCounts getVehicleCounts() {
-        LocalDate today = LocalDate.now();
-        return dataEntryRepository.countVehicles(today, today.plusDays(getReminderWindow()));
+        return getVehicleCounts(LocalDate.now());
+    }
+
+    /** The counts as on {@code today}; a page passes one day to all its calls, also across midnight. */
+    public VehicleCounts getVehicleCounts(LocalDate today) {
+        return dataEntryRepository.countVehicles(today, getReminderWindowEnd(today));
     }
 
     /**
@@ -63,9 +72,19 @@ public class DataEntryService {
         return getReminderDays() + 1;
     }
 
+    /** The last expiry day inside the reminder window: {@code today} plus {@link #getReminderWindow()} days. */
+    public LocalDate getReminderWindowEnd(LocalDate today) {
+        return today.plusDays(getReminderWindow());
+    }
+
     public List<DataEntryListDto> getDueEntries() {
+        return getDueEntries(LocalDate.now());
+    }
+
+    /** The vehicles to remind as on {@code today} (Home and the phone API). */
+    public List<DataEntryListDto> getDueEntries(LocalDate today) {
         int reminderWindow = getReminderWindow();
-        return dataEntryRepository.findDue(reminderWindow).stream()
+        return dataEntryRepository.findDue(reminderWindow, today).stream()
                 .map(entry -> new DataEntryListDto(entry, reminderWindow))
                 .collect(Collectors.toList());
     }

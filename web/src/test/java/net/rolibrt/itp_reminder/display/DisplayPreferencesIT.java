@@ -179,4 +179,19 @@ class DisplayPreferencesIT extends IntegrationTest {
 
         assertThat(entries).contains("name=\"returnTo\" value=\"/entries?page=0\"");
     }
+
+    @Test
+    void aPageShownAfterAPostReturnsToThePageThatSentTheForm() throws Exception {
+        WebUser moderator = data.user("maria", Role.MODERATOR);
+
+        // A form with errors comes back from POST /entries/add; the menus reload with GET
+        String withReferer = mvc.perform(post("/entries/add").with(loggedInAs(moderator)).with(csrf())
+                        .header("Referer", "http://localhost/entries/add?from=home"))
+                .andReturn().getResponse().getContentAsString();
+        String withoutReferer = mvc.perform(post("/entries/add").with(loggedInAs(moderator)).with(csrf()))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(withReferer).contains("is-invalid", "name=\"returnTo\" value=\"/entries/add?from=home\"");
+        assertThat(withoutReferer).contains("is-invalid", "name=\"returnTo\" value=\"/home\"");
+    }
 }

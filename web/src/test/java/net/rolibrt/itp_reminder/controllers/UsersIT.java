@@ -1,5 +1,6 @@
 package net.rolibrt.itp_reminder.controllers;
 
+import jakarta.servlet.http.Cookie;
 import net.rolibrt.itp_reminder.models.Role;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.WebUserRepository;
@@ -101,6 +102,22 @@ class UsersIT extends IntegrationTest {
         assertThat(unlocked.getLockTime()).isNull();
         assertThat(unlocked.getFailedLoginAttempts()).isZero();
         assertThat(unlocked.getFailed2FAAttempts()).isZero();
+    }
+
+    @Test
+    void aPageAfterTheEndShowsTheLastPageInBothDesigns() throws Exception {
+        data.user("maria", Role.MODERATOR);
+        data.user("zoltan", Role.MODERATOR);
+
+        String clarity = mvc.perform(get("/users/search").with(loggedInAs(data.admin()))
+                        .param("size", "1").param("page", "999").param("sortBy", "username").param("direction", "asc"))
+                .andReturn().getResponse().getContentAsString();
+        String classic = mvc.perform(get("/users/search").with(loggedInAs(data.admin())).cookie(new Cookie("design", "classic"))
+                        .param("size", "1").param("page", "999").param("sortBy", "username").param("direction", "asc"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(clarity).contains("3–3 of 3", "3 / 3", "zoltan").doesNotContain("999 / 3");
+        assertThat(classic).contains("Page 3 of 3, Total users: 3", "zoltan");
     }
 
     @Test

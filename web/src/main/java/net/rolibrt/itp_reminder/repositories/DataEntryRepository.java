@@ -30,11 +30,13 @@ public interface DataEntryRepository extends JpaRepository<DataEntry, Long>, Jpa
 
     // A native query that returns entities must also return the @Formula column (DataEntry.expiryDate).
     // An empty duration counts as 12 months, as in DataEntry.applyDefaultValues().
+    // "today" comes from Java, as in countVehicles, so Home, its counts and the phone API agree also
+    // when the database clock is in another time zone.
     @Query(value = "SELECT *, DATE_ADD(date, INTERVAL COALESCE(duration, 12) MONTH) AS expiryDate FROM data_entry " +
             "WHERE reminded = false AND " +
-            "DATE_SUB(DATE_ADD(date, INTERVAL COALESCE(duration, 12) MONTH), INTERVAL :reminderDays DAY) <= CURDATE()",
+            "DATE_SUB(DATE_ADD(date, INTERVAL COALESCE(duration, 12) MONTH), INTERVAL :reminderDays DAY) <= :today",
             nativeQuery = true)
-    List<DataEntry> findDue(@Param("reminderDays") int reminderDays);
+    List<DataEntry> findDue(@Param("reminderDays") int reminderDays, @Param("today") LocalDate today);
 
     /**
      * All counts for the Home cards in one pass over the table. Expiry = date + duration months, as in

@@ -12,6 +12,7 @@ import org.springframework.http.MediaType;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -66,6 +67,24 @@ class ApiIT extends IntegrationTest {
                 .andExpect(jsonPath("$[0].remindedAt").doesNotExist())
                 .andExpect(jsonPath("$[0].remindedOn").doesNotExist())
                 .andExpect(jsonPath("$[0].tone").doesNotExist());
+    }
+
+    @Test
+    void listsTheExpiredVehiclesAndTheVehiclesUpToTheLastDayOfTheWindow() throws Exception {
+        // reminder_days = 10, so the window ends 11 days from today ("today" from Java, as on Home)
+        data.entryExpiringIn("EXPIRED", -3, false);
+        data.entryExpiringIn("TODAY", 0, false);
+        data.entryExpiringIn("LAST-DAY", 11, false);
+        data.entryExpiringIn("DAY-AFTER", 12, false);
+
+        mvc.perform(get("/api/entries").header(HEADER, KEY))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].tag", containsInAnyOrder("EXPIRED", "TODAY", "LAST-DAY")))
+                .andExpect(jsonPath("$[?(@.tag == 'EXPIRED')].expired").value(true))
+                .andExpect(jsonPath("$[?(@.tag == 'EXPIRED')].soon").value(false))
+                .andExpect(jsonPath("$[?(@.tag == 'TODAY')].soon").value(true))
+                .andExpect(jsonPath("$[?(@.tag == 'LAST-DAY')].expired").value(false))
+                .andExpect(jsonPath("$[?(@.tag == 'LAST-DAY')].soon").value(true));
     }
 
     @Test

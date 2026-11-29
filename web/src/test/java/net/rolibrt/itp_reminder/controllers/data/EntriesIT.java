@@ -1,5 +1,6 @@
 package net.rolibrt.itp_reminder.controllers.data;
 
+import jakarta.servlet.http.Cookie;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.models.Role;
 import net.rolibrt.itp_reminder.models.WebUser;
@@ -75,6 +76,34 @@ class EntriesIT extends IntegrationTest {
         assertThat(entry.getDetails()).isEqualTo("Dacia Logan");
         assertThat(entry.isReminded()).isFalse();
         assertThat(entry.getCreatedBy().getUsername()).isEqualTo("maria");
+    }
+
+    @Test
+    void theVehicleFormsGiveThePhoneCheckItsMessageInThePageLanguage() throws Exception {
+        DataEntry entry = data.entryExpiringIn("BH 12 KLM", 30, false);
+        for (String form : new String[]{"/entries/add", "/entries/edit/" + entry.getId()}) {
+            String english = mvc.perform(get(form).with(loggedInAs(moderator)))
+                    .andReturn().getResponse().getContentAsString();
+            String romanian = mvc.perform(get(form).with(loggedInAs(moderator)).cookie(new Cookie("lang", "ro")))
+                    .andReturn().getResponse().getContentAsString();
+
+            // phone.js reads the text from the shared footer
+            assertThat(english).as(form).contains("/js/phone", "id=\"script-texts\"",
+                    "data-phone-invalid=\"This is not a valid phone number for the chosen country.");
+            assertThat(romanian).as(form).contains("data-phone-invalid=\"Acesta nu este un număr de telefon valid");
+        }
+    }
+
+    @Test
+    void theVehicleFormsSayVehicleAsTheMenuDoes() throws Exception {
+        DataEntry entry = data.entryExpiringIn("BH 12 KLM", 30, false);
+
+        String add = mvc.perform(get("/entries/add").with(loggedInAs(moderator))).andReturn().getResponse().getContentAsString();
+        String edit = mvc.perform(get("/entries/edit/" + entry.getId()).with(loggedInAs(moderator)))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(add).contains("<title>Add Vehicle</title>", ">Add Vehicle</h2>", "to add a vehicle.").doesNotContain("Data Entry");
+        assertThat(edit).contains("<title>Edit Vehicle</title>", ">Edit Vehicle</h2>", "to edit the vehicle.").doesNotContain("Data Entry");
     }
 
     @Test
@@ -335,5 +364,25 @@ class EntriesIT extends IntegrationTest {
         assertThat(page).contains("2–2 of 3", "2 / 3")
                 .containsPattern("name=\"page\" value=\"1\"[^>]*aria-label=\"Previous\"")
                 .containsPattern("name=\"page\" value=\"3\"[^>]*aria-label=\"Next\"");
+    }
+
+    @Test
+    void aPageAfterTheEndShowsTheLastPageInBothDesigns() throws Exception {
+        for (int i = 1; i <= 21; i++) {
+            data.entry("P" + i, INSPECTED, 12, false);
+        }
+
+        String clarity = listed("size", "10", "page", "999", "sortBy", "id", "direction", "asc");
+        String classic = mvc.perform(get("/entries/search").with(loggedInAs(moderator)).cookie(new Cookie("design", "classic"))
+                        .param("size", "10").param("page", "999"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // Not "9,981–9,980 of 21" and "999 / 3"
+        assertThat(clarity).contains("21–21 of 21", "3 / 3", ">P21<").doesNotContain("999 / 3");
+        assertThat(listed("size", "10", "page", String.valueOf(Integer.MIN_VALUE))).contains("1–10 of 21", "1 / 3");
+        assertThat(classic).contains("Page 3 of 3, Total entries: 21", ">P21<")
+                // The search form sends the shown page again
+                .contains("type=\"hidden\" name=\"page\" value=\"3\"");
     }
 }

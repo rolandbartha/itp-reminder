@@ -1,16 +1,24 @@
 package net.rolibrt.itp_reminder.services;
 
+import jakarta.persistence.EntityManager;
 import net.rolibrt.itp_reminder.dtos.DataEntryListDto;
 import net.rolibrt.itp_reminder.dtos.VehicleCounts;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
 import net.rolibrt.itp_reminder.support.IntegrationTest;
+import org.hibernate.Session;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -23,8 +31,75 @@ class DataEntryServiceIT extends IntegrationTest {
     @Autowired
     private DataEntryRepository entries;
 
+    @Autowired
+    private TransactionTemplate transactions;
+
+    @Autowired
+    private EntityManager entityManager;
+
     private DataEntry reload(DataEntry entry) {
         return entries.findById(entry.getId()).orElseThrow();
+    }
+
+    /**
+     * Runs the code in one transaction whose database session is in a time zone where CURDATE() is
+     * another day than LocalDate.now(). UTC+13 and UTC-12 are 25 hours apart, so one of them always
+     * has another date than Java.
+     */
+    private <T> T withAnotherDateInTheDatabase(Supplier<T> code) {
+        return transactions.execute(status -> {
+            LocalDate today = LocalDate.now();
+            String zone = LocalDate.now(ZoneOffset.ofHours(13)).equals(today) ? "-12:00" : "+13:00";
+            Session session = entityManager.unwrap(Session.class);
+            session.doWork(connection -> {
+                try (Statement statement = connection.createStatement()) {
+                    statement.execute("SET time_zone = '" + zone + "'");
+                }
+            });
+            try {
+                String databaseDate = session.doReturningWork(connection -> {
+                    try (Statement statement = connection.createStatement();
+                         ResultSet result = statement.executeQuery("SELECT CURDATE()")) {
+                        result.next();
+                        return result.getString(1);
+                    }
+                });
+                assertThat(databaseDate).as("the database date in " + zone).isNotEqualTo(today.toString());
+                return code.get();
+            } finally {
+                // The connection goes back to the pool
+                session.doWork(connection -> {
+                    try (Statement statement = connection.createStatement()) {
+                        statement.execute("SET time_zone = DEFAULT");
+                    }
+                });
+            }
+        });
+    }
+
+    @Test
+    void theDueVehiclesUseTheDateOfJavaAlsoWhenTheDatabaseIsInAnotherTimeZone() {
+        // reminder_days = 10, so the window ends 11 days from today
+        data.entryExpiringIn("LAST-DAY", 11, false);
+        data.entryExpiringIn("DAY-AFTER", 12, false);
+
+        List<String> due = withAnotherDateInTheDatabase(() ->
+                service.getDueEntries().stream().map(DataEntryListDto::getTag).toList());
+        VehicleCounts counts = withAnotherDateInTheDatabase(service::getVehicleCounts);
+
+        // With CURDATE() the list moved by one day: LAST-DAY missing, or DAY-AFTER listed
+        assertThat(due).containsExactly("LAST-DAY");
+        assertThat(counts.getExpiringSoon()).isEqualTo(1);
+    }
+
+    @Test
+    void theDueVehiclesStartFromTheGivenDay() {
+        data.entryExpiringIn("IN-15-DAYS", 15, false);
+        data.entryExpiringIn("IN-17-DAYS", 17, false);
+
+        // Five days from now, a window of 11 days reaches 16 days from today
+        assertThat(entries.findDue(11, LocalDate.now().plusDays(5))).extracting(DataEntry::getTag)
+                .containsExactly("IN-15-DAYS");
     }
 
     @Test
