@@ -270,7 +270,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     /**
-     * The user checked or unchecked a vehicle (or "Select all" did, or a filter hid it). During a send,
+     * The user checked or unchecked a vehicle (or "Select all" did). During a send,
      * on the list of the send's server, this takes the vehicle out of the send or puts it back. On the
      * list of another server the same id is another vehicle, so it changes nothing.
      */
@@ -335,11 +335,28 @@ public class MainActivity extends AppCompatActivity {
         for (DataEntry entry : dataEntryList) {
             if (!filter.matches(DueDates.daysLeft(entry.getExpiry(), today))) {
                 entry.setSelected(false);
-                userSelected(entry);
             }
         }
         refreshVisible();
+        takeOutHiddenVehicles();
         showSelectionState();
+    }
+
+    /**
+     * During a send, on the list of its server: the vehicles of the send that the list does not show
+     * (hidden by the filter, or no longer in the list) get no SMS. Runs when the filter changes and
+     * when the list of the send's server loads (the filter may have changed while the screen showed
+     * no list or the list of another server, for example after a recreate).
+     */
+    private void takeOutHiddenVehicles() {
+        if (!listIsFromTheSendServer()) {
+            return;
+        }
+        Set<Long> visible = new HashSet<>();
+        for (DataEntry entry : visibleEntries) {
+            visible.add(entry.getId());
+        }
+        session.takeOutAllBut(visible);
     }
 
     /** Rebuilds the list on screen from dataEntryList and the filter, with the counts of the new design. */
@@ -529,6 +546,7 @@ public class MainActivity extends AppCompatActivity {
                         dataEntryList.addAll(fetched);
                         listTarget = target;
                         refreshVisible();
+                        takeOutHiddenVehicles();
                         // During a send the list also shows what the send will still do: its vehicles
                         // that the user did not take out (for example after a recreate). The send uses
                         // its own copies; the list of another server shows none of them.

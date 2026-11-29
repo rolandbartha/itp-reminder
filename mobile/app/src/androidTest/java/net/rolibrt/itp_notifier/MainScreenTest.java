@@ -744,6 +744,36 @@ public class MainScreenTest {
     }
 
     @Test
+    public void aFilterSetWithoutAListTakesOutTheHiddenVehiclesWhenTheListLoads() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles(); // BH 12 KLM (in 4 days) got its SMS; BH 99 TUR (in 9 days) waits
+
+            // Recreated while the server does not answer: the new screen has no list
+            entriesBody = null;
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.recreate();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            eventually(() -> onView(withId(R.id.emptyText)).check(matches(isDisplayed())));
+
+            // "This week" while there is no list; then the list of the send's server loads
+            onView(withId(R.id.filterWeek)).perform(click());
+            entriesBody = threeVehicles();
+            onView(withId(R.id.swipeRefreshLayout)).perform(swipeDown());
+            eventually(() -> onView(withText("BH 07 RTX")).check(matches(isDisplayed())));
+            onView(withText("BH 99 TUR")).check(doesNotExist()); // hidden by the filter
+
+            goOnWithTheSend(scenario);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("the hidden vehicle got no SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+        }
+    }
+
+    @Test
     public void aServerChangeDuringASendKeepsTheSendsOwnVehiclesAndServer() throws IOException {
         useRealSms();
         MainActivity.returnDelayMillis = 60_000;

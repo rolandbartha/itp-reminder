@@ -75,6 +75,20 @@ public class SendSessionTest {
     }
 
     @Test
+    public void theVehiclesTheListDoesNotShowAreTakenOut() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4)), true, SERVER_A);
+
+        session.takeOutAllBut(new HashSet<>(Arrays.asList(2L, 7L))); // a filter hides 3 and 4
+
+        assertTrue(session.willSend(2));
+        assertFalse(session.willSend(3));
+        assertFalse(session.willSend(4));
+        assertEquals(Long.valueOf(2), session.next().getId());
+        assertNull(session.next());
+    }
+
+    @Test
     public void aNewSendForgetsTheVehiclesTakenOutOfTheLastOne() {
         SendSession session = new SendSession();
         session.start(Arrays.asList(vehicle(3)), true, SERVER_A);

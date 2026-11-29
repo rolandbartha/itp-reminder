@@ -88,6 +88,22 @@ public class SendSession extends ViewModel {
         }
     }
 
+    /**
+     * The list of the send's server shows only these vehicles (for example a filter hides the others,
+     * or they are no longer in the list): the vehicles of the send that are not among them are taken
+     * out. A vehicle the user cannot see never gets an SMS.
+     */
+    void takeOutAllBut(Set<Long> visibleIds) {
+        if (!sending) {
+            return;
+        }
+        for (Long id : queuedIds()) {
+            if (!visibleIds.contains(id)) {
+                takenOut.add(id);
+            }
+        }
+    }
+
     /** Whether the send will still handle this vehicle: the list of its server shows it as checked. */
     boolean willSend(long id) {
         return sending && queuedIds().contains(id) && !takenOut.contains(id);
