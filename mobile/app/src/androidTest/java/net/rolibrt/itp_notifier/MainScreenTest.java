@@ -77,6 +77,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import okhttp3.mockwebserver.Dispatcher;
@@ -101,6 +102,8 @@ public class MainScreenTest {
     private volatile String entriesBody = threeVehicles();
     /** The status code of POST /api/update. */
     private volatile int updateCode = 200;
+    /** How long the answers of GET /api/entries and POST /api/update take. */
+    private volatile long entriesDelayMillis, updateDelayMillis;
 
     @Before
     public void startTheFakeServer() throws IOException {
@@ -143,10 +146,12 @@ public class MainScreenTest {
                 if ("GET".equals(request.getMethod()) && "/api/entries".equals(request.getPath())) {
                     String body = entries.get();
                     return body == null ? new MockResponse().setResponseCode(500)
-                            : new MockResponse().addHeader("Content-Type", "application/json").setBody(body);
+                            : new MockResponse().addHeader("Content-Type", "application/json").setBody(body)
+                                    .setHeadersDelay(entriesDelayMillis, TimeUnit.MILLISECONDS);
                 }
                 if ("POST".equals(request.getMethod()) && "/api/update".equals(request.getPath())) {
-                    return new MockResponse().setResponseCode(updateCode).setBody("{}");
+                    return new MockResponse().setResponseCode(updateCode).setBody("{}")
+                            .setHeadersDelay(updateDelayMillis, TimeUnit.MILLISECONDS);
                 }
                 return new MockResponse().setResponseCode(404);
             }
@@ -1070,6 +1075,38 @@ public class MainScreenTest {
             onView(withText("BH 12 KLM")).check(doesNotExist());
             onView(withId(R.id.titleCount)).check(matches(withText("0")));
             onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 0))));
+        }
+    }
+
+    private long listRequests() {
+        return requests.stream().filter(request -> "GET".equals(request.getMethod())).count();
+    }
+
+    @Test
+    public void aSlowListAnswerFromBeforeTheUpdateDoesNotBringTheVehicleBack() {
+        useRealSms();
+        updateDelayMillis = 4000; // the update at the end of the send takes a while
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            assertNotNull("the update starts", returnFromTheSmsAppUntilTheUpdate(scenario, 1));
+
+            // While it runs, a pull to refresh: the server reads the list before the update (vehicle 2
+            // still due) and answers late
+            entriesDelayMillis = 6000;
+            long before = listRequests();
+            onView(withId(R.id.swipeRefreshLayout)).perform(swipeDown());
+            eventually(() -> assertEquals(before + 1, listRequests()));
+            // The reload after the successful update fails
+            entriesDelayMillis = 0;
+            entriesBody = null;
+
+            SystemClock.sleep(8000); // the update, the failed reload, then the late old answer
+            onView(withText("BH 12 KLM")).check(doesNotExist()); // not offered for a second SMS
+            onView(withText("BH 07 RTX")).check(matches(isDisplayed())); // the list stays
+            assertTrue("the mark is done", new PendingMarks(context()).ids(apiServer()).isEmpty());
         }
     }
 

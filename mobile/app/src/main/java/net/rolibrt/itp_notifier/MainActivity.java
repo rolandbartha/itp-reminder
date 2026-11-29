@@ -99,6 +99,7 @@ public class MainActivity extends AppCompatActivity {
     // The server, address, header name and key of the load that produced dataEntryList; null: no list.
     // A send from the list goes to this server, and only while Settings still names it.
     private UpdateTarget listTarget;
+    private final ListLoads loads = new ListLoads(); // only the answer of the newest load counts
     private SendSession session;      // the running send; it outlives a recreate of this screen
     private PendingMarks pendingMarks; // handed to an SMS app, not marked on the server yet
     // Every delayed step of a send; onDestroy cancels them, so none runs on a closed screen
@@ -467,6 +468,7 @@ public class MainActivity extends AppCompatActivity {
         String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
         UpdateTarget target = new UpdateTarget(apiUrl, apiHeader, apiKey); // where this list comes from
         String server = target.server;
+        int load = loads.start(); // an answer counts only if no newer load starts meanwhile
         Request request;
         try {
             request = new Request.Builder()
@@ -477,7 +479,7 @@ public class MainActivity extends AppCompatActivity {
             // Invalid URL, header name or key in Settings: show it instead of crashing
             Log.e("API_ERROR", "Invalid API settings", e);
             runOnUiThread(() -> {
-                loadFailed(server);
+                loadFailed(load, server);
                 Toast.makeText(MainActivity.this,
                         getString(R.string.error_invalid_api_settings, e.getMessage()), Toast.LENGTH_LONG).show();
             });
@@ -490,7 +492,7 @@ public class MainActivity extends AppCompatActivity {
                 // Runs on a background thread
                 Log.e("API_ERROR", "Exception fetching data", e);
                 runOnUiThread(() -> {
-                    loadFailed(server);
+                    loadFailed(load, server);
                     Toast.makeText(MainActivity.this, getString(R.string.error_fetch_failed, e.getMessage()),
                             Toast.LENGTH_LONG).show();
                 });
@@ -500,7 +502,7 @@ public class MainActivity extends AppCompatActivity {
             public void onResponse(Call call, Response response) throws IOException {
                 if (!response.isSuccessful()) {
                     runOnUiThread(() -> {
-                        loadFailed(server);
+                        loadFailed(load, server);
                         Toast.makeText(MainActivity.this, R.string.error_server, Toast.LENGTH_SHORT).show();
                     });
                     return;
@@ -529,11 +531,16 @@ public class MainActivity extends AppCompatActivity {
                     }
                     // Change the adapter's list only on the UI thread
                     runOnUiThread(() -> {
+                        // A newer load started after this one (for example the reload after an
+                        // update): this answer may be older than the update, so it does not count
+                        if (!loads.isNewest(load)) return;
                         // A vehicle of this server that was handed to an SMS app waits for its mark
                         // (for example during a send, or after a failed update): never offer it again.
-                        // The ids of another server are other vehicles.
-                        Set<Long> pending = pendingMarks.ids(server);
-                        fetched.removeIf(entry -> pending.contains(entry.getId()));
+                        // The ids of another server are other vehicles. The vehicles of the last
+                        // update stay hidden until an answer read after that update arrives.
+                        Set<Long> hidden = new HashSet<>(pendingMarks.ids(server));
+                        hidden.addAll(loads.hiddenFor(load, server));
+                        fetched.removeIf(entry -> hidden.contains(entry.getId()));
                         // The user's selection stays, except at the end of a send and when the list
                         // comes from another server (the same id is another vehicle there)
                         Set<Long> kept = new HashSet<>();
@@ -570,9 +577,13 @@ public class MainActivity extends AppCompatActivity {
 
     /**
      * A load failed. For the server of the list on screen the list stays, with the user's selection.
-     * For another server the list goes, so a stale list can never be sent.
+     * For another server the list goes, so a stale list can never be sent. The failure of an older
+     * load does not count when a newer one started.
      */
-    private void loadFailed(String server) {
+    private void loadFailed(int load, String server) {
+        if (!loads.isNewest(load)) {
+            return;
+        }
         if (server.equals(listServer())) {
             showSelectionState();
         } else {
@@ -714,6 +725,7 @@ public class MainActivity extends AppCompatActivity {
         session.updateEnded();
         if (marked) {
             pendingMarks.remove(server, ids);
+            loads.marked(server, ids); // an answer read before this update must not show them again
         } else if (announceFailure) {
             Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
         }
