@@ -26,6 +26,8 @@ import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.res.ResourcesCompat;
+import androidx.core.graphics.ColorUtils;
 import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -35,6 +37,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.color.MaterialColors;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -558,14 +561,32 @@ public class MainActivity extends AppCompatActivity {
         if (newDesign) {
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
             sendAllButton.setText(getString(real ? R.string.send_sms_count : R.string.test_send_count, selectedCount));
-            sendAllButton.setTextColor(color(real ? R.color.clarity_accent_text : R.color.clarity_test_text));
-            sendAllButton.setBackgroundTintList(ColorStateList.valueOf(
-                    color(real ? R.color.clarity_accent : R.color.clarity_test)));
+            tintSendButton(real ? R.color.clarity_accent : R.color.clarity_test,
+                    real ? R.color.clarity_accent_text : R.color.clarity_test_text);
             return;
         }
         sendAllButton.setText(real ? R.string.send_sms : R.string.test_send);
-        sendAllButton.setBackgroundTintList(ColorStateList.valueOf(
-                color(real ? R.color.classic_send : R.color.classic_test_send)));
+        tintSendButton(real ? R.color.classic_send : R.color.classic_test_send, R.color.classic_on_button);
+    }
+
+    /**
+     * The send button in the colours of the mode. Disabled (during a send) it is grey, as a disabled
+     * Material button: the theme's text colour at the Material disabled alphas (12% for the
+     * background, 38% for the text).
+     */
+    private void tintSendButton(int backgroundColorRes, int textColorRes) {
+        int onSurface = MaterialColors.getColor(sendAllButton, com.google.android.material.R.attr.colorOnSurface);
+        sendAllButton.setBackgroundTintList(enabledOrDisabled(color(backgroundColorRes), onSurface,
+                com.google.android.material.R.dimen.material_emphasis_disabled_background));
+        sendAllButton.setTextColor(enabledOrDisabled(color(textColorRes), onSurface,
+                com.google.android.material.R.dimen.material_emphasis_disabled));
+    }
+
+    private ColorStateList enabledOrDisabled(int enabledColor, int disabledColor, int disabledAlphaRes) {
+        int alpha = Math.round(255 * ResourcesCompat.getFloat(getResources(), disabledAlphaRes));
+        return new ColorStateList(
+                new int[][]{{-android.R.attr.state_enabled}, {}},
+                new int[]{ColorUtils.setAlphaComponent(disabledColor, alpha), enabledColor});
     }
 
     @Override

@@ -25,6 +25,7 @@ import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
@@ -34,12 +35,14 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.widget.Button;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
@@ -374,6 +377,10 @@ public class MainScreenTest {
             scenario.onActivity(activity -> {
                 Button send = activity.findViewById(R.id.sendAllButton);
                 assertFalse("send button disabled during a send", send.isEnabled());
+                ColorStateList background = send.getBackgroundTintList();
+                assertEquals("send button shows the disabled colour",
+                        background.getColorForState(new int[]{-android.R.attr.state_enabled}, 0),
+                        background.getColorForState(send.getDrawableState(), 0));
                 send.performClick();
             });
             onView(withId(R.id.sheetConfirm)).check(doesNotExist());
@@ -386,6 +393,37 @@ public class MainScreenTest {
             intended(hasAction(Intent.ACTION_SENDTO), times(2));
             eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
                     assertTrue("send button enabled again", view.isEnabled())));
+        }
+    }
+
+    @Test
+    public void theDisabledSendButtonLooksDifferentInBothDesignsAndThemes() {
+        int[] enabled = {android.R.attr.state_enabled};
+        int[] disabled = {-android.R.attr.state_enabled};
+        try {
+            for (int nightMode : new int[]{AppCompatDelegate.MODE_NIGHT_NO, AppCompatDelegate.MODE_NIGHT_YES}) {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> AppCompatDelegate.setDefaultNightMode(nightMode));
+                for (boolean newDesign : new boolean[]{true, false}) {
+                    prefs.edit().putBoolean(DisplaySettings.KEY_NEW_DESIGN, newDesign).commit();
+                    String look = (newDesign ? "new design" : "classic look") + ", night mode " + nightMode;
+
+                    try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+                        scenario.onActivity(activity -> {
+                            Button send = activity.findViewById(R.id.sendAllButton);
+                            ColorStateList background = send.getBackgroundTintList();
+                            ColorStateList text = send.getTextColors();
+                            assertNotNull(look + ": background tint", background);
+                            assertNotEquals(look + ": background", background.getColorForState(enabled, 0),
+                                    background.getColorForState(disabled, 0));
+                            assertNotEquals(look + ": text", text.getColorForState(enabled, 0),
+                                    text.getColorForState(disabled, 0));
+                        });
+                    }
+                }
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM));
         }
     }
 
