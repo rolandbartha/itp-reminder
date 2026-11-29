@@ -82,6 +82,8 @@ public class ClarityEntryAdapter extends RecyclerView.Adapter<ClarityEntryAdapte
 
             callButton.setContentDescription(context.getString(R.string.call_vehicle, entry.getTag()));
             callButton.setOnClickListener(v -> listener.onCall(entry));
+            // No number (empty, or "null" from the server): nothing to call
+            callButton.setVisibility(Utils.dialNumber(entry.getPhone()).isEmpty() ? View.GONE : View.VISIBLE);
 
             String details = entry.getDetails();
             boolean hasDetails = details != null && !details.trim().isEmpty();

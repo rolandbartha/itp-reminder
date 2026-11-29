@@ -33,7 +33,7 @@ public final class Utils {
 
     /** The phone number for the dialer: digits and a leading plus only ("+40 744 123 456" → "+40744123456"). */
     public static String dialNumber(String phone) {
-        return phone.replaceAll("[^0-9+]", "");
+        return phone == null ? "" : phone.replaceAll("[^0-9+]", "");
     }
 
     /**

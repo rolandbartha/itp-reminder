@@ -34,6 +34,13 @@ public class UtilsTest {
     }
 
     @Test
+    public void noPhoneNumberGivesNothingToDial() {
+        assertEquals("", Utils.dialNumber(null));
+        assertEquals("", Utils.dialNumber(""));
+        assertEquals("", Utils.dialNumber("null")); // a JSON null read with getString()
+    }
+
+    @Test
     public void anAddressWithoutAHostIsShownAsItIs() {
         assertEquals("itp.example.ro/api", Utils.serverName("itp.example.ro/api"));
         assertEquals("http://bad host/api", Utils.serverName("http://bad host/api"));
