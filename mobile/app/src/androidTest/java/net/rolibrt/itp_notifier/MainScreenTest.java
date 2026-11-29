@@ -270,6 +270,11 @@ public class MainScreenTest {
 
     private void useRealSms() {
         prefs.edit().putBoolean(SettingsActivity.KEY_SMS_SERVICE, true).commit();
+        grantSmsPermission();
+    }
+
+    /** A send asks for the SMS permission first, also in test mode: no system dialog in the tests. */
+    private static void grantSmsPermission() {
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
                 .grantRuntimePermission(context().getPackageName(), Manifest.permission.SEND_SMS);
     }
@@ -446,6 +451,7 @@ public class MainScreenTest {
 
     @Test
     public void aTestSendOpensNoSmsAppAndTellsTheServerNothing() {
+        grantSmsPermission();
         try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
             onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
             onView(withId(R.id.sendAllButton)).perform(click());
@@ -660,6 +666,36 @@ public class MainScreenTest {
             eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
                     assertTrue("send button enabled again", view.isEnabled())));
             assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty());
+        }
+    }
+
+    @Test
+    public void aRecreateDuringATestSendKeepsTheSendRunning() {
+        // Six vehicles: the test send handles one per second, so it runs through the recreate
+        JSONObject[] six = new JSONObject[6];
+        for (int i = 0; i < six.length; i++) {
+            six[i] = entry(i + 1, plate(i + 1), phone(i + 1), 2, null);
+        }
+        entriesBody = json(six);
+        grantSmsPermission();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen(plate(1))) {
+            onView(withId(R.id.selectAllButton)).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            // The phone turns: Android recreates the screen
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.recreate();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+
+            // The new screen goes on with the same send: Send stays disabled until it ends
+            scenario.onActivity(activity -> assertFalse("the send still runs",
+                    activity.findViewById(R.id.sendAllButton).isEnabled()));
+            eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
+                    assertTrue("the send ended", view.isEnabled())));
+            intended(hasAction(Intent.ACTION_SENDTO), times(0)); // test mode opens no SMS app
+            assertEquals("test mode tells the server nothing", 0, postCount());
         }
     }
 
