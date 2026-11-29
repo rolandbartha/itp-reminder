@@ -1,15 +1,9 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
-      th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main})}">
 <head>
     <title th:text="#{title.enterCode}">Enter code</title>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <th:block th:replace="~{fragments :: head-links}"></th:block>
 </head>
-<body th:class="${display.bodyClass()}">
-
-<div th:replace="~{fragments :: header}"></div>
+<body>
 
 <main class="container" style="max-width: 400px;">
     <h2 th:unless="${display.clarity()}" class="mb-4" th:text="#{twofa.title}">Two-Factor Authentication</h2>
@@ -45,9 +39,6 @@
         <button type="submit" class="btn btn-primary w-100" th:text="#{twofa.verify}">Verify</button>
     </form>
 </main>
-
-
-<div th:replace="~{fragments :: footer}"></div>
 
 </body>
 </html>

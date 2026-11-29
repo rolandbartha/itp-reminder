@@ -245,6 +245,14 @@
     </div>
 </div>
 
+<!--/* The body of an error page: a heading in the colour of "tone", a text and a button to a page
+     the user can open. */-->
+<div th:fragment="error-content(heading, text, linkUrl, linkText, tone)" class="container text-center mt-5">
+    <h1 class="display-4" th:classappend="${tone}" th:text="${heading}">Access Denied</h1>
+    <p class="lead" th:text="${text}">You do not have permission to access this page.</p>
+    <a th:href="${linkUrl}" class="btn btn-primary" th:text="${linkText}">Go to Home</a>
+</div>
+
 <div th:fragment="footer">
     <footer th:class="${display.clarity()} ? 'clarity-footer' : 'bg-light border-top py-3 mt-5'">
         <div class="container text-center">

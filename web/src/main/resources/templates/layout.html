@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!--/* The frame of every page: <html> with the language, theme and design, <head> with the shared
+     links, the header, the footer and the shared scripts. A page replaces its own <html> with this
+     fragment and passes its parts as named parameters:
+
+       <html th:replace="~{layout :: page(title=~{::title}, content=~{::main})}">
+
+     Optional parameters:
+       head=~{::page-head}       extra <head> elements of the page (a th:block th:fragment="page-head")
+       scripts=~{::page-scripts} page scripts after the footer (a th:block th:fragment="page-scripts")
+       bare=true                 no header, for pages a user sees after the session ended */-->
+<html xmlns:th="http://www.thymeleaf.org" th:fragment="page"
+      th:lang="${#locale.language}"
+      th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
+<head>
+    <title th:replace="${title}">ITP Reminder</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <th:block th:replace="~{fragments :: head-links}"></th:block>
+    <th:block th:replace="${head} ?: ~{}"></th:block>
+</head>
+<body th:class="${display.bodyClass()}">
+
+<th:block th:unless="${bare}"><div th:replace="~{fragments :: header}"></div></th:block>
+
+<main th:replace="${content}"></main>
+
+<div th:replace="~{fragments :: footer}"></div>
+<th:block th:replace="${scripts} ?: ~{}"></th:block>
+</body>
+</html>

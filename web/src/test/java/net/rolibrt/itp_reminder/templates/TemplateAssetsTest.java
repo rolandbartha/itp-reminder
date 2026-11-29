@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class TemplateAssetsTest {
 
     private static final String FRAGMENTS = "fragments.html";
+    private static final String LAYOUT = "layout.html";
     private static final Pattern ICON_CLASS = Pattern.compile("\\bbi-[a-z0-9]+(?:-[a-z0-9]+)*");
 
     /** Template name (relative to templates/) → content. */
@@ -34,12 +35,13 @@ class TemplateAssetsTest {
         for (Resource template : new PathMatchingResourcePatternResolver().getResources("classpath:templates/**/*.html")) {
             TEMPLATES.put(template.getURL().toString().substring(rootUrl.length()), template.getContentAsString(StandardCharsets.UTF_8));
         }
-        assertThat(TEMPLATES).containsKeys(FRAGMENTS, "home.html", "login.html");
+        assertThat(TEMPLATES).containsKeys(FRAGMENTS, LAYOUT, "home.html", "login.html");
     }
 
     private static Map<String, String> pages() {
         Map<String, String> pages = new LinkedHashMap<>(TEMPLATES);
         pages.remove(FRAGMENTS);
+        pages.remove(LAYOUT);
         return pages;
     }
 
@@ -50,27 +52,37 @@ class TemplateAssetsTest {
     }
 
     @Test
-    void everyPageUsesTheSharedHeadLinks() {
-        pages().forEach((name, html) ->
-                assertThat(html).as(name).containsOnlyOnce("~{fragments :: head-links}"));
+    void everyPageUsesTheLayout() {
+        pages().forEach((name, html) -> {
+            assertThat(html).as(name).containsOnlyOnce("th:replace=\"~{layout :: page(");
+            assertThat(html).as(name).contains("title=~{::title}", "content=~{::main}");
+            // The layout adds these; a page must not add them a second time
+            assertThat(html).as(name).doesNotContain("~{fragments :: head-links}", "~{fragments :: footer}",
+                    "~{fragments :: header}", "th:data-bs-theme", "bootstrap.bundle");
+        });
+    }
+
+    @Test
+    void theLayoutHasTheSharedFrame() {
+        String layout = TEMPLATES.get(LAYOUT);
+
+        assertThat(layout).containsOnlyOnce("~{fragments :: head-links}")
+                .containsOnlyOnce("~{fragments :: header}")
+                .containsOnlyOnce("~{fragments :: footer}")
+                .contains("th:lang=\"${#locale.language}\"",
+                        "th:data-bs-theme=\"${display.colorMode()}\"",
+                        "th:data-theme-preference=\"${display.effectiveTheme().value()}\"",
+                        "<body th:class=\"${display.bodyClass()}\">");
     }
 
     @Test
     void onlyTheSharedFooterLoadsTheBootstrapScript() {
         assertThat(TEMPLATES.get(FRAGMENTS)).containsOnlyOnce("bootstrap.bundle.min.js");
-        pages().forEach((name, html) -> {
-            assertThat(html).as(name).doesNotContain("bootstrap.bundle");
-            assertThat(html).as(name).containsOnlyOnce("~{fragments :: footer}");
+        TEMPLATES.forEach((name, html) -> {
+            if (!name.equals(FRAGMENTS)) {
+                assertThat(html).as(name).doesNotContain("bootstrap.bundle");
+            }
         });
-    }
-
-    @Test
-    void everyPageSetsTheLanguageThemeAndDesign() {
-        pages().forEach((name, html) -> assertThat(html).as(name).contains(
-                "th:lang=\"${#locale.language}\"",
-                "th:data-bs-theme=\"${display.colorMode()}\"",
-                "th:data-theme-preference=\"${display.effectiveTheme().value()}\"",
-                "<body th:class=\"${display.bodyClass()}\">"));
     }
 
     @Test

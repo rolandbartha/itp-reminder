@@ -1,25 +1,14 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
-      th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main})}">
 <head>
     <title th:text="#{error.generic.pageTitle}">Error</title>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <th:block th:replace="~{fragments :: head-links}"></th:block>
 </head>
-<body th:class="${display.bodyClass()}">
-
-<div th:replace="~{fragments :: header}"></div>
+<body>
 
 <main>
-    <div class="container text-center mt-5">
-        <h1 class="display-4 text-danger" th:text="#{error.generic.title}">Something Went Wrong</h1>
-        <p class="lead" th:text="${status} ? #{error.generic.textWithStatus(${status})} : #{error.generic.text}">The request could not be completed. Please try again.</p>
-        <a th:href="@{/home}" class="btn btn-primary" th:text="#{common.goHome}">Go to Home</a>
-    </div>
+    <div th:replace="~{fragments :: error-content(#{error.generic.title}, ${status} ? #{error.generic.textWithStatus(${status})} : #{error.generic.text},
+            @{/home}, #{common.goHome}, 'text-danger')}"></div>
 </main>
-
-<div th:replace="~{fragments :: footer}"></div>
 
 </body>
 </html>

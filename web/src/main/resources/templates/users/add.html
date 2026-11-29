@@ -1,15 +1,9 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
-      th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main}, scripts=~{::page-scripts})}">
 <head>
     <title th:text="#{users.addTitle}">Add User</title>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <th:block th:replace="~{fragments :: head-links}"></th:block>
 </head>
-<body th:class="${display.bodyClass()}">
-
-<div th:replace="~{fragments :: header}"></div>
+<body>
 
 <main>
     <div class="container" style="max-width: 500px;">
@@ -64,8 +58,8 @@
     </div>
 </main>
 
-<div th:replace="~{fragments :: footer}"></div>
-
-</body>
+<th:block th:fragment="page-scripts">
 <script th:src="@{/js/password.js}"></script>
+</th:block>
+</body>
 </html>

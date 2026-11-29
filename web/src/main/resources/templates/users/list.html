@@ -1,15 +1,9 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
-      th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main}, scripts=~{::page-scripts})}">
 <head>
     <title th:text="#{nav.users}">Users</title>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <th:block th:replace="~{fragments :: head-links}"></th:block>
 </head>
-<body th:class="${display.bodyClass()}">
-
-<div th:replace="~{fragments :: header}"></div>
+<body>
 
 <main>
     <!--/* The new design: header with the count, compact filters, and a table with one status pill and a row menu. */-->
@@ -413,11 +407,9 @@
               th:action="@{'/users/delete/' + ${user.id}}" method="post" th:data-confirm="#{users.confirmDelete}"></form>
     </div>
 </main>
+
+<th:block th:fragment="page-scripts">
 <script th:src="@{/js/lists.js}"></script>
-
-<div th:replace="~{fragments :: footer}"></div>
-
-</body>
 <script>
     document.getElementById('searchForm').addEventListener('submit', function(e) {
         const csrfInput = this.querySelector('input[name="_csrf"]');
@@ -445,4 +437,6 @@
         document.getElementById('searchForm').submit();
     }
 </script>
+</th:block>
+</body>
 </html>

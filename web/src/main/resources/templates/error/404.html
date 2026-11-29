@@ -1,25 +1,14 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
-      th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main})}">
 <head>
     <title th:text="#{error.404.pageTitle}">Not Found</title>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <th:block th:replace="~{fragments :: head-links}"></th:block>
 </head>
-<body th:class="${display.bodyClass()}">
-
-<div th:replace="~{fragments :: header}"></div>
+<body>
 
 <main>
-    <div class="container text-center mt-5">
-        <h1 class="display-4 text-warning" th:text="#{error.404.title}">Page Not Found</h1>
-        <p class="lead" th:text="#{error.404.text}">Sorry, the page you are looking for does not exist.</p>
-        <a th:href="@{/home}" class="btn btn-primary" th:text="#{common.goHome}">Go to Home</a>
-    </div>
+    <div th:replace="~{fragments :: error-content(#{error.404.title}, #{error.404.text},
+            @{/home}, #{common.goHome}, 'text-warning')}"></div>
 </main>
-
-<div th:replace="~{fragments :: footer}"></div>
 
 </body>
 </html>

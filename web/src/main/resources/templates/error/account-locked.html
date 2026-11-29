@@ -1,24 +1,14 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
-      th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main}, bare=true)}">
 <head>
     <title th:text="#{error.locked.title}">Account Locked</title>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <th:block th:replace="~{fragments :: head-links}"></th:block>
 </head>
-<body th:class="${display.bodyClass()}">
+<body>
 
 <main>
-    <div class="container text-center mt-5">
-        <h1 class="display-4 text-secondary" th:text="#{error.locked.title}">Account Locked</h1>
-        <p class="lead" th:text="#{error.locked.text}">Your account has been locked due to suspicious activity. Please contact support for more
-            information.</p>
-        <a th:href="@{/login}" class="btn btn-primary" th:text="#{common.goLogin}">Go to Login</a>
-    </div>
+    <div th:replace="~{fragments :: error-content(#{error.locked.title}, #{error.locked.text},
+            @{/login}, #{common.goLogin}, 'text-secondary')}"></div>
 </main>
-
-<div th:replace="~{fragments :: footer}"></div>
 
 </body>
 </html>
