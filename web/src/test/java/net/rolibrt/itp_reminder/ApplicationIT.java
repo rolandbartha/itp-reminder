@@ -10,6 +10,8 @@ import net.rolibrt.itp_reminder.support.TestData;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.LocalDate;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -54,6 +56,6 @@ class ApplicationIT extends IntegrationTest {
         data.entryExpiringIn("DUE-1", 5, false);
         data.entryExpiringIn("LATER-1", 60, false);
 
-        assertThat(entries.findDue(11)).extracting("tag").containsExactly("DUE-1");
+        assertThat(entries.findDue(11, LocalDate.now())).extracting("tag").containsExactly("DUE-1");
     }
 }

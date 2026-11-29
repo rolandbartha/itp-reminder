@@ -69,7 +69,7 @@ public class DataEntryService {
 
     public List<DataEntryListDto> getDueEntries() {
         int reminderWindow = getReminderWindow();
-        return dataEntryRepository.findDue(reminderWindow).stream()
+        return dataEntryRepository.findDue(reminderWindow, LocalDate.now()).stream()
                 .map(entry -> new DataEntryListDto(entry, reminderWindow))
                 .collect(Collectors.toList());
     }
