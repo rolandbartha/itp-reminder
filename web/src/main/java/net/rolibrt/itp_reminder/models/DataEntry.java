@@ -24,13 +24,17 @@ public class DataEntry {
     public static final int MAX_DURATION = 36;
     /** The longest details text (the column length). */
     public static final int MAX_DETAILS = 2000;
+    /** The longest phone number and plate (the column length). */
+    public static final int MAX_PHONE = 255;
+    public static final int MAX_PLATE = 255;
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(length = MAX_PHONE)
     private String phone;
-    @Column(unique = true)
+    @Column(unique = true, length = MAX_PLATE)
     private String tag;
     private LocalDate date;
     private Integer duration = 12;
@@ -93,9 +97,16 @@ public class DataEntry {
             setDetails(csv.getDetails());
         }
         tag = csv.getTag();
+        LocalDate previousDate = date;
         date = csv.getDate();
         duration = csv.getDuration();
-        setReminded(csv.isReminded());
+        if (csv.getReminded() != null) { // an empty cell or a file without the column keeps the flag
+            setReminded(csv.getReminded());
+        }
+        if (previousDate != null && !previousDate.equals(date)) {
+            // A new inspection date starts a new reminder cycle, as on the Add form
+            setReminded(false);
+        }
         boolean noCreator = createdBy == null;
         boolean isNewBlank = csv.getCreator() == null || csv.getCreator().isBlank();
         return noCreator != isNewBlank || !noCreator && !createdBy.getUsername().equals(csv.getCreator());

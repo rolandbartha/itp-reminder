@@ -90,6 +90,52 @@ class DataEntryTest {
     }
 
     @Test
+    void anImportWithoutRemindedKeepsTheFlagAndItsTime() {
+        DataEntry entry = importedOn(LocalDate.of(2025, 12, 2));
+        entry.setReminded(true);
+        Instant remindedAt = entry.getRemindedAt();
+
+        entry.importCSV(importRow(null));
+
+        assertThat(entry.isReminded()).isTrue();
+        assertThat(entry.getRemindedAt()).isEqualTo(remindedAt);
+    }
+
+    @Test
+    void anImportWithANewInspectionDateStartsANewReminderCycle() {
+        DataEntry entry = importedOn(LocalDate.of(2024, 12, 2));
+        entry.setReminded(true);
+        DataEntryCSV row = importRow(null);
+        // The file still says TRUE from the last cycle, as in an exported file with a changed date
+        row.setReminded(true);
+
+        entry.importCSV(row);
+
+        assertThat(entry.isReminded()).isFalse();
+        assertThat(entry.getRemindedAt()).isNull();
+    }
+
+    @Test
+    void anImportWithTheSameDateTakesRemindedFromTheFile() {
+        DataEntry entry = importedOn(LocalDate.of(2025, 12, 2));
+        DataEntryCSV row = importRow(null);
+        row.setReminded(true);
+
+        entry.importCSV(row);
+
+        assertThat(entry.isReminded()).isTrue();
+    }
+
+    /** A stored vehicle with this inspection date (importRow uses 2 Dec 2025). */
+    private static DataEntry importedOn(LocalDate date) {
+        DataEntry entry = new DataEntry();
+        entry.setTag("BH 12 KLM");
+        entry.setDate(date);
+        entry.setDuration(12);
+        return entry;
+    }
+
+    @Test
     void anImportWithoutDetailsKeepsTheExistingDetails() {
         DataEntry entry = expiringIn(5);
         entry.setDetails("Old note");

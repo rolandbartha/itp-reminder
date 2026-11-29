@@ -45,7 +45,7 @@ class VehicleRowRulesTest {
 
         assertThat(result.problems()).isEmpty();
         assertThat(result.rows()).extracting(row -> row.vehicle().getId(), row -> row.vehicle().getDate(),
-                        row -> row.vehicle().getDuration(), row -> row.vehicle().isReminded())
+                        row -> row.vehicle().getDuration(), row -> row.vehicle().getReminded())
                 .containsExactly(tuple(7L, LocalDate.of(2025, 12, 2), 36, true));
     }
 
@@ -93,6 +93,38 @@ class VehicleRowRulesTest {
     void aDateMustBeYearMonthDay(String date) {
         assertThat(check(row(2, null, "+40744123456", "BH 12 KLM", date, "12", null, null)))
                 .extracting(ImportProblem::messageKey).containsExactly("import.problem.badDate");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "  "})
+    void anEmptyRemindedCellKeepsTheStoredValue(String reminded) {
+        VehicleRowRules.Result result = VehicleRowRules.check(List.of(
+                row(2, null, "+40744123456", "BH 12 KLM", "2025-12-02", "12", reminded, null)), Set.of());
+
+        assertThat(result.problems()).isEmpty();
+        assertThat(result.rows().get(0).vehicle().getReminded()).isNull();
+    }
+
+    @Test
+    void anExcelErrorValueIsAProblemInEveryColumn() {
+        assertThat(check(row(2, "#N/A", "#REF!", "#VALUE!", "#DIV/0!", "#NUM!", "#name?", "#NULL!")))
+                .extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple("import.problem.excelError", List.of("Phone", "#REF!")),
+                        tuple("import.problem.excelError", List.of("Tag", "#VALUE!")),
+                        tuple("import.problem.excelError", List.of("Id", "#N/A")),
+                        tuple("import.problem.excelError", List.of("Date", "#DIV/0!")),
+                        tuple("import.problem.excelError", List.of("Duration", "#NUM!")),
+                        tuple("import.problem.excelError", List.of("Reminded", "#name?")),
+                        tuple("import.problem.excelError", List.of("Details", "#NULL!")));
+    }
+
+    @Test
+    void aPhoneOrPlateLongerThanTheColumnIsAProblem() {
+        assertThat(check(row(2, null, "4".repeat(256), "B".repeat(256), "2025-12-02", "12", null, null)))
+                .extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple("import.problem.phoneTooLong", List.of("256", "255")),
+                        tuple("import.problem.plateTooLong", List.of("256", "255")));
+        assertThat(check(row(2, null, "4".repeat(255), "B".repeat(255), "2025-12-02", "12", null, null))).isEmpty();
     }
 
     @Test

@@ -7,6 +7,7 @@ import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
 import net.rolibrt.itp_reminder.services.WebUserService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.interceptor.TransactionAspectSupport;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -46,15 +47,24 @@ public class VehicleImportService {
             problems.add(ImportProblem.ofFile("import.problem.noVehicles"));
         }
         if (!problems.isEmpty()) {
-            return ImportResult.rejected(problems);
+            return rejected(problems);
         }
 
         List<Target> targets = findTargets(checked.rows(), problems);
         if (!problems.isEmpty()) {
-            return ImportResult.rejected(problems);
+            return rejected(problems);
         }
         entries.saveAll(targets.stream().map(this::apply).toList());
         return ImportResult.applied(targets.size());
+    }
+
+    /**
+     * Nothing of a rejected file may reach the database, not even a change that loading made (the
+     * default duration that DataEntry sets after it loads a row without one).
+     */
+    private static ImportResult rejected(List<ImportProblem> problems) {
+        TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+        return ImportResult.rejected(problems);
     }
 
     /** The vehicle that each row changes (null: a new vehicle), and the problems that need the database. */

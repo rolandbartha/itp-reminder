@@ -2,6 +2,7 @@ package net.rolibrt.itp_reminder.controllers.data;
 
 import jakarta.servlet.http.Cookie;
 import net.rolibrt.itp_reminder.imports.ImportProblem;
+import net.rolibrt.itp_reminder.imports.VehicleImportService;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.models.Role;
 import net.rolibrt.itp_reminder.models.WebUser;
@@ -12,10 +13,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.io.ByteArrayInputStream;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -24,6 +28,7 @@ import static net.rolibrt.itp_reminder.support.Sheets.EXPORT_HEADER;
 import static net.rolibrt.itp_reminder.support.Sheets.row;
 import static net.rolibrt.itp_reminder.support.Sheets.xlsx;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -38,6 +43,12 @@ class VehicleImportIT extends IntegrationTest {
 
     @Autowired
     private DataEntryRepository entries;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Autowired
+    private VehicleImportService imports;
 
     private WebUser moderator;
 
@@ -142,6 +153,82 @@ class VehicleImportIT extends IntegrationTest {
         assertThat(problems(result)).extracting(ImportProblem::row, ImportProblem::messageKey)
                 .containsExactly(tuple(3, "import.problem.sameVehicle"));
         assertThat(entries.findByTag("BH 99 NEW")).isEmpty();
+    }
+
+    @Test
+    void aFileWithOnlyTheRequiredColumnsChangesThemAndKeepsTheRest() throws Exception {
+        DataEntry reminded = data.entry("BH 12 KLM", INSPECTED, 12, true);
+        reminded.setDetails("Dacia Logan");
+        entries.save(reminded);
+
+        upload(xlsx(List.of("Phone", "Tag", "Date", "Duration"),
+                row("+40711111111", "BH 12 KLM", "2025-12-02", 12)))
+                .andExpect(redirectedUrl("/entries"));
+
+        // Without the Reminded column the vehicle stays reminded, so it is not due again (no second SMS)
+        assertThat(stored("BH 12 KLM")).extracting(DataEntry::getPhone, DataEntry::isReminded, DataEntry::getDetails)
+                .containsExactly("+40711111111", true, "Dacia Logan");
+    }
+
+    @Test
+    void aMisspelledColumnStopsTheImport() throws Exception {
+        data.entry("BH 12 KLM", INSPECTED, 12, true);
+
+        MvcResult result = upload(xlsx(List.of("Phone", "Tag", "Date", "Duration", "reminded"),
+                row("+40711111111", "BH 12 KLM", "2025-12-02", 12, false)))
+                .andExpect(status().isOk()).andReturn();
+
+        assertThat(problems(result)).extracting(ImportProblem::messageKey).containsExactly("import.problem.misspelledColumn");
+        assertThat(result.getResponse().getContentAsString()).contains("The column &quot;reminded&quot; must be written &quot;Reminded&quot;.");
+        assertThat(stored("BH 12 KLM").isReminded()).isTrue();
+    }
+
+    @Test
+    void aNewInspectionDateStartsANewReminderCycleAsOnTheAddForm() throws Exception {
+        DataEntry known = data.entry("BH 12 KLM", LocalDate.of(2024, 12, 2), 12, true);
+
+        // An exported file in which only the date was changed: Reminded still says TRUE
+        upload(xlsx(EXPORT_HEADER, row(known.getId(), "+40700000000", "BH 12 KLM", "2025-12-02", 12, null, true, null)))
+                .andExpect(redirectedUrl("/entries"));
+
+        assertThat(stored("BH 12 KLM")).extracting(DataEntry::getDate, DataEntry::isReminded)
+                .containsExactly(INSPECTED, false);
+    }
+
+    @Test
+    void aRejectedImportWritesNothingNotEvenTheDefaultDurationOfLoadedVehicles() throws Exception {
+        DataEntry first = data.entry("BH 12 KLM", INSPECTED, 12, false);
+        DataEntry second = data.entry("CJ 45 DOR", INSPECTED, 12, false);
+        jdbc.update("UPDATE data_entry SET duration = NULL WHERE id = ?", first.getId());
+
+        // The checks load the first vehicle (DataEntry then sets 12 in memory), and the row is rejected
+        upload(xlsx(EXPORT_HEADER, row(first.getId(), "+40711111111", "CJ 45 DOR", "2025-12-02", 12, null, false, null)))
+                .andExpect(status().isOk());
+
+        assertThat(jdbc.queryForObject("SELECT duration FROM data_entry WHERE id = ?", Integer.class, first.getId())).isNull();
+        assertThat(jdbc.queryForObject("SELECT phone FROM data_entry WHERE id = ?", String.class, second.getId()))
+                .isEqualTo("+40700000000");
+    }
+
+    @Test
+    void aDatabaseFailureDuringTheSaveRollsBackTheRowsAlreadyWritten() throws Exception {
+        DataEntry known = data.entry("BH 12 KLM", INSPECTED, 12, false);
+        // The database itself refuses the third row, after the first new row is already inserted
+        jdbc.execute("CREATE TRIGGER fail_import BEFORE INSERT ON data_entry FOR EACH ROW "
+                + "BEGIN IF NEW.tag = 'FAIL 00 ERR' THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test failure'; END IF; END");
+        try {
+            byte[] file = xlsx(EXPORT_HEADER,
+                    row(known.getId(), "+40711111111", "BH 12 KLM", "2025-12-02", 24, null, false, null),
+                    row(null, "+40722222222", "CJ 45 DOR", "2026-01-15", 12, null, false, null),
+                    row(null, "+40733333333", "FAIL 00 ERR", "2026-01-15", 12, null, false, null));
+
+            assertThatThrownBy(() -> imports.importFile(new ByteArrayInputStream(file))).isInstanceOf(DataAccessException.class);
+        } finally {
+            jdbc.execute("DROP TRIGGER fail_import");
+        }
+
+        assertThat(stored("BH 12 KLM")).extracting(DataEntry::getPhone, DataEntry::getDuration).containsExactly("+40700000000", 12);
+        assertThat(entries.findByTag("CJ 45 DOR")).isEmpty();
     }
 
     @Test
