@@ -156,9 +156,9 @@
             </div>
 
             <!-- Hidden inputs for pagination & sorting -->
-            <input type="hidden" name="page" id="pageInput" th:value="${search.page}"/>
-            <input type="hidden" name="sortBy" id="sortByInput" th:value="${search.sortBy}"/>
-            <input type="hidden" name="direction" id="directionInput" th:value="${search.direction}"/>
+            <input type="hidden" name="page" th:value="${search.page}"/>
+            <input type="hidden" name="sortBy" th:value="${search.sortBy}"/>
+            <input type="hidden" name="direction" th:value="${search.direction}"/>
 
             <!-- Table -->
             <div class="table-responsive mt-4">
@@ -219,33 +219,6 @@
 
 <th:block th:fragment="page-scripts">
 <script th:src="@{/js/lists.js}"></script>
-<script>
-    document.getElementById('searchForm').addEventListener('submit', function(e) {
-        const csrfInput = this.querySelector('input[name="_csrf"]');
-        if(csrfInput) csrfInput.remove();
-    });
-
-    function setSort(column) {
-        const sortByInput = document.getElementById('sortByInput');
-        const directionInput = document.getElementById('directionInput');
-        const pageInput = document.getElementById('pageInput');
-
-        if (sortByInput.value === column) {
-            directionInput.value = directionInput.value === 'asc' ? 'desc' : 'asc';
-        } else {
-            sortByInput.value = column;
-            directionInput.value = 'asc';
-        }
-
-        pageInput.value = 0; // Reset to first page
-        document.getElementById('searchForm').submit();
-    }
-
-    function setPage(pageNumber) {
-        document.getElementById('pageInput').value = pageNumber;
-        document.getElementById('searchForm').submit();
-    }
-</script>
 </th:block>
 </body>
 </html>

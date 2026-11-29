@@ -171,6 +171,22 @@ class ListPagesIT extends IntegrationTest {
     }
 
     @Test
+    void theSearchFormsHaveNoFormTokenSoItDoesNotShowInTheUrl() throws Exception {
+        vehicles(1);
+        for (String url : new String[]{"/entries", "/entries/search?status=expiring", "/users"}) {
+            for (Cookie design : new Cookie[]{new Cookie("design", "clarity"), CLASSIC}) {
+                String html = page(get(url).cookie(design));
+                int start = html.lastIndexOf("<form", html.indexOf("id=\"searchForm\""));
+                String searchForm = html.substring(start, html.indexOf("</form>", start));
+
+                // The POST forms of the page have the token, the GET search form does not
+                assertThat(html).as(url + " " + design.getValue()).contains("name=\"_csrf\"");
+                assertThat(searchForm).as(url + " " + design.getValue()).contains("method=\"get\"").doesNotContain("_csrf");
+            }
+        }
+    }
+
+    @Test
     void theListsWithoutAQueryLinkToTheSearchWithTheDefaultValues() throws Exception {
         vehicles(1);
         // The same links as before the refactoring, copied from the rendered pages

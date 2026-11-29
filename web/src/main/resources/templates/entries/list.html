@@ -230,9 +230,9 @@
                 </div>
 
                 <!-- Hidden inputs for pagination & sorting -->
-                <input type="hidden" name="page" id="pageInput" th:value="${search.page}" />
-                <input type="hidden" name="sortBy" id="sortByInput" th:value="${search.sortBy}" />
-                <input type="hidden" name="direction" id="directionInput" th:value="${search.direction}" />
+                <input type="hidden" name="page" th:value="${search.page}" />
+                <input type="hidden" name="sortBy" th:value="${search.sortBy}" />
+                <input type="hidden" name="direction" th:value="${search.direction}" />
 
                 <!-- Table: on narrow screens only the table scrolls sideways -->
                 <div class="table-responsive mt-4">
@@ -244,11 +244,9 @@
                             <th scope="col"><a th:replace="~{fragments :: classic-sort-link('tag', #{column.tag})}"></a></th>
                             <th scope="col"><a th:replace="~{fragments :: classic-sort-link('date', #{column.date})}"></a></th>
                             <th scope="col" th:text="#{column.expiry}">Expiry</th>
-                            <th scope="col" th:if="${display.clarity()}" th:text="#{column.daysLeft}">Days left</th>
                             <th scope="col" th:text="#{column.addedBy}">Added by</th>
                             <th scope="col"><a th:replace="~{fragments :: classic-sort-link('reminded', #{column.reminded})}"></a></th>
-                            <th scope="col" th:unless="${display.clarity()}" th:text="#{common.status}">Status</th>
-
+                            <th scope="col" th:text="#{common.status}">Status</th>
                             <th scope="col" th:text="#{column.actions}">Actions</th>
                         </tr>
                     </thead>
@@ -272,10 +270,9 @@
                             </td>
                             <td><span th:text="${#temporals.format(entry.date, #messages.msg('format.dateLong'))}"></span></td>
                             <td><span th:text="${#temporals.format(entry.expiry, #messages.msg('format.dateLong'))}"></span></td>
-                            <td th:if="${display.clarity()}"><span th:replace="~{fragments :: days-left(${entry})}"></span></td>
                             <td th:text="${entry.creator}"></td>
                             <td><th:block th:replace="~{fragments :: reminded-badge(${entry})}"></th:block></td>
-                            <td th:unless="${display.clarity()}"><th:block th:replace="~{fragments :: status-badge(${entry})}"></th:block></td>
+                            <td><th:block th:replace="~{fragments :: status-badge(${entry})}"></th:block></td>
                             <td>
                                 <a th:href="@{'/entries/edit/' + ${entry.id}}" class="btn btn-sm btn-warning me-2">
                                     <i class="bi bi-pencil-square"></i> <span th:text="#{action.edit}">Edit</span>
@@ -308,33 +305,6 @@
     </main>
 
 <th:block th:fragment="page-scripts">
-<script>
-    document.getElementById('searchForm').addEventListener('submit', function(e) {
-        const csrfInput = this.querySelector('input[name="_csrf"]');
-        if(csrfInput) csrfInput.remove();
-    });
-
-    function setSort(column) {
-        const sortByInput = document.getElementById('sortByInput');
-        const directionInput = document.getElementById('directionInput');
-        const pageInput = document.getElementById('pageInput');
-
-        if (sortByInput.value === column) {
-            directionInput.value = directionInput.value === 'asc' ? 'desc' : 'asc';
-        } else {
-            sortByInput.value = column;
-            directionInput.value = 'asc';
-        }
-
-        pageInput.value = 0; // Reset to first page
-        document.getElementById('searchForm').submit();
-    }
-
-    function setPage(pageNumber) {
-        document.getElementById('pageInput').value = pageNumber;
-        document.getElementById('searchForm').submit();
-    }
-</script>
 <script th:src="@{/js/details.js}"></script>
 <script th:src="@{/js/lists.js}"></script>
 </th:block>
