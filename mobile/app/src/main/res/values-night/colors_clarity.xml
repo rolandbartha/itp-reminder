@@ -20,4 +20,5 @@
     <color name="clarity_test_ink">#FFF8C08A</color>
     <color name="clarity_info">#FFA9C1FF</color>
     <color name="clarity_info_soft">#FF1E2A44</color>
+    <color name="clarity_nav_bar_api26">@color/clarity_surface</color>
 </resources>

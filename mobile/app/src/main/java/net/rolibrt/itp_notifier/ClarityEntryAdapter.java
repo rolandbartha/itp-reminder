@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -23,7 +24,8 @@ import java.util.List;
 public class ClarityEntryAdapter extends RecyclerView.Adapter<ClarityEntryAdapter.ViewHolder> {
 
     public interface Listener {
-        void onSelectionChanged();
+        /** The user checked or unchecked this vehicle. */
+        void onSelectionChanged(DataEntry entry);
 
         void onCall(DataEntry entry);
     }
@@ -77,13 +79,16 @@ public class ClarityEntryAdapter extends RecyclerView.Adapter<ClarityEntryAdapte
             daysBadge.setTextColor(color(context, urgent ? R.color.clarity_danger : R.color.clarity_warn));
             daysBadge.setBackgroundTintList(ColorStateList.valueOf(
                     color(context, urgent ? R.color.clarity_danger_soft : R.color.clarity_warn_soft)));
-            phoneText.setText(entry.getPhone());
             expiryText.setText(context.getString(R.string.expires_on, shortDates.format(entry.getExpiry())));
 
             callButton.setContentDescription(context.getString(R.string.call_vehicle, entry.getTag()));
             callButton.setOnClickListener(v -> listener.onCall(entry));
-            // No number (empty, or "null" from the server): nothing to call
-            callButton.setVisibility(Utils.dialNumber(entry.getPhone()).isEmpty() ? View.GONE : View.VISIBLE);
+            // No number (empty, or "null" from the server): no phone line (not an empty one), nothing
+            // to call, and no SMS
+            boolean hasPhone = Utils.hasPhone(entry.getPhone());
+            phoneText.setText(hasPhone ? entry.getPhone() : null);
+            phoneText.setVisibility(hasPhone ? View.VISIBLE : View.GONE);
+            callButton.setVisibility(hasPhone ? View.VISIBLE : View.GONE);
 
             String details = entry.getDetails();
             boolean hasDetails = details != null && !details.trim().isEmpty();
@@ -92,15 +97,24 @@ public class ClarityEntryAdapter extends RecyclerView.Adapter<ClarityEntryAdapte
 
             // Remove the listener of the vehicle this recycled card showed before
             checkBox.setOnCheckedChangeListener(null);
+            // A vehicle without a phone number cannot get an SMS: its checkbox is off and disabled
+            if (!hasPhone) entry.setSelected(false);
             checkBox.setChecked(entry.isSelected());
+            checkBox.setEnabled(hasPhone);
             checkBox.setContentDescription(context.getString(R.string.select_vehicle, entry.getTag()));
             showSelected(entry.isSelected());
             checkBox.setOnCheckedChangeListener((button, checked) -> {
                 entry.setSelected(checked);
                 showSelected(checked);
-                listener.onSelectionChanged();
+                listener.onSelectionChanged(entry);
             });
-            itemView.setOnClickListener(v -> checkBox.toggle());
+            itemView.setOnClickListener(v -> {
+                if (hasPhone) {
+                    checkBox.toggle();
+                } else {
+                    Toast.makeText(context, R.string.no_phone_no_sms, Toast.LENGTH_SHORT).show();
+                }
+            });
         }
 
         private void showSelected(boolean selected) {

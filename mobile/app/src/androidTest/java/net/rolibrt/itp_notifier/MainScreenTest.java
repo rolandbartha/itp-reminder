@@ -3,47 +3,62 @@ package net.rolibrt.itp_notifier;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.action.ViewActions.swipeDown;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.intent.Intents.intended;
 import static androidx.test.espresso.intent.Intents.intending;
 import static androidx.test.espresso.intent.Intents.times;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasAction;
+import static androidx.test.espresso.intent.matcher.IntentMatchers.hasComponent;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasData;
 import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.GONE;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.VISIBLE;
 import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.Manifest;
 import android.app.Activity;
 import android.app.Instrumentation;
+import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.SystemClock;
+import android.view.View;
+import android.view.accessibility.AccessibilityEvent;
 import android.widget.Button;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
+import androidx.test.espresso.Espresso;
 import androidx.test.espresso.intent.Intents;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -58,9 +73,11 @@ import org.junit.runner.RunWith;
 
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 
 import okhttp3.mockwebserver.Dispatcher;
 import okhttp3.mockwebserver.MockResponse;
@@ -82,28 +99,14 @@ public class MainScreenTest {
     private SharedPreferences prefs;
     /** What GET /api/entries answers; null = a server error. */
     private volatile String entriesBody = threeVehicles();
+    /** The status code of POST /api/update. */
+    private volatile int updateCode = 200;
 
     @Before
     public void startTheFakeServer() throws IOException {
         TestVariant.requireTestApp(); // before the first change to the settings
-        server = new MockWebServer();
-        server.setDispatcher(new Dispatcher() {
-            @NonNull
-            @Override
-            public MockResponse dispatch(@NonNull RecordedRequest request) {
-                requests.add(request);
-                if ("GET".equals(request.getMethod()) && "/api/entries".equals(request.getPath())) {
-                    String body = entriesBody;
-                    return body == null ? new MockResponse().setResponseCode(500)
-                            : new MockResponse().addHeader("Content-Type", "application/json").setBody(body);
-                }
-                if ("POST".equals(request.getMethod()) && "/api/update".equals(request.getPath())) {
-                    return new MockResponse().setBody("{}");
-                }
-                return new MockResponse().setResponseCode(404);
-            }
-        });
-        server.start();
+        pendingMarks().edit().clear().commit();
+        server = fakeServer(requests, () -> entriesBody);
 
         prefs = context().getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().clear()
@@ -121,9 +124,44 @@ public class MainScreenTest {
 
     @After
     public void stopTheFakeServer() throws IOException {
+        MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+        MainActivity.smsUriScheme = MainActivity.SMS_URI_SCHEME;
         Intents.release();
         server.shutdown();
         prefs.edit().clear().commit();
+        pendingMarks().edit().clear().commit();
+    }
+
+    /** A started fake server that answers with these entries and updateCode, and records its requests. */
+    private MockWebServer fakeServer(List<RecordedRequest> log, Supplier<String> entries) throws IOException {
+        MockWebServer fake = new MockWebServer();
+        fake.setDispatcher(new Dispatcher() {
+            @NonNull
+            @Override
+            public MockResponse dispatch(@NonNull RecordedRequest request) {
+                log.add(request);
+                if ("GET".equals(request.getMethod()) && "/api/entries".equals(request.getPath())) {
+                    String body = entries.get();
+                    return body == null ? new MockResponse().setResponseCode(500)
+                            : new MockResponse().addHeader("Content-Type", "application/json").setBody(body);
+                }
+                if ("POST".equals(request.getMethod()) && "/api/update".equals(request.getPath())) {
+                    return new MockResponse().setResponseCode(updateCode).setBody("{}");
+                }
+                return new MockResponse().setResponseCode(404);
+            }
+        });
+        fake.start();
+        return fake;
+    }
+
+    private static SharedPreferences pendingMarks() {
+        return context().getSharedPreferences(PendingMarks.PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    /** The fake server as PendingMarks names it. */
+    private String apiServer() {
+        return PendingMarks.server(server.url("/api").toString());
     }
 
     // --- test data
@@ -188,7 +226,11 @@ public class MainScreenTest {
     // --- waiting (the list loads over HTTP in the background, which Espresso does not see)
 
     private static void eventually(Runnable assertion) {
-        long end = SystemClock.uptimeMillis() + 10_000;
+        eventually(assertion, 10_000);
+    }
+
+    private static void eventually(Runnable assertion, long millis) {
+        long end = SystemClock.uptimeMillis() + millis;
         while (true) {
             try {
                 assertion.run();
@@ -233,6 +275,11 @@ public class MainScreenTest {
 
     private void useRealSms() {
         prefs.edit().putBoolean(SettingsActivity.KEY_SMS_SERVICE, true).commit();
+        grantSmsPermission();
+    }
+
+    /** A send asks for the SMS permission first, also in test mode: no system dialog in the tests. */
+    private static void grantSmsPermission() {
         InstrumentationRegistry.getInstrumentation().getUiAutomation()
                 .grantRuntimePermission(context().getPackageName(), Manifest.permission.SEND_SMS);
     }
@@ -309,6 +356,90 @@ public class MainScreenTest {
         }
     }
 
+    /** Two vehicles without a phone number (JSON null and empty) and one with a number. */
+    private static String vehiclesWithoutPhones() {
+        return json(entry(1, "BH 01 NUL", JSONObject.NULL, 2, null),
+                entry(2, "BH 02 EMP", "", 3, null),
+                entry(3, "BH 03 TEL", "+40723555019", 4, null));
+    }
+
+    @Test
+    public void aVehicleWithoutAPhoneNumberCannotBeSelectedOrMarkedInTheNewDesign() {
+        useRealSms();
+        entriesBody = vehiclesWithoutPhones();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 03 TEL")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 01 NUL"))).check(matches(not(isEnabled())));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 02 EMP"))).check(matches(not(isEnabled())));
+            onView(withText("BH 01 NUL")).perform(click()); // a tap on the card does not select it
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 0))));
+
+            onView(withId(R.id.selectAllButton)).perform(click()); // selects only the vehicle with a number
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 1)))).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request", update);
+            assertEquals("only the vehicle with a number", "{\"ids\":[3]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+            intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40723555019"))));
+        }
+    }
+
+    @Test
+    public void aVehicleWithoutAPhoneNumberCannotBeSelectedOrMarkedInTheClassicLook() {
+        useRealSms();
+        prefs.edit().putBoolean(DisplaySettings.KEY_NEW_DESIGN, false).commit();
+        entriesBody = vehiclesWithoutPhones();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 03 TEL")) {
+            onView(withText("BH 01 NUL")).perform(click()); // a tap on the row does not select it
+            onView(withId(R.id.selectAllButton)).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withText(plural(R.plurals.send_dialog_message, 1))).check(matches(isDisplayed()));
+            onView(withText(str(R.string.yes))).perform(click());
+
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request", update);
+            assertEquals("only the vehicle with a number", "{\"ids\":[3]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+        }
+    }
+
+    @Test
+    public void selectAllWithOnlyVehiclesWithoutAPhoneNumberSelectsNothing() {
+        entriesBody = json(entry(1, "BH 01 NUL", JSONObject.NULL, 2, null), entry(2, "BH 02 EMP", "", 3, null));
+
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 02 EMP")) {
+            onView(withId(R.id.selectAllButton)).perform(click());
+
+            onView(withId(R.id.selectAllButton)).check(matches(withText(str(R.string.select_all))));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send_count, 0))));
+        }
+    }
+
+    @Test
+    public void aVehicleWithoutAPhoneNumberShowsNoEmptyPhoneLine() {
+        entriesBody = vehiclesWithoutPhones();
+
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 03 TEL")) {
+            for (String plate : new String[]{"BH 01 NUL", "BH 02 EMP"}) {
+                onView(allOf(withId(R.id.phoneText), isDescendantOfA(allOf(withId(R.id.card), hasDescendant(withText(plate))))))
+                        .check(matches(withEffectiveVisibility(GONE)));
+            }
+            onView(withText("+40723555019")).check(matches(isDisplayed()));
+        }
+
+        prefs.edit().putBoolean(DisplaySettings.KEY_NEW_DESIGN, false).commit();
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 03 TEL")) {
+            for (String plate : new String[]{"BH 01 NUL", "BH 02 EMP"}) {
+                onView(allOf(withId(R.id.phoneText), withParent(hasDescendant(withText(plate)))))
+                        .check(matches(withEffectiveVisibility(GONE)));
+            }
+            onView(withText(str(R.string.entry_phone, "+40723555019"))).check(matches(isDisplayed()));
+        }
+    }
+
     @Test
     public void theTodayFilterHidesLaterVehiclesAndClearsTheirSelection() {
         try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
@@ -325,6 +456,7 @@ public class MainScreenTest {
 
     @Test
     public void aTestSendOpensNoSmsAppAndTellsTheServerNothing() {
+        grantSmsPermission();
         try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
             onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
             onView(withId(R.id.sendAllButton)).perform(click());
@@ -355,12 +487,16 @@ public class MainScreenTest {
             assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
             SystemClock.sleep(1000);
             assertEquals("exactly one update request", 1, postCount());
+            assertNull("a normal end leaves no stopped send", new PendingMarks(context()).takeStoppedSend());
         }
     }
 
     @Test
     public void aSecondSendCannotStartWhileASendRuns() {
         useRealSms();
+        // The stub of the SMS intent can pause and resume the screen at once; on a slow device the
+        // send could end before the checks below. The longer wait keeps it running meanwhile.
+        MainActivity.returnDelayMillis = 3000;
 
         try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
             onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
@@ -372,10 +508,15 @@ public class MainScreenTest {
             scenario.onActivity(activity -> {
                 Button send = activity.findViewById(R.id.sendAllButton);
                 assertFalse("send button disabled during a send", send.isEnabled());
+                ColorStateList background = send.getBackgroundTintList();
+                assertEquals("send button shows the disabled colour",
+                        background.getColorForState(new int[]{-android.R.attr.state_enabled}, 0),
+                        background.getColorForState(send.getDrawableState(), 0));
                 send.performClick();
             });
             onView(withId(R.id.sheetConfirm)).check(doesNotExist());
 
+            MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
             RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 2);
             assertNotNull("update request after the returns", update);
             assertEquals("both vehicles of the one send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
@@ -384,6 +525,635 @@ public class MainScreenTest {
             intended(hasAction(Intent.ACTION_SENDTO), times(2));
             eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
                     assertTrue("send button enabled again", view.isEnabled())));
+        }
+    }
+
+    @Test
+    public void theDisabledSendButtonLooksDifferentInBothDesignsAndThemes() {
+        int[] enabled = {android.R.attr.state_enabled};
+        int[] disabled = {-android.R.attr.state_enabled};
+        try {
+            for (int nightMode : new int[]{AppCompatDelegate.MODE_NIGHT_NO, AppCompatDelegate.MODE_NIGHT_YES}) {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> AppCompatDelegate.setDefaultNightMode(nightMode));
+                for (boolean newDesign : new boolean[]{true, false}) {
+                    prefs.edit().putBoolean(DisplaySettings.KEY_NEW_DESIGN, newDesign).commit();
+                    String look = (newDesign ? "new design" : "classic look") + ", night mode " + nightMode;
+
+                    try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+                        scenario.onActivity(activity -> {
+                            Button send = activity.findViewById(R.id.sendAllButton);
+                            ColorStateList background = send.getBackgroundTintList();
+                            ColorStateList text = send.getTextColors();
+                            assertNotNull(look + ": background tint", background);
+                            assertNotEquals(look + ": background", background.getColorForState(enabled, 0),
+                                    background.getColorForState(disabled, 0));
+                            assertNotEquals(look + ": text", text.getColorForState(enabled, 0),
+                                    text.getColorForState(disabled, 0));
+                        });
+                    }
+                }
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM));
+        }
+    }
+
+    @Test
+    public void leavingTheScreenRightAfterTheReturnFromTheSmsAppDoesNotStallTheSend() {
+        useRealSms();
+        // A longer wait before the next SMS app, so the test surely leaves the screen during it
+        long delay = 3000;
+        MainActivity.returnDelayMillis = delay;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+
+            // Back from the first SMS app, then Home before the next SMS app opens
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            scenario.moveToState(Lifecycle.State.CREATED);
+            SystemClock.sleep(delay + 1000);
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no SMS app from the hidden screen
+            assertEquals("no update request yet", 0, postCount());
+
+            // Back on the screen: the send goes on with the second vehicle
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            eventually(() -> intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40741909330")))));
+
+            MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request after the last vehicle", update);
+            assertEquals("both vehicles of the send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
+            SystemClock.sleep(1000);
+            assertEquals("exactly one update request", 1, postCount());
+            intended(hasAction(Intent.ACTION_SENDTO), times(2));
+            eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
+                    assertTrue("send button enabled again", view.isEnabled())));
+        }
+    }
+
+    @Test
+    public void openingSettingsRightAfterTheReturnAndSwitchingToTestModeKeepsTheRealSend() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 3000; // time to open Settings before the next SMS app opens
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            // Back from the first SMS app, then at once the gear: Settings opens before the next SMS app
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withId(R.id.button_settings)).perform(click());
+            eventually(() -> onView(withId(R.id.btnSaveSettings)).check(matches(isDisplayed())));
+            SystemClock.sleep(3500);
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no SMS app on top of Settings
+
+            // Test mode for the next send, saved; back on the main screen the running send stays real
+            onView(withId(R.id.toggle_sms_service)).perform(scrollTo(), click());
+            onView(withId(R.id.btnSaveSettings)).perform(click());
+            waitForText("BH 07 RTX");
+            onView(withId(R.id.sendAllButton)).check(matches(anyOf(withText(str(R.string.send_sms_count, 0)),
+                    withText(str(R.string.send_sms_count, 1)), withText(str(R.string.send_sms_count, 2)))));
+            eventually(() -> intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40741909330")))));
+
+            MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request after the last vehicle", update);
+            assertEquals("both vehicles of the real send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
+            SystemClock.sleep(1000);
+            assertEquals("exactly one update request", 1, postCount());
+            // After the send, the button shows the new mode
+            eventually(() -> onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send_count, 0)))));
+        }
+    }
+
+    @Test
+    public void aRecreateWhileTheSmsAppIsOpenKeepsTheSendAndMarksEveryVehicleOnce() {
+        useRealSms();
+        // The stub of the SMS intent can pause and resume the screen at once; the longer wait keeps
+        // the second SMS app until after the recreate
+        MainActivity.returnDelayMillis = 3000;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+
+            // The SMS app is open, the phone turns (Android recreates the screen), the user comes back
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.recreate();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+
+            // The new screen shows the vehicle that the send still handles as checked
+            eventually(() -> onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(isChecked())));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 1))));
+
+            // The send goes on with the second vehicle; the first one is not offered again meanwhile
+            eventually(() -> intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40741909330")))));
+            onView(withText("BH 12 KLM")).check(doesNotExist());
+            MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request after the last vehicle", update);
+            assertEquals("both vehicles of the send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
+            SystemClock.sleep(1000);
+            assertEquals("exactly one update request", 1, postCount());
+            intended(hasAction(Intent.ACTION_SENDTO), times(2));
+            eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
+                    assertTrue("send button enabled again", view.isEnabled())));
+            assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty());
+        }
+    }
+
+    @Test
+    public void aRecreateDuringATestSendKeepsTheSendRunning() {
+        // Six vehicles: the test send handles one per second, so it runs through the recreate
+        JSONObject[] six = new JSONObject[6];
+        for (int i = 0; i < six.length; i++) {
+            six[i] = entry(i + 1, plate(i + 1), phone(i + 1), 2, null);
+        }
+        entriesBody = json(six);
+        grantSmsPermission();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen(plate(1))) {
+            onView(withId(R.id.selectAllButton)).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            // The phone turns: Android recreates the screen
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.recreate();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+
+            // The new screen goes on with the same send: Send stays disabled until it ends
+            scenario.onActivity(activity -> assertFalse("the send still runs",
+                    activity.findViewById(R.id.sendAllButton).isEnabled()));
+            eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
+                    assertTrue("the send ended", view.isEnabled())));
+            intended(hasAction(Intent.ACTION_SENDTO), times(0)); // test mode opens no SMS app
+            assertEquals("test mode tells the server nothing", 0, postCount());
+        }
+    }
+
+    /** Starts a real send to BH 12 KLM (id 2) and BH 99 TUR (id 3); the first SMS app opened. */
+    private void startARealSendToTwoVehicles() {
+        onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+        onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+        onView(withId(R.id.sendAllButton)).perform(click());
+        onView(withId(R.id.sheetConfirm)).perform(click());
+        intended(hasAction(Intent.ACTION_SENDTO), times(1));
+    }
+
+    /** Away and back with the normal wait: the send goes on with the next vehicle. */
+    private static void goOnWithTheSend(ActivityScenario<MainActivity> scenario) {
+        MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+        scenario.moveToState(Lifecycle.State.STARTED);
+        scenario.moveToState(Lifecycle.State.RESUMED);
+    }
+
+    @Test
+    public void aVehicleUncheckedBeforeAReloadStaysOutOfTheSend() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000; // no next SMS app on its own during the reloads
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles();
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click()); // out
+
+            // A pull to refresh and a recreate load the list again: the vehicle stays unchecked
+            onView(withId(R.id.dataEntryList)).perform(swipeDown());
+            SystemClock.sleep(1000);
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(not(isChecked())));
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.recreate();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            eventually(() -> onView(withText("BH 99 TUR")).check(matches(isDisplayed())));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(not(isChecked())));
+
+            goOnWithTheSend(scenario);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("only the vehicle that got its SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+        }
+    }
+
+    @Test
+    public void aFilterSetWithoutAListTakesOutTheHiddenVehiclesWhenTheListLoads() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles(); // BH 12 KLM (in 4 days) got its SMS; BH 99 TUR (in 9 days) waits
+
+            // Recreated while the server does not answer: the new screen has no list
+            entriesBody = null;
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.recreate();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            eventually(() -> onView(withId(R.id.emptyText)).check(matches(isDisplayed())));
+
+            // "This week" while there is no list; then the list of the send's server loads
+            onView(withId(R.id.filterWeek)).perform(click());
+            entriesBody = threeVehicles();
+            onView(withId(R.id.swipeRefreshLayout)).perform(swipeDown());
+            eventually(() -> onView(withText("BH 07 RTX")).check(matches(isDisplayed())));
+            onView(withText("BH 99 TUR")).check(doesNotExist()); // hidden by the filter
+
+            goOnWithTheSend(scenario);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("the hidden vehicle got no SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+        }
+    }
+
+    @Test
+    public void aServerChangeDuringASendKeepsTheSendsOwnVehiclesAndServer() throws IOException {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000;
+        // Server B has its own vehicle 3: another customer
+        List<RecordedRequest> otherRequests = new CopyOnWriteArrayList<>();
+        MockWebServer other = fakeServer(otherRequests,
+                () -> json(entry(3, "CJ 33 OTH", "+40700000333", 2, null), entry(4, "CJ 44 OTH", "+40700000444", 3, null)));
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles(); // server A: vehicles 2 and 3
+
+            // In the delay the user switches to server B in Settings; its list loads
+            scenario.moveToState(Lifecycle.State.CREATED);
+            prefs.edit().putString(SettingsActivity.KEY_API_URL, other.url("/api").toString()).commit();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            onView(withId(R.id.dataEntryList)).perform(swipeDown());
+            eventually(() -> onView(withText("CJ 33 OTH")).check(matches(isDisplayed())));
+            onView(withContentDescription(str(R.string.select_vehicle, "CJ 33 OTH"))).check(matches(not(isChecked())));
+
+            // The send goes on with its own vehicle 3 of server A
+            goOnWithTheSend(scenario);
+            eventually(() -> intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40741909330")),
+                    hasExtra(equalTo("sms_body"), containsString("BH 99 TUR")))));
+            intended(hasAction(Intent.ACTION_SENDTO), times(2));
+            onView(withText("CJ 33 OTH")).check(matches(isDisplayed())); // B's vehicle 3 stays on screen
+
+            goOnWithTheSend(scenario); // back from the second SMS app: the end of the send
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the marks go to server A", update);
+            assertEquals("{\"ids\":[2,3]}", update.getBody().readUtf8());
+            SystemClock.sleep(1000);
+            assertEquals("no update request to server B",
+                    0, otherRequests.stream().filter(request -> "POST".equals(request.getMethod())).count());
+        } finally {
+            other.shutdown();
+        }
+    }
+
+    @Test
+    public void theUpdateOfASendUsesTheKeyAndHeaderOfItsStart() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles();
+            // During the send Settings gets another header name and key (for another server)
+            prefs.edit().putString(SettingsActivity.KEY_API_HEADER, "X-OTHER-KEY")
+                    .putString(SettingsActivity.KEY_API_KEY, "other-key").commit();
+
+            goOnWithTheSend(scenario); // the second vehicle
+            eventually(() -> intended(hasAction(Intent.ACTION_SENDTO), times(2)));
+            goOnWithTheSend(scenario); // the end of the send
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("secret-key", update.getHeader("X-API-KEY"));
+            assertNull(update.getHeader("X-OTHER-KEY"));
+        }
+    }
+
+    @Test
+    public void aVehicleUncheckedAfterARecreateIsNotSent() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000; // no next SMS app on its own while the test unchecks
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.recreate();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+
+            // On the new screen the user takes the second vehicle out of the send
+            eventually(() -> onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(isChecked())));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+
+            // Away and back again with the normal wait: the send goes on and skips the unchecked vehicle
+            MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("only the vehicle that got its SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+        }
+    }
+
+    @Test
+    public void aSendStoppedByAndroidIsReportedOnceAtTheNextStart() {
+        useRealSms();
+        // Android stopped the app after the first of three vehicles; the mark of that vehicle waits
+        PendingMarks marks = new PendingMarks(context());
+        marks.add(apiServer(), 2);
+        marks.sendProgress(1, 3);
+        String expected = context().getResources().getQuantityString(R.plurals.send_stopped, 3, 1, 3);
+        List<String> toasts = new CopyOnWriteArrayList<>();
+        UiAutomation automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
+        automation.setOnAccessibilityEventListener(event -> {
+            if (event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+                toasts.add(String.valueOf(event.getText())); // a toast
+            }
+        });
+
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            // Toasts of earlier tests can still wait in the queue (3.5 s each): a longer wait
+            eventually(() -> assertTrue("the message, in " + toasts, toasts.stream().anyMatch(text -> text.contains(expected))),
+                    30_000);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the waiting mark goes out", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(0)); // the other vehicles get no SMS on their own
+            assertNull("the message shows once", marks.takeStoppedSend());
+        } finally {
+            automation.setOnAccessibilityEventListener(null);
+        }
+    }
+
+    @Test
+    public void marksOfAnEarlierBuildAreMovedAndSentToTheServerInSettings() {
+        useRealSms();
+        // An earlier build of release 1.2 saved all waiting ids under one key
+        pendingMarks().edit().putString("ids", "2").commit();
+
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the old mark goes to the server in Settings", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            eventually(() -> assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty()));
+            assertFalse("the old key is gone", pendingMarks().contains("ids"));
+        }
+    }
+
+    @Test
+    public void marksLeftByAStoppedAppAreSentAtTheNextStartWithoutAnSms() {
+        useRealSms();
+        // An earlier run handed vehicles 2 and 3 to the SMS app, and then Android stopped the app
+        PendingMarks marks = new PendingMarks(context());
+        marks.add(apiServer(), 2);
+        marks.add(apiServer(), 3);
+
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the marks go to the server at the start", update);
+            assertEquals("{\"ids\":[2,3]}", update.getBody().readUtf8());
+            waitForText("BH 12 KLM");
+            intended(hasAction(Intent.ACTION_SENDTO), times(0)); // no SMS again
+            assertEquals("exactly one update request", 1, postCount());
+            assertTrue("no mark waits any more", marks.ids(apiServer()).isEmpty());
+        }
+    }
+
+    @Test
+    public void aFailedUpdateKeepsTheMarksAndTheNextStartSendsThem() {
+        useRealSms();
+        updateCode = 500;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            assertNotNull("update request", returnFromTheSmsAppUntilTheUpdate(scenario, 1));
+
+            // The server did not mark it: the mark waits, and the vehicle is not offered for a second SMS
+            eventually(() -> assertEquals(Collections.singleton(2L), new PendingMarks(context()).ids(apiServer())));
+            SystemClock.sleep(1000); // the list loads again after the failed update
+            onView(withText("BH 07 RTX")).check(matches(isDisplayed()));
+            onView(withText("BH 12 KLM")).check(doesNotExist());
+        }
+
+        updateCode = 200;
+        requests.clear();
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the next start sends the waiting mark", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            waitForText("BH 12 KLM"); // the fake server still lists it
+            assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // only the SMS of the first run
+        }
+    }
+
+    @Test
+    public void testModeSendsNoWaitingMarkAndKeepsTheVehicleHidden() {
+        // Vehicle 2 got its SMS in a real send; then the user switched to test mode
+        new PendingMarks(context()).add(apiServer(), 2);
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 07 RTX")) {
+            scenario.moveToState(Lifecycle.State.STARTED); // also no retry when the screen comes back
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            SystemClock.sleep(1500);
+            assertEquals("test mode sends nothing to the server", 0, postCount());
+            onView(withText("BH 12 KLM")).check(doesNotExist()); // it already got its SMS
+            assertEquals(Collections.singleton(2L), new PendingMarks(context()).ids(apiServer()));
+        }
+
+        useRealSms();
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("real mode sends the waiting mark", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+        }
+    }
+
+    @Test
+    public void aFailedUpdateIsRetriedWhenTheScreenComesBackAndOnPullToRefresh() {
+        useRealSms();
+        updateCode = 500;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            assertNotNull("update request", returnFromTheSmsAppUntilTheUpdate(scenario, 1));
+            waitForText("BH 07 RTX"); // the list loaded again after the failed update
+            SystemClock.sleep(1000);
+            assertEquals(1, postCount());
+
+            // Back on the screen: one more try (it fails again)
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            eventually(() -> assertEquals("a retry when the screen comes back", 2, postCount()));
+            SystemClock.sleep(1000); // its answer and the new list
+            assertEquals(Collections.singleton(2L), new PendingMarks(context()).ids(apiServer()));
+
+            // The server works again: a pull to refresh sends the mark
+            updateCode = 200;
+            onView(withId(R.id.dataEntryList)).perform(swipeDown());
+            eventually(() -> assertEquals("a retry on pull to refresh", 3, postCount()));
+            eventually(() -> assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty()));
+            assertEquals("{\"ids\":[2]}", requests.stream().filter(request -> "POST".equals(request.getMethod()))
+                    .reduce((first, second) -> second).get().getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no SMS again
+        }
+    }
+
+    /** No mark waits for any server. */
+    private static void assertNoMarkWaits() {
+        for (String key : pendingMarks().getAll().keySet()) {
+            assertFalse("no waiting mark: " + key, key.startsWith("ids"));
+        }
+    }
+
+    /**
+     * The user selected vehicles of server A, then saved a broken server address in Settings. A tap on
+     * Send sends nothing; the list loads again, fails, and the stale list of A goes.
+     */
+    private void assertAStaleListIsNeverSent(String brokenUrl) {
+        useRealSms();
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            prefs.edit().putString(SettingsActivity.KEY_API_URL, brokenUrl).commit();
+
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).check(doesNotExist());
+            eventually(() -> onView(withId(R.id.emptyText)).check(matches(isDisplayed())));
+            onView(withText("BH 12 KLM")).check(doesNotExist());
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 0))));
+
+            onView(withId(R.id.sendAllButton)).perform(click()); // one more tap: nothing to send
+            onView(withId(R.id.sheetConfirm)).check(doesNotExist());
+            SystemClock.sleep(1000);
+            intended(hasAction(Intent.ACTION_SENDTO), times(0));
+            assertEquals("no update request", 0, postCount());
+            assertNoMarkWaits();
+        }
+    }
+
+    @Test
+    public void aStaleListIsNeverSentAfterAChangeToAnUnreachableServer() {
+        assertAStaleListIsNeverSent("http://127.0.0.1:9/api");
+    }
+
+    @Test
+    public void aStaleListIsNeverSentAfterAChangeToAnUnreadableAddress() {
+        assertAStaleListIsNeverSent("not a url");
+    }
+
+    @Test
+    public void aFailedLoadForAnotherServerClearsTheListAndItsSelection() {
+        useRealSms();
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            prefs.edit().putString(SettingsActivity.KEY_API_URL, "http://127.0.0.1:9/api").commit();
+
+            onView(withId(R.id.dataEntryList)).perform(swipeDown()); // the load for the new server fails
+            eventually(() -> onView(withId(R.id.emptyText)).check(matches(isDisplayed())));
+            onView(withText("BH 12 KLM")).check(doesNotExist());
+            onView(withId(R.id.titleCount)).check(matches(withText("0")));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 0))));
+        }
+    }
+
+    @Test
+    public void aReloadThatIsNotTheEndOfASendKeepsTheSelection() {
+        useRealSms();
+        // A mark of an earlier send waits and the server still fails: every return retries and reloads
+        updateCode = 500;
+        new PendingMarks(context()).add(apiServer(), 9);
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            eventually(() -> assertEquals(1, postCount()));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).perform(click());
+
+            // Back on the screen: the retry fails and loads the list again; the selection stays
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            eventually(() -> assertEquals("the retry", 2, postCount()));
+            SystemClock.sleep(1500); // its answer and the new list
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).check(matches(isChecked()));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 1))));
+
+            // A pull to refresh keeps it too
+            onView(withId(R.id.dataEntryList)).perform(swipeDown());
+            eventually(() -> assertEquals("the retry of the pull to refresh", 3, postCount()));
+            SystemClock.sleep(1500);
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).check(matches(isChecked()));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 1))));
+        }
+    }
+
+    @Test
+    public void marksForAnotherServerWaitAndAreNotHiddenThenGoOutOnTheirServer() throws IOException {
+        useRealSms();
+        // Vehicle 2 of server A got its SMS, but A did not mark it yet
+        new PendingMarks(context()).add(apiServer(), 2);
+        List<RecordedRequest> otherRequests = new CopyOnWriteArrayList<>();
+        MockWebServer other = fakeServer(otherRequests, () -> entriesBody); // server B, with its own vehicle 2
+        try {
+            prefs.edit().putString(SettingsActivity.KEY_API_URL, other.url("/api").toString()).commit();
+            try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
+                SystemClock.sleep(1500);
+                assertEquals("no update request to server A", 0, postCount());
+                assertEquals("no update request to server B",
+                        0, otherRequests.stream().filter(request -> "POST".equals(request.getMethod())).count());
+                assertEquals("the mark waits for server A", Collections.singleton(2L),
+                        new PendingMarks(context()).ids(apiServer()));
+            }
+        } finally {
+            other.shutdown();
+        }
+
+        // Back on server A: the mark goes out there
+        prefs.edit().putString(SettingsActivity.KEY_API_URL, server.url("/api").toString()).commit();
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("the mark goes to server A", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            eventually(() -> assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty()));
+        }
+    }
+
+    @Test
+    public void withoutAnSmsAppTheSendStopsCleanlyAndMarksNothing() {
+        useRealSms();
+        // As on a phone without an SMS app: no app handles this scheme, so startActivity fails. The
+        // stub of the SMS intent would hide that, so record the intents without stubs.
+        MainActivity.smsUriScheme = "itp-no-sms-app";
+        Intents.release();
+        Intents.init();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click()); // the app must not crash
+
+            eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
+                    assertTrue("send button enabled again: the send ended", view.isEnabled())));
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no try for the second vehicle
+            onView(withText("BH 12 KLM")).check(matches(isDisplayed())); // not marked as reminded
+            SystemClock.sleep(1000);
+            assertEquals("no update request: no vehicle was handed to an SMS app", 0, postCount());
+            assertEquals(Lifecycle.State.RESUMED, scenario.getState());
         }
     }
 
@@ -441,6 +1211,29 @@ public class MainScreenTest {
     }
 
     // --- settings and texts
+
+    @Test
+    public void aDoubleTapOnTheGearOpensSettingsOnce() {
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            // Two taps before Settings covers the screen
+            scenario.onActivity(activity -> {
+                View gear = activity.findViewById(R.id.button_settings);
+                gear.performClick();
+                gear.performClick();
+            });
+            eventually(() -> onView(withId(R.id.btnSaveSettings)).check(matches(isDisplayed())));
+            intended(hasComponent(SettingsActivity.class.getName()), times(1));
+
+            // One Back closes Settings, and the gear works again
+            Espresso.pressBack();
+            waitForText("BH 12 KLM");
+            onView(withId(R.id.button_settings)).perform(click());
+            eventually(() -> onView(withId(R.id.btnSaveSettings)).check(matches(isDisplayed())));
+            intended(hasComponent(SettingsActivity.class.getName()), times(2));
+            Espresso.pressBack();
+            waitForText("BH 12 KLM");
+        }
+    }
 
     @Test
     public void theSettingsSwitchTurnsTheNewDesignOff() {

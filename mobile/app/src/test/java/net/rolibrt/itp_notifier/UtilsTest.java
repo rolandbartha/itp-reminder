@@ -1,6 +1,7 @@
 package net.rolibrt.itp_notifier;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -38,6 +39,17 @@ public class UtilsTest {
         assertEquals("", Utils.dialNumber(null));
         assertEquals("", Utils.dialNumber(""));
         assertEquals("", Utils.dialNumber("null")); // a JSON null read with getString()
+    }
+
+    @Test
+    public void onlyANumberWithDigitsCountsAsAPhone() {
+        assertTrue(Utils.hasPhone("+40 744 123 456"));
+        assertTrue(Utils.hasPhone("0744123456"));
+        assertFalse(Utils.hasPhone(null));
+        assertFalse(Utils.hasPhone(""));
+        assertFalse(Utils.hasPhone("   "));
+        assertFalse(Utils.hasPhone("null"));
+        assertFalse(Utils.hasPhone("+"));
     }
 
     @Test

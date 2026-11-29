@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -21,10 +22,17 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.content.res.ResourcesCompat;
+import androidx.core.graphics.ColorUtils;
+import androidx.core.os.ConfigurationCompat;
+import androidx.core.os.LocaleListCompat;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -33,6 +41,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
+import com.google.android.material.color.MaterialColors;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -41,9 +50,9 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.LinkedList;
+import java.util.HashSet;
 import java.util.List;
-import java.util.Queue;
+import java.util.Set;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -58,32 +67,57 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int SHEET_MAX_ROWS = 5;
 
+    /** The wait between the return from the SMS app and the next vehicle, to not race with the resume. */
+    static final long RETURN_DELAY_MILLIS = 500;
+    /** Device tests make it longer, to leave the screen before the next SMS app opens. */
+    @VisibleForTesting
+    static long returnDelayMillis = RETURN_DELAY_MILLIS;
+    private static final long TEST_SEND_DELAY_MILLIS = 1000;
+
+    static final String SMS_URI_SCHEME = "smsto";
+    /** Device tests set a scheme that no app handles, to act as a phone without an SMS app. */
+    @VisibleForTesting
+    static String smsUriScheme = SMS_URI_SCHEME;
+
     private final OkHttpClient client = new OkHttpClient();
     private RecyclerView.Adapter<?> adapter;
     private Button selectAllButton;
     private Button sendAllButton;
     private SwipeRefreshLayout swipeRefreshLayout;
     private ActivityResultLauncher<Intent> settingsLauncher;
+    private boolean settingsOpening; // Settings was started and this screen did not come back yet
     private boolean allSelected = false;
 
     private boolean newDesign;      // the look this screen was created with
+    private LocaleListCompat layoutLocales; // the languages the layout was inflated with
     private DueDates.Filter filter = DueDates.Filter.ALL; // only the new design changes it
     private TextView titleCount, emptyText;
     private Chip filterAll, filterToday, filterWeek;
 
     private final List<DataEntry> dataEntryList = new ArrayList<>();
     private final List<DataEntry> visibleEntries = new ArrayList<>(); // dataEntryList through the filter
-    private final Queue<DataEntry> entryQueue = new LinkedList<>();
-    private JSONArray jsonArray = new JSONArray();
-    private boolean sendingSms = false;
-    private boolean realRun;        // mode when the send started; a change in Settings applies to the next send
-    private boolean openedSmsApp;   // the SMS app was started for the current entry
-    private boolean leftForSmsApp;  // this screen was paused after that, so the next resume is the return
+    // The server, address, header name and key of the load that produced dataEntryList; null: no list.
+    // A send from the list goes to this server, and only while Settings still names it.
+    private UpdateTarget listTarget;
+    private SendSession session;      // the running send; it outlives a recreate of this screen
+    private PendingMarks pendingMarks; // handed to an SMS app, not marked on the server yet
+    // Every delayed step of a send; onDestroy cancels them, so none runs on a closed screen
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable realSendStep = () -> {
+        if (session.steps.stepDue(getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED))) {
+            sendNextSms();
+        }
+    };
+    private final Runnable testSendStep = this::sendNextSms;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         newDesign = DisplaySettings.applyDesign(this);
         super.onCreate(savedInstanceState);
+        session = new ViewModelProvider(this).get(SendSession.class);
+        pendingMarks = new PendingMarks(this);
+        pendingMarks.migrate(currentTarget().server); // marks saved by earlier builds of release 1.2
+        layoutLocales = ConfigurationCompat.getLocales(getResources().getConfiguration());
         setContentView(newDesign ? R.layout.activity_main_clarity : R.layout.activity_main);
         RecyclerView recyclerView = findViewById(R.id.dataEntryList);
         selectAllButton = findViewById(R.id.selectAllButton);
@@ -94,7 +128,8 @@ public class MainActivity extends AppCompatActivity {
         if (newDesign) {
             adapter = new ClarityEntryAdapter(visibleEntries, new ClarityEntryAdapter.Listener() {
                 @Override
-                public void onSelectionChanged() {
+                public void onSelectionChanged(DataEntry entry) {
+                    userSelected(entry);
                     showSelectionState();
                 }
 
@@ -105,20 +140,19 @@ public class MainActivity extends AppCompatActivity {
             });
             setUpNewDesignHeader();
         } else {
-            adapter = new DataEntryAdapter(visibleEntries);
+            adapter = new DataEntryAdapter(visibleEntries, this::userSelected);
         }
         recyclerView.setAdapter(adapter);
 
         swipeRefreshLayout.setOnRefreshListener(() -> {
-            fetchData();
+            if (!retryPendingMarks(true)) { // the retry loads the list when it ends
+                fetchData();
+            }
             swipeRefreshLayout.setRefreshing(false);
         });
-        findViewById(R.id.button_settings).setOnClickListener(v -> {
-            Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
-            startActivity(intent);
-        });
         sendAllButton.setOnClickListener(v -> {
-            if (sendingSms) return; // the button is disabled; this also covers a click queued just before
+            if (session.sending) return; // the button is disabled; this also covers a click queued just before
+            if (!listMatchesSettings()) return; // Settings changed since the list loaded: no send
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
             if (selectedCount == 0) {
                 runOnUiThread(() ->
@@ -150,32 +184,131 @@ public class MainActivity extends AppCompatActivity {
                 }
         );
         findViewById(R.id.button_settings).setOnClickListener(v -> {
-            Intent intent = new Intent(MainActivity.this, SettingsActivity.class);
-            settingsLauncher.launch(intent);
+            // A second tap before Settings covers this screen (a double tap) must not open it twice
+            if (settingsOpening) return;
+            settingsOpening = true;
+            settingsLauncher.launch(new Intent(MainActivity.this, SettingsActivity.class));
         });
         selectAllButton.setOnClickListener(v -> {
             if (visibleEntries.isEmpty()) return;
             setSelected(!allSelected, true);
+            for (DataEntry entry : visibleEntries) {
+                userSelected(entry); // "Deselect all" during a send takes its vehicles out
+            }
         });
         // Empty state, counts and filter labels also when the first fetch fails
         refreshVisible();
-        fetchData();
-    }
-
-    /** Selects or clears the vehicles on screen; with a filter, hidden vehicles stay unselected. */
-    private void setSelected(boolean value, boolean notify) {
-        allSelected = value;
-        for (DataEntry entry : visibleEntries) {
-            entry.setSelected(allSelected);
+        if (session.sending && !session.realRun) {
+            // Recreated during a test send: go on with it. A real send goes on after the return from
+            // the SMS app (onResume).
+            handler.postDelayed(testSendStep, TEST_SEND_DELAY_MILLIS);
         }
-        selectAllButton.setText(allSelected ? R.string.deselect_all : R.string.select_all);
-        if (notify) adapter.notifyDataSetChanged();
-        showSendMode();
+        int[] stopped = session.sending ? null : pendingMarks.takeStoppedSend();
+        if (stopped != null) {
+            // Android stopped the app during a real send: the vehicles after these got no SMS
+            Toast.makeText(this, getResources().getQuantityString(R.plurals.send_stopped, stopped[1],
+                    stopped[0], stopped[1]), Toast.LENGTH_LONG).show();
+        }
+        if (!retryPendingMarks(true)) {
+            fetchData();
+        }
     }
 
-    /** After a tap on one vehicle: the "select all" text and the count on the send button. */
+    /**
+     * An earlier send to the server in Settings handed vehicles to an SMS app, but the server did not
+     * mark them (Android stopped the app, or POST /update failed): mark them now. No SMS is sent
+     * again. Never during a send, never while an update waits for its answer (no two at the same
+     * time), and never in test mode (test mode sends nothing to the server; the vehicles stay hidden
+     * meanwhile). Marks for another server wait until the app uses that server again.
+     *
+     * @param announceFailure whether a failed request shows a message
+     * @return whether a request started; it loads the list again when it ends
+     */
+    private boolean retryPendingMarks(boolean announceFailure) {
+        UpdateTarget target = currentTarget();
+        if (session.sending || session.updateRunning() || !isSmsServiceOn() || pendingMarks.ids(target.server).isEmpty()) {
+            return false;
+        }
+        postUpdate(target, new ArrayList<>(pendingMarks.ids(target.server)), announceFailure, false);
+        return true;
+    }
+
+    /** The server in Settings now, with its address, header name and API key. */
+    private UpdateTarget currentTarget() {
+        return UpdateTarget.fromSettings(getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE));
+    }
+
+    /** The name of the server of the list on screen, or null without a list. */
+    private String listServer() {
+        return listTarget == null ? null : listTarget.server;
+    }
+
+    /**
+     * Whether the list on screen comes from the server in Settings now. If Settings changed since the
+     * list loaded (another address, header name or key), a send from it could remind the vehicles of
+     * one server and mark them on another, or remind them twice: then nothing is sent, a short message
+     * says why, and the list loads again.
+     */
+    private boolean listMatchesSettings() {
+        if (listTarget != null && listTarget.equals(currentTarget())) {
+            return true;
+        }
+        Toast.makeText(this, R.string.settings_changed_reload, Toast.LENGTH_LONG).show();
+        fetchData();
+        return false;
+    }
+
+    /**
+     * No list: a load for another server than the list on screen failed. The old list must not stay,
+     * with its checkmarks, as if it came from the new server; the empty or error state shows.
+     */
+    private void clearList() {
+        dataEntryList.clear();
+        listTarget = null;
+        refreshVisible();
+        showSelectionState();
+    }
+
+    /**
+     * The user checked or unchecked a vehicle (or "Select all" did). During a send,
+     * on the list of the send's server, this takes the vehicle out of the send or puts it back. On the
+     * list of another server the same id is another vehicle, so it changes nothing.
+     */
+    private void userSelected(DataEntry entry) {
+        if (listIsFromTheSendServer()) {
+            session.userSelected(entry.getId(), entry.isSelected());
+        }
+    }
+
+    /** Whether a send runs and the list on screen comes from its server. */
+    private boolean listIsFromTheSendServer() {
+        return session.sending && session.server != null && session.server.equals(listServer());
+    }
+
+    /**
+     * Selects or clears the vehicles on screen; with a filter, hidden vehicles stay unselected. A
+     * vehicle without a phone number cannot get an SMS, so it is never selected.
+     */
+    private void setSelected(boolean value, boolean notify) {
+        for (DataEntry entry : visibleEntries) {
+            entry.setSelected(value && Utils.hasPhone(entry.getPhone()));
+        }
+        if (notify) adapter.notifyDataSetChanged();
+        // The same rule as after a tap: with only phone-less vehicles on screen nothing is selected,
+        // so the button keeps "Select all"
+        showSelectionState();
+    }
+
+    /**
+     * After a tap on one vehicle (or "Select all"): the "select all" text and the count on the send
+     * button. "All selected" counts only the vehicles that can be selected (with a phone number).
+     */
     private void showSelectionState() {
-        allSelected = !visibleEntries.isEmpty() && visibleEntries.stream().allMatch(DataEntry::isSelected);
+        List<DataEntry> selectable = new ArrayList<>();
+        for (DataEntry entry : visibleEntries) {
+            if (Utils.hasPhone(entry.getPhone())) selectable.add(entry);
+        }
+        allSelected = !selectable.isEmpty() && selectable.stream().allMatch(DataEntry::isSelected);
         selectAllButton.setText(allSelected ? R.string.deselect_all : R.string.select_all);
         showSendMode();
     }
@@ -197,7 +330,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void applyFilter(DueDates.Filter newFilter) {
         filter = newFilter;
-        // Never send to a vehicle that is not on screen
+        // Never send to a vehicle that is not on screen (also not in a running send)
         LocalDate today = LocalDate.now();
         for (DataEntry entry : dataEntryList) {
             if (!filter.matches(DueDates.daysLeft(entry.getExpiry(), today))) {
@@ -205,7 +338,25 @@ public class MainActivity extends AppCompatActivity {
             }
         }
         refreshVisible();
+        takeOutHiddenVehicles();
         showSelectionState();
+    }
+
+    /**
+     * During a send, on the list of its server: the vehicles of the send that the list does not show
+     * (hidden by the filter, or no longer in the list) get no SMS. Runs when the filter changes and
+     * when the list of the send's server loads (the filter may have changed while the screen showed
+     * no list or the list of another server, for example after a recreate).
+     */
+    private void takeOutHiddenVehicles() {
+        if (!listIsFromTheSendServer()) {
+            return;
+        }
+        Set<Long> visible = new HashSet<>();
+        for (DataEntry entry : visibleEntries) {
+            visible.add(entry.getId());
+        }
+        session.takeOutAllBut(visible);
     }
 
     /** Rebuilds the list on screen from dataEntryList and the filter, with the counts of the new design. */
@@ -297,11 +448,25 @@ public class MainActivity extends AppCompatActivity {
         return ContextCompat.getColor(this, colorRes);
     }
 
+    /** Loads the list again and keeps the user's selection. */
     private void fetchData() {
+        fetchData(true);
+    }
+
+    /**
+     * Loads the list again.
+     *
+     * @param keepSelection false at the end of a send: then no vehicle stays selected. Otherwise the
+     *                      vehicles the user selected stay selected (by id, if they are still in the
+     *                      list of the same server and can get an SMS).
+     */
+    private void fetchData(boolean keepSelection) {
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
         String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
         String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
         String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
+        UpdateTarget target = new UpdateTarget(apiUrl, apiHeader, apiKey); // where this list comes from
+        String server = target.server;
         Request request;
         try {
             request = new Request.Builder()
@@ -311,8 +476,11 @@ public class MainActivity extends AppCompatActivity {
         } catch (IllegalArgumentException e) {
             // Invalid URL, header name or key in Settings: show it instead of crashing
             Log.e("API_ERROR", "Invalid API settings", e);
-            runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                    getString(R.string.error_invalid_api_settings, e.getMessage()), Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> {
+                loadFailed(server);
+                Toast.makeText(MainActivity.this,
+                        getString(R.string.error_invalid_api_settings, e.getMessage()), Toast.LENGTH_LONG).show();
+            });
             return;
         }
 
@@ -322,7 +490,7 @@ public class MainActivity extends AppCompatActivity {
                 // Runs on a background thread
                 Log.e("API_ERROR", "Exception fetching data", e);
                 runOnUiThread(() -> {
-                    setSelected(false, true);
+                    loadFailed(server);
                     Toast.makeText(MainActivity.this, getString(R.string.error_fetch_failed, e.getMessage()),
                             Toast.LENGTH_LONG).show();
                 });
@@ -332,7 +500,7 @@ public class MainActivity extends AppCompatActivity {
             public void onResponse(Call call, Response response) throws IOException {
                 if (!response.isSuccessful()) {
                     runOnUiThread(() -> {
-                        setSelected(false, true);
+                        loadFailed(server);
                         Toast.makeText(MainActivity.this, R.string.error_server, Toast.LENGTH_SHORT).show();
                     });
                     return;
@@ -361,10 +529,34 @@ public class MainActivity extends AppCompatActivity {
                     }
                     // Change the adapter's list only on the UI thread
                     runOnUiThread(() -> {
+                        // A vehicle of this server that was handed to an SMS app waits for its mark
+                        // (for example during a send, or after a failed update): never offer it again.
+                        // The ids of another server are other vehicles.
+                        Set<Long> pending = pendingMarks.ids(server);
+                        fetched.removeIf(entry -> pending.contains(entry.getId()));
+                        // The user's selection stays, except at the end of a send and when the list
+                        // comes from another server (the same id is another vehicle there)
+                        Set<Long> kept = new HashSet<>();
+                        if (keepSelection && server.equals(listServer())) {
+                            for (DataEntry entry : dataEntryList) {
+                                if (entry.isSelected()) kept.add(entry.getId());
+                            }
+                        }
                         dataEntryList.clear();
                         dataEntryList.addAll(fetched);
+                        listTarget = target;
                         refreshVisible();
-                        setSelected(false, true);
+                        takeOutHiddenVehicles();
+                        // During a send the list also shows what the send will still do: its vehicles
+                        // that the user did not take out (for example after a recreate). The send uses
+                        // its own copies; the list of another server shows none of them.
+                        boolean sendServer = listIsFromTheSendServer();
+                        for (DataEntry entry : visibleEntries) {
+                            entry.setSelected(Utils.hasPhone(entry.getPhone()) && (kept.contains(entry.getId())
+                                    || sendServer && session.willSend(entry.getId())));
+                        }
+                        adapter.notifyDataSetChanged();
+                        showSelectionState();
                     });
                 } catch (JSONException e) {
                     Log.e("TEST", "Parse error", e);
@@ -374,6 +566,18 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
+    }
+
+    /**
+     * A load failed. For the server of the list on screen the list stays, with the user's selection.
+     * For another server the list goes, so a stale list can never be sent.
+     */
+    private void loadFailed(String server) {
+        if (server.equals(listServer())) {
+            showSelectionState();
+        } else {
+            clearList();
+        }
     }
 
     @Override
@@ -393,84 +597,140 @@ public class MainActivity extends AppCompatActivity {
     public void sendSelectedSms() {
         // A second send would start a new list of IDs: the vehicles of the running send that already
         // got an SMS would not be marked on the server, and could get a second SMS later
-        if (sendingSms) return;
-        entryQueue.clear();
-        dataEntryList.stream()
-                .filter(DataEntry::isSelected)
-                .forEach(entryQueue::add);
-        if (entryQueue.isEmpty()) return;
-        jsonArray = new JSONArray();
-        realRun = isSmsServiceOn();
-        openedSmsApp = false;
-        leftForSmsApp = false;
-        sendingSms = true;
+        if (session.sending) return;
+        // The send goes to the server the list came from, and only while Settings still names it
+        if (!listMatchesSettings()) return;
+        List<DataEntry> selected = new ArrayList<>();
+        for (DataEntry entry : dataEntryList) {
+            if (entry.isSelected() && Utils.hasPhone(entry.getPhone())) selected.add(entry);
+        }
+        if (selected.isEmpty()) return;
+        session.start(selected, isSmsServiceOn(), listTarget);
+        if (session.realRun) {
+            pendingMarks.sendProgress(0, session.total); // shown at the next start if Android stops the app
+        }
         showSendMode();
         sendNextSms();
     }
 
-    private void sendNextSms() {
-        if (entryQueue.isEmpty()) {
-            sendingSms = false;
-            showSendMode();
-            if (jsonArray.length() == 0) {
-                // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
-                Toast.makeText(this, realRun ? R.string.no_sms_sent : R.string.test_mode_nothing_sent,
+    /**
+     * Ends the send. The server marks as reminded only the vehicles that were handed to an SMS app
+     * (none in test mode).
+     *
+     * @param showResult false when the user already got a message about why the send ended
+     */
+    private void finishSend(boolean showResult) {
+        boolean real = session.realRun;
+        UpdateTarget target = session.target;
+        List<Long> handed = new ArrayList<>(session.handedIds);
+        if (target != null && target.server.equals(listServer()) && !handed.isEmpty()) {
+            // The vehicles that got their SMS leave the list of their server (also if the update
+            // fails and no reload follows), so a second tap on Send cannot remind them again
+            dataEntryList.removeIf(entry -> handed.contains(entry.getId()));
+            refreshVisible();
+        }
+        session.end();
+        pendingMarks.sendEnded();
+        showSendMode();
+        if (handed.isEmpty()) {
+            // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
+            if (showResult) {
+                Toast.makeText(this, real ? R.string.no_sms_sent : R.string.test_mode_nothing_sent,
                         Toast.LENGTH_LONG).show();
-                return;
             }
-            Toast.makeText(this, R.string.all_sms_handled, Toast.LENGTH_SHORT).show();
-            SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
-            String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
-            String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
-            String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
-            JSONObject jsonBody = new JSONObject();
-            try {
-                jsonBody.put("ids", jsonArray);
-            } catch (JSONException e) {
-                Log.e("TEST", "Failed to convert to json", e);
-                Toast.makeText(this, R.string.error_json, Toast.LENGTH_SHORT).show();
-                return;
-            }
-
-            RequestBody requestBody = RequestBody.create(jsonBody.toString(),
-                    MediaType.parse("application/json"));
-
-            Request request;
-            try {
-                request = new Request.Builder()
-                        .url(apiUrl + "/update")
-                        .addHeader(apiHeader, apiKey)
-                        .post(requestBody)
-                        .build();
-            } catch (IllegalArgumentException e) {
-                Log.e("SMSUpdate", "Invalid API settings", e);
-                Toast.makeText(this, getString(R.string.error_invalid_api_settings_update, e.getMessage()),
-                        Toast.LENGTH_LONG).show();
-                return;
-            }
-
-            client.newCall(request).enqueue(new Callback() {
-                @Override
-                public void onFailure(Call call, IOException e) {
-                    Log.e("SMSUpdate", "Failed to send update", e);
-                    fetchData();
-                }
-
-                @Override
-                public void onResponse(Call call, Response response) {
-                    if (response.isSuccessful()) {
-                        Log.d("SMSUpdate", "Server updated successfully");
-                    } else {
-                        Log.e("SMSUpdate", "Server error: " + response.code());
-                    }
-                    fetchData();
-                }
-            });
             return;
         }
-        DataEntry entry = entryQueue.poll();
-        if (entry == null || !entry.isSelected() || entry.isReminded()) {
-            sendNextSms(); // skip it (for example unchecked meanwhile) and go on with the next one
+        if (showResult) {
+            Toast.makeText(this, R.string.all_sms_handled, Toast.LENGTH_SHORT).show();
+        }
+        // The server of the send, with its address, header name and key from the start of the send,
+        // also when Settings changed meanwhile
+        postUpdate(target, handed, true, true);
+    }
+
+    /**
+     * Asks a server to mark these vehicles as reminded, then loads the list again. The ids stay in
+     * PendingMarks until the server answers with success, so a failed request is repeated at a later
+     * start of this screen. No SMS is sent again.
+     *
+     * @param target the server the vehicles belong to, with its address, header name and API key
+     * @param announceFailure whether a failed request shows a message
+     * @param endOfSend whether this is the update at the end of a send: the reload then clears the
+     *                  selection; any other reload keeps it
+     */
+    private void postUpdate(UpdateTarget target, List<Long> ids, boolean announceFailure, boolean endOfSend) {
+        String server = target.server;
+        JSONObject jsonBody = new JSONObject();
+        try {
+            jsonBody.put("ids", new JSONArray(ids));
+        } catch (JSONException e) {
+            Log.e("TEST", "Failed to convert to json", e);
+            Toast.makeText(this, R.string.error_json, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        RequestBody requestBody = RequestBody.create(jsonBody.toString(),
+                MediaType.parse("application/json"));
+
+        Request request;
+        try {
+            request = new Request.Builder()
+                    .url(target.url)
+                    .addHeader(target.header, target.key)
+                    .post(requestBody)
+                    .build();
+        } catch (IllegalArgumentException e) {
+            Log.e("SMSUpdate", "Invalid API settings", e);
+            Toast.makeText(this, getString(R.string.error_invalid_api_settings_update, e.getMessage()),
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        session.updateStarted();
+        client.newCall(request).enqueue(new Callback() {
+            @Override
+            public void onFailure(Call call, IOException e) {
+                Log.e("SMSUpdate", "Failed to send update", e);
+                runOnUiThread(() -> updateDone(server, ids, false, announceFailure, endOfSend));
+            }
+
+            @Override
+            public void onResponse(Call call, Response response) {
+                boolean marked = response.isSuccessful();
+                if (marked) {
+                    Log.d("SMSUpdate", "Server updated successfully");
+                } else {
+                    Log.e("SMSUpdate", "Server error: " + response.code());
+                }
+                response.close();
+                runOnUiThread(() -> updateDone(server, ids, marked, announceFailure, endOfSend));
+            }
+        });
+    }
+
+    /** The answer to POST /update, on the UI thread (PendingMarks changes only there). */
+    private void updateDone(String server, List<Long> ids, boolean marked, boolean announceFailure,
+                            boolean endOfSend) {
+        session.updateEnded();
+        if (marked) {
+            pendingMarks.remove(server, ids);
+        } else if (announceFailure) {
+            Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
+        }
+        fetchData(!endOfSend);
+    }
+
+    private void sendNextSms() {
+        // The copy made when the send started; the vehicles that the user took out are skipped. The
+        // list on screen never gives the send a phone number, a plate or a date: after a change of
+        // server in Settings the same id there is another customer.
+        DataEntry entry = session.next();
+        if (entry == null) {
+            finishSend(true);
+            return;
+        }
+        if (!Utils.hasPhone(entry.getPhone())) {
+            sendNextSms(); // no phone number: never handed to an SMS app, never marked
             return;
         }
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
@@ -479,23 +739,38 @@ public class MainActivity extends AppCompatActivity {
                 .replace("{TAG}", entry.getTag())
                 .replace("{DATE}", Utils.smsDates(this).format(entry.getExpiry()));
 
-        if (realRun) {
+        if (session.realRun) {
             Intent intent = new Intent(Intent.ACTION_SENDTO);
-            intent.setData(Uri.parse("smsto:" + entry.getPhone()));
+            intent.setData(Uri.parse(smsUriScheme + ":" + entry.getPhone()));
             intent.putExtra("sms_body", message);
 
-            openedSmsApp = true;
-            startActivity(intent);
-            entry.setReminded(true);
-            jsonArray.put(entry.getId());
-            dataEntryList.remove(entry);
-            refreshVisible();
+            try {
+                startActivity(intent);
+            } catch (ActivityNotFoundException e) {
+                // No app on the phone can send an SMS. Stop the send: the next vehicles would fail the
+                // same way. This vehicle stays unmarked; the server marks only the vehicles that were
+                // already handed to an SMS app.
+                Log.e("SMS", "No app can send an SMS", e);
+                Toast.makeText(this, R.string.no_sms_app, Toast.LENGTH_LONG).show();
+                finishSend(false);
+                return;
+            }
+            session.steps.smsAppOpened(); // the pause that follows is the way to the SMS app
+            session.handedIds.add(entry.getId());
+            pendingMarks.add(session.server, entry.getId()); // on disk now: the mark survives a stop of the app
+            pendingMarks.sendProgress(session.handedIds.size(), session.total);
+            if (listIsFromTheSendServer()) {
+                // By id: after a recreate the list holds other objects for the same vehicles. The
+                // list of another server keeps its vehicle with this id (another customer).
+                dataEntryList.removeIf(listed -> listed.getId().equals(entry.getId()));
+                refreshVisible();
+            }
         } else {
             // Test mode: nothing is sent, so the entry stays unreminded, on the server and in the list
             Log.d("MockSMS", "Would send SMS to: " + entry.getPhone());
             Toast.makeText(this, getString(R.string.test_mode_not_sent_to, entry.getPhone()), Toast.LENGTH_SHORT).show();
 
-            new Handler(Looper.getMainLooper()).postDelayed(this::sendNextSms, 1000);
+            handler.postDelayed(testSendStep, TEST_SEND_DELAY_MILLIS);
         }
     }
 
@@ -505,49 +780,121 @@ public class MainActivity extends AppCompatActivity {
                 .getBoolean(SettingsActivity.KEY_SMS_SERVICE, false);
     }
 
-    // Make test mode obvious, so nobody believes that the reminders went out
+    /**
+     * The texts of the layout, set again together with the texts set from code. A language change
+     * can reach this screen without a new screen and without a callback; then these texts follow the
+     * new language at the same time as the others.
+     */
+    private void showLayoutTexts() {
+        View settings = findViewById(R.id.button_settings);
+        if (newDesign) {
+            ((TextView) findViewById(R.id.titleText)).setText(R.string.clarity_title);
+            emptyText.setText(R.string.clarity_empty);
+            settings.setContentDescription(getString(R.string.settings));
+        } else {
+            ((Button) settings).setText(R.string.settings);
+        }
+    }
+
+    // Make test mode obvious, so nobody believes that the reminders went out. During a send the
+    // button shows the mode of that send: a change in Settings applies only to the next send.
     private void showSendMode() {
-        sendAllButton.setEnabled(!sendingSms);
-        boolean real = isSmsServiceOn();
+        showLayoutTexts();
+        sendAllButton.setEnabled(!session.sending);
+        boolean real = session.sending ? session.realRun : isSmsServiceOn();
         if (newDesign) {
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
             sendAllButton.setText(getString(real ? R.string.send_sms_count : R.string.test_send_count, selectedCount));
-            sendAllButton.setTextColor(color(real ? R.color.clarity_accent_text : R.color.clarity_test_text));
-            sendAllButton.setBackgroundTintList(ColorStateList.valueOf(
-                    color(real ? R.color.clarity_accent : R.color.clarity_test)));
+            tintSendButton(real ? R.color.clarity_accent : R.color.clarity_test,
+                    real ? R.color.clarity_accent_text : R.color.clarity_test_text);
             return;
         }
         sendAllButton.setText(real ? R.string.send_sms : R.string.test_send);
-        sendAllButton.setBackgroundTintList(ColorStateList.valueOf(
-                color(real ? R.color.classic_send : R.color.classic_test_send)));
+        tintSendButton(real ? R.color.classic_send : R.color.classic_test_send, R.color.classic_on_button);
+    }
+
+    /**
+     * The send button in the colours of the mode. Disabled (during a send) it is grey, as a disabled
+     * Material button: the theme's text colour at the Material disabled alphas (12% for the
+     * background, 38% for the text).
+     */
+    private void tintSendButton(int backgroundColorRes, int textColorRes) {
+        int onSurface = MaterialColors.getColor(sendAllButton, com.google.android.material.R.attr.colorOnSurface);
+        sendAllButton.setBackgroundTintList(enabledOrDisabled(color(backgroundColorRes), onSurface,
+                com.google.android.material.R.dimen.material_emphasis_disabled_background));
+        sendAllButton.setTextColor(enabledOrDisabled(color(textColorRes), onSurface,
+                com.google.android.material.R.dimen.material_emphasis_disabled));
+    }
+
+    private ColorStateList enabledOrDisabled(int enabledColor, int disabledColor, int disabledAlphaRes) {
+        int alpha = Math.round(255 * ResourcesCompat.getFloat(getResources(), disabledAlphaRes));
+        return new ColorStateList(
+                new int[][]{{-android.R.attr.state_enabled}, {}},
+                new int[]{ColorUtils.setAlphaComponent(disabledColor, alpha), enabledColor});
+    }
+
+    @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        recreateIfLanguageChanged();
+    }
+
+    /**
+     * One Save that changes the theme and the language can give this screen the new language without
+     * a new screen: the texts set from code follow it, but the texts of the layout (the title) stay in
+     * the old language. Then rebuild the screen (never in the middle of a send).
+     *
+     * @return whether the screen is rebuilt
+     */
+    private boolean recreateIfLanguageChanged() {
+        if (session.sending || layoutLocales.equals(ConfigurationCompat.getLocales(getResources().getConfiguration()))) {
+            return false;
+        }
+        recreate();
+        return true;
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        settingsOpening = false; // back on this screen: the gear opens Settings again
         // The look was changed in Settings: rebuild the screen (never in the middle of a send)
-        if (!sendingSms && newDesign != DisplaySettings.newDesign(this)) {
+        if (!session.sending && newDesign != DisplaySettings.newDesign(this)) {
             recreate();
+            return;
+        }
+        if (recreateIfLanguageChanged()) {
             return;
         }
         showSendMode();
 
-        // Back from the SMS app during a real send: go on with the next entry. Only then: a test send
-        // drives itself, and other resumes (for example after the permission dialog) must not start
-        // a second send loop.
-        if (sendingSms && realRun && leftForSmsApp) {
-            openedSmsApp = false;
-            leftForSmsApp = false;
-            // Add a slight delay to avoid racing with resume
-            new Handler(Looper.getMainLooper()).postDelayed(this::sendNextSms, 500);
+        // Back from the SMS app during a real send (or back on the screen after it was left during the
+        // delay, also on a recreated screen): go on with the next entry after a short delay. Only then:
+        // a test send drives itself, and other resumes (for example after the permission dialog) must
+        // not start a second send loop.
+        if (session.sending && session.realRun && session.steps.resumed()) {
+            handler.postDelayed(realSendStep, returnDelayMillis);
         }
+        // Back on the screen: try the waiting marks again, without a message if it fails again
+        retryPendingMarks(false);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        if (openedSmsApp) {
-            leftForSmsApp = true;
+        // After the SMS app opened, the next resume is the return from it. A step that still waits for
+        // its delay is cancelled: the next SMS app never opens from a hidden screen (it would not pause
+        // this screen again, and the send would stall). The next resume schedules the step again.
+        if (session.steps.paused()) {
+            handler.removeCallbacks(realSendStep);
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        // The steps of a send belong to this screen object: after a recreate they must not run here (or
+        // show toasts). The send itself (SendSession) goes on in the new screen.
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 }

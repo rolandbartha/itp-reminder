@@ -1,0 +1,145 @@
+package net.rolibrt.itp_notifier;
+
+import androidx.lifecycle.ViewModel;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Queue;
+import java.util.Set;
+
+/**
+ * The state of a send. It belongs to the main screen, but it outlives the screen when Android
+ * recreates it (a turn of the phone, a change of theme or language, also while the SMS app is open).
+ * The new screen goes on with the same send, and POST /update runs once for all its vehicles.
+ *
+ * <p>The send uses only its own copies of the vehicles, made when it started. A list that loads
+ * again during the send (from the same or from another server) only shows checkboxes; it never
+ * gives the send a phone number, a plate or a date.
+ */
+public class SendSession extends ViewModel {
+
+    boolean sending;
+    /** The mode when the send started; a change in Settings applies to the next send. */
+    boolean realRun;
+    /** The server of the send (PendingMarks.server()): its vehicles are marked there, also when
+     *  Settings changes the server during the send. */
+    String server;
+    /** The POST /update of the send: its server's address, header name and API key at the start. */
+    UpdateTarget target;
+    /** Copies of the vehicles that the send did not handle yet, as they were at the start. */
+    final Queue<DataEntry> queue = new LinkedList<>();
+    /** The vehicles of the send that the user unchecked during it: they get no SMS. */
+    private final Set<Long> takenOut = new HashSet<>();
+    /** The number of vehicles at the start of the send. */
+    int total;
+    /** The vehicles handed to an SMS app: the server marks them as reminded after the last vehicle. */
+    final List<Long> handedIds = new ArrayList<>();
+    /** When a real send goes on with the next vehicle. */
+    final RealSendSteps steps = new RealSendSteps();
+    /** The POST /update requests that wait for their answer (the update of a send can overlap with
+     *  a retry of older marks). */
+    private int updatesRunning;
+
+    /** Starts a send with copies of these vehicles of this server. */
+    void start(List<DataEntry> vehicles, boolean real, UpdateTarget target) {
+        queue.clear();
+        for (DataEntry vehicle : vehicles) {
+            queue.add(copy(vehicle));
+        }
+        takenOut.clear();
+        total = vehicles.size();
+        handedIds.clear();
+        realRun = real;
+        this.target = target;
+        this.server = target.server;
+        steps.reset();
+        sending = true;
+    }
+
+    /** What the send needs of a vehicle, as it is now: later changes of the list do not reach it. */
+    private static DataEntry copy(DataEntry vehicle) {
+        return new DataEntry(vehicle.getId(), vehicle.getPhone(), vehicle.getTag(), vehicle.getDate(),
+                vehicle.getExpiry(), vehicle.getCreator(), false, vehicle.isExpired(), true, vehicle.getDetails());
+    }
+
+    /** The ids of the vehicles that the send did not handle yet. */
+    Set<Long> queuedIds() {
+        Set<Long> ids = new HashSet<>();
+        for (DataEntry entry : queue) {
+            ids.add(entry.getId());
+        }
+        return ids;
+    }
+
+    /**
+     * The user checked or unchecked a vehicle of the list of the send's server during the send. An
+     * unchecked vehicle of the send gets no SMS; checked again, it gets one.
+     */
+    void userSelected(long id, boolean selected) {
+        if (!sending || !queuedIds().contains(id)) {
+            return;
+        }
+        if (selected) {
+            takenOut.remove(id);
+        } else {
+            takenOut.add(id);
+        }
+    }
+
+    /**
+     * The list of the send's server shows only these vehicles (for example a filter hides the others,
+     * or they are no longer in the list): the vehicles of the send that are not among them are taken
+     * out. A vehicle the user cannot see never gets an SMS.
+     */
+    void takeOutAllBut(Set<Long> visibleIds) {
+        if (!sending) {
+            return;
+        }
+        for (Long id : queuedIds()) {
+            if (!visibleIds.contains(id)) {
+                takenOut.add(id);
+            }
+        }
+    }
+
+    /** Whether the send will still handle this vehicle: the list of its server shows it as checked. */
+    boolean willSend(long id) {
+        return sending && queuedIds().contains(id) && !takenOut.contains(id);
+    }
+
+    /** The next copy to handle, or null at the end; the vehicles the user took out are skipped. */
+    DataEntry next() {
+        DataEntry next = queue.poll();
+        while (next != null && takenOut.contains(next.getId())) {
+            next = queue.poll();
+        }
+        return next;
+    }
+
+    /** A POST /update starts. */
+    void updateStarted() {
+        updatesRunning++;
+    }
+
+    /** A POST /update got its answer (or failed). */
+    void updateEnded() {
+        if (updatesRunning > 0) {
+            updatesRunning--;
+        }
+    }
+
+    /** Whether a POST /update waits for its answer: do not send the same marks again meanwhile. */
+    boolean updateRunning() {
+        return updatesRunning > 0;
+    }
+
+    /** Ends the send; the vehicles that were not handled yet stay as they are. */
+    void end() {
+        queue.clear();
+        takenOut.clear();
+        steps.reset();
+        sending = false;
+    }
+}

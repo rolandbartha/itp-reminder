@@ -6,6 +6,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -15,10 +16,18 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.ViewHolder> {
-    private final List<DataEntry> dataEntries;
 
-    public DataEntryAdapter(List<DataEntry> dataEntries) {
+    public interface Listener {
+        /** The user checked or unchecked this vehicle. */
+        void onSelectionChanged(DataEntry entry);
+    }
+
+    private final List<DataEntry> dataEntries;
+    private final Listener listener;
+
+    public DataEntryAdapter(List<DataEntry> dataEntries, Listener listener) {
         this.dataEntries = dataEntries;
+        this.listener = listener;
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder {
@@ -36,11 +45,14 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
             checkBox = view.findViewById(R.id.checkBox);
         }
 
-        public void bind(DataEntry entry) {
+        public void bind(DataEntry entry, Listener listener) {
             Context context = itemView.getContext();
             DateTimeFormatter dates = Utils.screenDates(context);
             idText.setText(context.getString(R.string.entry_id, String.valueOf(entry.getId())));
-            phoneText.setText(context.getString(R.string.entry_phone, entry.getPhone()));
+            // No number: no phone line (not an empty one)
+            boolean hasPhone = Utils.hasPhone(entry.getPhone());
+            phoneText.setText(hasPhone ? context.getString(R.string.entry_phone, entry.getPhone()) : null);
+            phoneText.setVisibility(hasPhone ? View.VISIBLE : View.GONE);
             tagText.setText(entry.getTag());
             dateText.setText(context.getString(R.string.entry_inspected, dates.format(entry.getDate())));
             expiryText.setText(context.getString(R.string.entry_expires, dates.format(entry.getExpiry())));
@@ -56,10 +68,22 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
             // Remove the listener of the vehicle this recycled row showed before: setChecked() would
             // otherwise change that vehicle's selection
             checkBox.setOnCheckedChangeListener(null);
+            // A vehicle without a phone number cannot get an SMS: its checkbox is off and disabled
+            if (!hasPhone) entry.setSelected(false);
             checkBox.setChecked(entry.isSelected());
-            checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> entry.setSelected(isChecked));
+            checkBox.setEnabled(hasPhone);
+            checkBox.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                entry.setSelected(isChecked);
+                listener.onSelectionChanged(entry);
+            });
             // The checkbox no longer fills the free width, so a tap anywhere on the row toggles it
-            itemView.setOnClickListener(v -> checkBox.toggle());
+            itemView.setOnClickListener(v -> {
+                if (hasPhone) {
+                    checkBox.toggle();
+                } else {
+                    Toast.makeText(context, R.string.no_phone_no_sms, Toast.LENGTH_SHORT).show();
+                }
+            });
         }
     }
 
@@ -73,7 +97,7 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
 
     @Override
     public void onBindViewHolder(ViewHolder holder, int position) {
-        holder.bind(dataEntries.get(position));
+        holder.bind(dataEntries.get(position), listener);
     }
 
     @Override

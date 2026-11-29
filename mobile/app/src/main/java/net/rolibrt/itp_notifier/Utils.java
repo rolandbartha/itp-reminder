@@ -37,6 +37,14 @@ public final class Utils {
     }
 
     /**
+     * Whether a vehicle has a phone number to call or to send an SMS to. No number: null, empty,
+     * "null" (a JSON null read as text) or a text without digits.
+     */
+    public static boolean hasPhone(String phone) {
+        return dialNumber(phone).matches(".*[0-9].*");
+    }
+
+    /**
      * Dates in the SMS text, in the phone's own language, as before. The customer gets the same SMS
      * whatever language the app uses. (On Android 13+ Resources.getSystem() follows the app's
      * language, so it cannot be used here; LocaleManagerCompat gives the phone's languages.)

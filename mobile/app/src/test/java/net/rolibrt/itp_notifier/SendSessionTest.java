@@ -1,0 +1,123 @@
+package net.rolibrt.itp_notifier;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.HashSet;
+
+/** The state of a send that outlives a recreate of the main screen. */
+public class SendSessionTest {
+
+    private static final UpdateTarget SERVER_A = new UpdateTarget("https://a.example.ro/api", "X-API-KEY", "secret-key");
+
+    private static DataEntry vehicle(long id) {
+        LocalDate expiry = LocalDate.of(2026, 12, 1);
+        return new DataEntry(id, "+40723555019", "BH 0" + id + " ABC", expiry.minusYears(1), expiry,
+                "maria", false, false, true, null);
+    }
+
+    @Test
+    public void overlappingUpdatesCountUntilTheLastAnswer() {
+        SendSession session = new SendSession();
+        assertFalse(session.updateRunning());
+
+        session.updateStarted(); // the update of a send
+        session.updateStarted(); // a retry of older marks at the same time
+        session.updateEnded();
+        assertTrue("one update still waits for its answer", session.updateRunning());
+        session.updateEnded();
+        assertFalse(session.updateRunning());
+
+        session.updateEnded(); // an extra answer never makes the count negative
+        session.updateStarted();
+        assertTrue(session.updateRunning());
+    }
+
+    @Test
+    public void theSendUsesCopiesThatALaterChangeOfTheListDoesNotReach() {
+        DataEntry onScreen = vehicle(3);
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(onScreen), true, SERVER_A);
+
+        onScreen.setPhone("+40700000333"); // for example another customer with id 3 after a reload
+        onScreen.setTag("CJ 33 OTH");
+        onScreen.setSelected(false);
+
+        DataEntry next = session.next();
+        assertEquals("+40723555019", next.getPhone());
+        assertEquals("BH 03 ABC", next.getTag());
+        assertNull("the end of the send", session.next());
+    }
+
+    @Test
+    public void aVehicleTheUserTookOutIsSkippedAndCanBePutBack() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4)), true, SERVER_A);
+
+        session.userSelected(3, false);
+        session.userSelected(4, false);
+        session.userSelected(4, true); // checked again
+        session.userSelected(9, false); // not in the send: nothing changes
+
+        assertTrue(session.willSend(2));
+        assertFalse("taken out", session.willSend(3));
+        assertTrue("put back", session.willSend(4));
+        assertFalse("not in the send", session.willSend(9));
+        assertEquals(Long.valueOf(2), session.next().getId());
+        assertEquals("3 is skipped", Long.valueOf(4), session.next().getId());
+        assertNull(session.next());
+    }
+
+    @Test
+    public void theVehiclesTheListDoesNotShowAreTakenOut() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4)), true, SERVER_A);
+
+        session.takeOutAllBut(new HashSet<>(Arrays.asList(2L, 7L))); // a filter hides 3 and 4
+
+        assertTrue(session.willSend(2));
+        assertFalse(session.willSend(3));
+        assertFalse(session.willSend(4));
+        assertEquals(Long.valueOf(2), session.next().getId());
+        assertNull(session.next());
+    }
+
+    @Test
+    public void aNewSendForgetsTheVehiclesTakenOutOfTheLastOne() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(3)), true, SERVER_A);
+        session.userSelected(3, false);
+        session.end();
+
+        session.start(Arrays.asList(vehicle(3)), true, SERVER_A);
+        assertTrue(session.willSend(3));
+        assertEquals(Long.valueOf(3), session.next().getId());
+    }
+
+    @Test
+    public void aSendKnowsItsServerTotalAndTheVehiclesStillToHandle() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3)), true, SERVER_A);
+
+        assertTrue(session.sending);
+        assertTrue(session.realRun);
+        assertEquals(PendingMarks.server("https://a.example.ro/api"), session.server);
+        assertEquals("https://a.example.ro/api/update", session.target.url);
+        assertEquals("secret-key", session.target.key);
+        assertEquals(2, session.total);
+        assertEquals(new HashSet<>(Arrays.asList(2L, 3L)), session.queuedIds());
+
+        session.queue.poll();
+        assertEquals(new HashSet<>(Arrays.asList(3L)), session.queuedIds());
+
+        session.end();
+        assertFalse(session.sending);
+        assertTrue(session.queuedIds().isEmpty());
+    }
+}

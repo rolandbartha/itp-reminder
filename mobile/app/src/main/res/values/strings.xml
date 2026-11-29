@@ -29,6 +29,15 @@
     <string name="error_json">Failed to convert to JSON!</string>
     <string name="error_invalid_api_settings_update">Invalid API settings, the server was not updated: %s</string>
     <string name="test_mode_not_sent_to">Test mode, no SMS sent to %s</string>
+    <string name="no_sms_app">No SMS app found. The send stopped.</string>
+    <string name="update_failed">The server did not mark the reminded vehicles. The app tries again at the next start.</string>
+    <string name="no_phone_no_sms">This vehicle has no phone number, so it cannot get an SMS.</string>
+    <string name="settings_changed_reload">The server settings changed. Nothing was sent; the list loads again.</string>
+    <!-- Android stopped the app during a real send: %1$d vehicles got their SMS app, of %2$d -->
+    <plurals name="send_stopped">
+        <item quantity="one">The last send stopped after %1$d of %2$d vehicle.</item>
+        <item quantity="other">The last send stopped after %1$d of %2$d vehicles.</item>
+    </plurals>
 
     <!-- Vehicle row (classic look) -->
     <string name="entry_id">Id: %s</string>
@@ -91,7 +100,7 @@
         <item quantity="other">Send %d reminders?</item>
     </plurals>
     <string name="sheet_more">+ %d more</string>
-    <string name="sheet_info_real">The SMS app opens for each vehicle. The vehicles are marked after you come back.</string>
+    <string name="sheet_info_real">The SMS app opens for each vehicle, one at a time. After the last vehicle, all of them are marked as reminded, also if you cancel an SMS in the SMS app.</string>
     <string name="sheet_info_test">Test mode: no SMS is sent and no vehicle is marked as reminded.</string>
     <string name="settings_new_design">New design</string>
     <string name="settings_new_design_hint">Off = the classic look of the app</string>

@@ -25,8 +25,8 @@ android {
         targetSdk = 35
         // Raise versionCode for every APK that goes on the phone:
         // Android does not install a lower versionCode over a higher one.
-        versionCode = 2
-        versionName = "1.1"
+        versionCode = 3
+        versionName = "1.2"
         // The app's languages; library texts (for example dialog buttons) follow the same list
         resourceConfigurations += listOf("en", "ro", "hu")
 
