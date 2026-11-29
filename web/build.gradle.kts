@@ -19,6 +19,11 @@ configurations {
     }
 }
 
+// Testcontainers 1.21.2 (from Spring Boot 3.5.3) uses Docker API 1.32, which Docker 29 refuses
+// ("client version 1.32 is too old"). GitHub's runners have Docker 29. Remove this line when
+// Spring Boot brings 1.21.4 or newer.
+extra["testcontainers.version"] = "1.21.4"
+
 repositories {
     mavenCentral()
     maven("https://jitpack.io")
@@ -58,9 +63,10 @@ dependencies {
     testImplementation("org.springframework.boot:spring-boot-starter-test") {
         exclude(group = "org.springframework.boot", module = "spring-boot-starter-logging")
     }
-    testImplementation("com.h2database:h2:2.2.220")
-    testImplementation("org.springframework.boot:spring-boot-starter-test")
+    testImplementation("org.springframework.boot:spring-boot-testcontainers")
     testImplementation("org.springframework.security:spring-security-test")
+    testImplementation("org.testcontainers:junit-jupiter")
+    testImplementation("org.testcontainers:mariadb")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
@@ -69,5 +75,11 @@ tasks.bootJar {
 }
 
 tasks.withType<Test> {
-    useJUnitPlatform()
+    useJUnitPlatform {
+        // ./gradlew test -PexcludeTags=integration runs only the unit tests (no Docker needed).
+        // Several tags are separated by commas: -PexcludeTags=integration,slow
+        (project.findProperty("excludeTags") as String?)
+            ?.split(',')?.map(String::trim)?.filter(String::isNotEmpty)
+            ?.let { excludeTags(*it.toTypedArray()) }
+    }
 }
