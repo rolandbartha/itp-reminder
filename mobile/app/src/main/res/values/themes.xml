@@ -1,7 +1,8 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base application theme. values-night/themes.xml has the dark variant. -->
     <style name="Base.Theme.ITPNotifier" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Dark status bar icons, so they stay visible on the light background -->
+        <!-- A light status bar with dark icons, so the icons stay visible -->
+        <item name="android:statusBarColor">?android:attr/colorBackground</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
 
