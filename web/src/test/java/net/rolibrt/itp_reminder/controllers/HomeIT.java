@@ -3,6 +3,7 @@ package net.rolibrt.itp_reminder.controllers;
 import jakarta.servlet.http.Cookie;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.models.Role;
+import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
 import net.rolibrt.itp_reminder.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
@@ -55,6 +56,19 @@ class HomeIT extends IntegrationTest {
         assertThat(page).contains("kpi-grid", "Needs a reminder", "Expired 3 days ago", "5 days")
                 .doesNotContain("REMINDED", "LATER");
         assertThat(page.indexOf("EXPIRED")).isLessThan(page.indexOf("SOON"));
+    }
+
+    @Test
+    void aVehicleAtTheEdgeOfTheWindowIsAmberOnHomeAndInTheList() throws Exception {
+        // reminder_days = 10, so the window is 11 days: Home lists it, and both pages show it amber
+        data.entryExpiringIn("EDGE", 11, false);
+        WebUser moderator = data.user("maria", Role.MODERATOR);
+
+        String home = mvc.perform(get("/home").with(loggedInAs(moderator))).andReturn().getResponse().getContentAsString();
+        String list = mvc.perform(get("/entries").with(loggedInAs(moderator))).andReturn().getResponse().getContentAsString();
+
+        assertThat(home).contains("EDGE", "days-pill tone-warn");
+        assertThat(list).contains("EDGE", "days-pill tone-warn");
     }
 
     @Test
