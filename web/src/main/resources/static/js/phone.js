@@ -43,9 +43,21 @@
             lookUpCountry().then((country) => {
                 remember(country);
                 callback(country);
+                selectCountryIfNone(country);
             });
         }
     });
+
+    // With initialCountry "auto", intl-tel-input picks a country only for an empty field or a number
+    // with "+". For a number such as "0744123456" (for example from an Excel import), or one typed
+    // before the lookup answers, no country is chosen, and then no number is valid. Such a number is
+    // Romanian, or from the country of the lookup. A number with "+" keeps the country of its code.
+    function selectCountryIfNone(country) {
+        if (!iti.getSelectedCountryData().iso2 && !input.value.trim().startsWith('+')) {
+            iti.setCountry(country);
+        }
+    }
+    selectCountryIfNone(remembered() || FALLBACK_COUNTRY);
 
     // intl-tel-input moves the field into a .iti box, so Bootstrap's ".is-invalid ~ .invalid-feedback"
     // no longer finds the server's message after it (for example "A phone number is required!").
@@ -83,6 +95,8 @@
     input.addEventListener('countrychange', clearError);
 
     input.form.addEventListener('submit', (event) => {
+        // A code the list does not know ("+999") clears the country; a national number is then Romanian
+        selectCountryIfNone(FALLBACK_COUNTRY);
         // isValidNumber() needs utils.js from the CDN; without it the server gets the typed value
         if (input.value.trim() && window.intlTelInputUtils && !iti.isValidNumber()) {
             // A national number such as 0744 123 456 with the wrong country would be saved as +1...
