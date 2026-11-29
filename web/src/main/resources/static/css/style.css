@@ -4,7 +4,9 @@ body, html {
 }
 /* Keep the space of the vertical scrollbar on every page. Without it, a long page (a list) is
    narrower than a short one on systems with classic scrollbars (Windows), and the centred content
-   moves to the left. Systems with overlay scrollbars (phones, macOS) reserve nothing. */
+   moves to the left. Systems with overlay scrollbars (phones, macOS) reserve nothing.
+   Note: a Bootstrap modal or offcanvas adds its own scrollbar padding to body; with this rule it
+   would move the content when it opens, so such a component needs body.modal-open { padding-right: 0 }. */
 html {
     scrollbar-gutter: stable;
 }
