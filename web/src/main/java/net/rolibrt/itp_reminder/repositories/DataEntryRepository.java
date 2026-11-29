@@ -12,6 +12,7 @@ import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +24,9 @@ public interface DataEntryRepository extends JpaRepository<DataEntry, Long>, Jpa
     List<DataEntry> findByPhone(String phone);
 
     Optional<DataEntry> findByTag(String tag);
+
+    /** The vehicles with these plates; the database compares them without case, as findByTag does. */
+    List<DataEntry> findAllByTagIn(Collection<String> tags);
 
     // A native query that returns entities must also return the @Formula column (DataEntry.expiryDate).
     // An empty duration counts as 12 months, as in DataEntry.applyDefaultValues().

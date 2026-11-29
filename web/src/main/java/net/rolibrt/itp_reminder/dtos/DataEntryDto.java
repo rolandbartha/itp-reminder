@@ -21,10 +21,15 @@ public class DataEntryDto {
     private LocalDate date;
     private Integer duration = 12;
     private boolean reminded;
-    @Size(max = 2000, message = "{entry.details.tooLong}")
+    @Size(max = DataEntry.MAX_DETAILS, message = "{entry.details.tooLong}")
     private String details;
 
     public DataEntryDto(DataEntry entry) {
         this(entry.getPhone(), entry.getTag(), entry.getDate(), entry.getDuration(), entry.isReminded(), entry.getDetails());
+    }
+
+    /** The form checks the length of the value that is stored, where a line break is one character. */
+    public void setDetails(String details) {
+        this.details = DataEntry.cleanDetails(details);
     }
 }

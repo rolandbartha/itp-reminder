@@ -141,6 +141,16 @@ class EntriesIT extends IntegrationTest {
     }
 
     @Test
+    void aLineBreakInTheDetailsCountsAsOneCharacterAsInTheBrowser() throws Exception {
+        // 20 lines of 99 characters: the textarea counts 1999, the browser sends CRLF (2018 characters)
+        String details = String.join("\r\n", java.util.Collections.nCopies(20, "a".repeat(99)));
+
+        add("BH 12 KLM", INSPECTED, 12, details).andExpect(redirectedUrl("/entries"));
+
+        assertThat(stored("BH 12 KLM").getDetails()).hasSize(1999).doesNotContain("\r");
+    }
+
+    @Test
     void editingAVehicleSavesTheChanges() throws Exception {
         DataEntry entry = data.entry("BH 12 KLM", INSPECTED, 12, false);
 

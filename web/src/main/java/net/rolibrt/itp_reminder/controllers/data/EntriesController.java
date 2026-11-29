@@ -8,6 +8,9 @@ import net.rolibrt.itp_reminder.dtos.DataEntryDto;
 import net.rolibrt.itp_reminder.display.DisplayPreferences;
 import net.rolibrt.itp_reminder.dtos.DataEntryListDto;
 import net.rolibrt.itp_reminder.dtos.DataEntrySearchDto;
+import net.rolibrt.itp_reminder.imports.ImportProblem;
+import net.rolibrt.itp_reminder.imports.ImportResult;
+import net.rolibrt.itp_reminder.imports.VehicleImportService;
 import net.rolibrt.itp_reminder.models.*;
 import net.rolibrt.itp_reminder.services.DataEntryService;
 import net.rolibrt.itp_reminder.services.WebUserService;
@@ -21,6 +24,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.security.Principal;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -30,13 +34,19 @@ import java.util.stream.Collectors;
 public class EntriesController {
     private static final Logger logger = LoggerFactory.getLogger(EntriesController.class);
 
+    /** The import page lists this many problems; a longer list only gives the number of the others. */
+    static final int SHOWN_IMPORT_PROBLEMS = 100;
+
     private final DataEntryService dataEntryService;
     private final WebUserService webUserService;
+    private final VehicleImportService vehicleImportService;
 
     @Autowired
-    public EntriesController(DataEntryService dataEntryService, WebUserService webUserService) {
+    public EntriesController(DataEntryService dataEntryService, WebUserService webUserService,
+                             VehicleImportService vehicleImportService) {
         this.dataEntryService = dataEntryService;
         this.webUserService = webUserService;
+        this.vehicleImportService = vehicleImportService;
     }
 
     @GetMapping("/search")
@@ -98,7 +108,7 @@ public class EntriesController {
         }
         dataEntry.setPhone(entry.getPhone());
         dataEntry.setDate(entry.getDate());
-        dataEntry.setDuration(Math.min(36, Math.max(entry.getDuration(), 1)));
+        dataEntry.setDuration(Math.min(DataEntry.MAX_DURATION, Math.max(entry.getDuration(), DataEntry.MIN_DURATION)));
         dataEntry.setCreatedBy(user);
         dataEntry.setDetails(entry.getDetails());
         dataEntryService.save(dataEntry);
@@ -151,7 +161,7 @@ public class EntriesController {
         if (entry.getDate() != null) {
             dataEntry.setDate(entry.getDate());
         }
-        dataEntry.setDuration(Math.min(36, Math.max(entry.getDuration(), 1)));
+        dataEntry.setDuration(Math.min(DataEntry.MAX_DURATION, Math.max(entry.getDuration(), DataEntry.MIN_DURATION)));
         dataEntry.setReminded(entry.isReminded());
         dataEntry.setDetails(entry.getDetails());
         dataEntryService.save(dataEntry);
@@ -194,40 +204,17 @@ public class EntriesController {
     }
 
     @PostMapping("/import")
-    public String importEntries(@RequestParam("file") MultipartFile file) throws Exception {
-        if (file.isEmpty()) {
-            throw new RuntimeException("Uploaded file is empty");
+    public String importEntries(@RequestParam("file") MultipartFile file, Model model) throws IOException {
+        ImportResult result = file.isEmpty() ? ImportResult.emptyFile() : vehicleImportService.importFile(file.getInputStream());
+        if (result.wasApplied()) {
+            return "redirect:/entries";
         }
-        List<DataEntryCSV> entries = EasyExcel.read(file.getInputStream())
-                .head(DataEntryCSV.class)
-                .sheet()
-                .doReadSync();
-        Map<Long, DataEntryCSV> map = entries.stream().collect(Collectors.toMap(DataEntryCSV::getId, e -> e));
-
-        Map<Long, DataEntry> entriesPresent = dataEntryService
-                .findAllById(map.keySet().stream()
-                        .toList()).stream().collect(Collectors.toMap(DataEntry::getId, e -> e));
-        List<DataEntry> entriesUpdate = new ArrayList<>(map.size());
-        for (Map.Entry<Long, DataEntryCSV> csvEntry : map.entrySet()) {
-            DataEntry entry;
-            if (entriesPresent.containsKey(csvEntry.getKey())) {
-                entry = entriesPresent.get(csvEntry.getKey());
-                boolean creatorUpdate = entry.getCreatedBy() != null &&
-                        !entry.getCreatedBy().getUsername().equals(csvEntry.getValue().getCreator());
-                if (entry.importCSV(csvEntry.getValue())) {
-                    if (creatorUpdate) {
-                        webUserService.findByUsername(csvEntry.getValue().getCreator()).ifPresent(entry::setCreatedBy);
-                    }
-                }
-            } else {
-                entry = new DataEntry();
-                if (entry.importCSV(csvEntry.getValue())) {
-                    webUserService.findByUsername(csvEntry.getValue().getCreator()).ifPresent(entry::setCreatedBy);
-                }
-            }
-            entriesUpdate.add(entry);
-        }
-        dataEntryService.saveAll(entriesUpdate);
-        return "redirect:/entries";
+        List<ImportProblem> problems = result.problems();
+        model.addAttribute("problems", problems.subList(0, Math.min(problems.size(), SHOWN_IMPORT_PROBLEMS)));
+        model.addAttribute("moreProblems", Math.max(0, problems.size() - SHOWN_IMPORT_PROBLEMS));
+        // The display menus return to this address after a change; there is no GET /entries/import
+        model.addAttribute("returnTo", "/entries");
+        // Status 200, as the vehicle form with validation errors: the page is the normal answer
+        return "entries/import-problems";
     }
 }
