@@ -31,6 +31,7 @@
             <div class="mb-3">
                 <label for="phone" class="form-label" th:text="#{entries.phone}">Phone Number</label>
                 <input type="tel" th:field="*{phone}" id="phone" class="form-control"
+                       th:maxlength="${T(net.rolibrt.itp_reminder.models.DataEntry).MAX_PHONE}"
                        th:classappend="${#fields.hasErrors('phone')} ? 'is-invalid'"/>
                 <div class="invalid-feedback" th:errors="*{phone}"></div>
             </div>
@@ -38,6 +39,7 @@
             <div class="mb-3">
                 <label for="tag" class="form-label" th:text="#{entries.plate}">License Plate</label>
                 <input type="text" th:field="*{tag}" id="tag" class="form-control plate"
+                       th:maxlength="${T(net.rolibrt.itp_reminder.models.DataEntry).MAX_PLATE}"
                        th:placeholder="${editing} ? null : 'BH01ABC'"
                        th:classappend="${#fields.hasErrors('tag')} ? 'is-invalid'"/>
                 <div class="invalid-feedback" th:errors="*{tag}"></div>
@@ -50,10 +52,18 @@
                 <div class="invalid-feedback" th:errors="*{date}"></div>
             </div>
 
-            <div class="mb-3 d-flex align-items-center gap-2">
-                <label for="duration" class="mb-0" th:text="#{entries.duration}">Duration (in months)</label>
-                <input type="number" th:field="*{duration}" id="duration" class="form-control form-control-sm w-auto"
-                       min="6" max="36" value="12" required>
+            <!--/* One grid cell (form-grid): the row and its message */-->
+            <div class="mb-3">
+                <div class="d-flex align-items-center gap-2">
+                    <label for="duration" class="mb-0" th:text="#{entries.duration}">Duration (in months)</label>
+                    <!--/* The same range as the server and the import: a vehicle imported with 3 months can be edited */-->
+                    <input type="number" th:field="*{duration}" id="duration" class="form-control form-control-sm w-auto"
+                           th:min="${T(net.rolibrt.itp_reminder.models.DataEntry).MIN_DURATION}"
+                           th:max="${T(net.rolibrt.itp_reminder.models.DataEntry).MAX_DURATION}" required
+                           th:classappend="${#fields.hasErrors('duration')} ? 'is-invalid'">
+                </div>
+                <!--/* d-block: Bootstrap shows .invalid-feedback only right after .is-invalid, which is in the row */-->
+                <div th:if="${#fields.hasErrors('duration')}" class="invalid-feedback d-block" th:errors="*{duration}"></div>
             </div>
 
             <!--/* The new design shows the four buttons as one segmented control. vehicle-form.js sets the
@@ -83,7 +93,8 @@
 
             <div class="mb-3 form-wide">
                 <label for="details" class="form-label"><span th:text="#{details.title}">Details</span> <span class="text-muted" th:text="#{common.optional}">(optional)</span></label>
-                <textarea th:field="*{details}" id="details" class="form-control" rows="3" maxlength="2000"
+                <textarea th:field="*{details}" id="details" class="form-control" rows="3"
+                          th:maxlength="${T(net.rolibrt.itp_reminder.models.DataEntry).MAX_DETAILS}"
                           th:placeholder="#{entries.detailsPlaceholder}"
                           th:classappend="${#fields.hasErrors('details')} ? 'is-invalid'"></textarea>
                 <div class="invalid-feedback" th:errors="*{details}"></div>
