@@ -14,6 +14,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.web.servlet.FlashMap;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.util.LinkedHashMap;
@@ -26,6 +27,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Every page in Romanian and Hungarian, in both designs: no English text left, no missing text. */
 class TranslatedPagesIT extends IntegrationTest {
@@ -47,11 +49,24 @@ class TranslatedPagesIT extends IntegrationTest {
         return NOT_TEXT.matcher(html).replaceAll(" ");
     }
 
-    private Map<String, MockHttpServletRequestBuilder> pages() {
-        WebUser admin = data.admin();
-        WebUser maria = data.user("maria", Role.MODERATOR);
+    /** The users and the vehicle that the pages show; created once per test. */
+    private record PageData(WebUser admin, WebUser maria, DataEntry entry) {
+    }
+
+    private PageData pageData() {
         DataEntry entry = data.entryExpiringIn("BH 12 KLM", 4, false);
         entry.setDetails("Dacia");
+        return new PageData(data.admin(), data.user("maria", Role.MODERATOR), entry);
+    }
+
+    /**
+     * New request builders on each call: a MockMvc builder adds cookies and never replaces them, so a
+     * builder used twice would send the design cookie of the first use again.
+     */
+    private Map<String, MockHttpServletRequestBuilder> pages(PageData pageData) {
+        WebUser admin = pageData.admin();
+        WebUser maria = pageData.maria();
+        DataEntry entry = pageData.entry();
         Map<String, MockHttpServletRequestBuilder> pages = new LinkedHashMap<>();
         pages.put("login", get("/login"));
         pages.put("login error", get("/login").param("error", "bad_credentials"));
@@ -75,8 +90,9 @@ class TranslatedPagesIT extends IntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"clarity", "classic"})
     void noEnglishTextIsLeftInHungarian(String design) throws Exception {
-        for (Map.Entry<String, MockHttpServletRequestBuilder> page : pages().entrySet()) {
+        for (Map.Entry<String, MockHttpServletRequestBuilder> page : pages(pageData()).entrySet()) {
             String html = mvc.perform(page.getValue().cookie(new Cookie("lang", "hu"), new Cookie("design", design)))
+                    .andExpect(status().isOk())
                     .andReturn().getResponse().getContentAsString();
             String text = visibleText(html);
 
@@ -91,13 +107,15 @@ class TranslatedPagesIT extends IntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"en", "ro", "hu"})
     void noTextIsMissing(String language) throws Exception {
-        Map<String, MockHttpServletRequestBuilder> pages = pages();
+        PageData pageData = pageData();
         for (String design : new String[]{"clarity", "classic"}) {
-            for (Map.Entry<String, MockHttpServletRequestBuilder> page : pages.entrySet()) {
+            for (Map.Entry<String, MockHttpServletRequestBuilder> page : pages(pageData).entrySet()) {
                 String html = mvc.perform(page.getValue().cookie(new Cookie("lang", language), new Cookie("design", design)))
+                        .andExpect(status().isOk())
                         .andReturn().getResponse().getContentAsString();
 
-                assertThat(html).as("%s (%s, %s)", page.getKey(), design, language).doesNotContain("??");
+                assertThat(html).as("%s (%s, %s)", page.getKey(), design, language).doesNotContain("??")
+                        .contains(design.equals("clarity") ? "ui-clarity" : "ui-classic");
             }
         }
     }
@@ -120,6 +138,20 @@ class TranslatedPagesIT extends IntegrationTest {
                 .andReturn().getResponse().getContentAsString();
 
         assertThat(user).contains("Ez a felhasználónév már foglalt!", "A jelszó túl gyenge.");
+    }
+
+    @Test
+    void theProfileShowsTwoStepMessagesInThePageLanguage() throws Exception {
+        WebUser maria = data.user("maria", Role.MODERATOR);
+        mvc.perform(get("/profile").with(loggedInAs(maria)));
+        FlashMap flash = mvc.perform(post("/2fa/enable").with(loggedInAs(maria)).with(csrf()).param("code", "abc"))
+                .andReturn().getFlashMap();
+
+        String page = mvc.perform(get("/profile").with(loggedInAs(maria)).flashAttrs(flash).cookie(new Cookie("lang", "ro")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(page).contains("Format de cod greșit.").doesNotContain("??");
     }
 
     @Test

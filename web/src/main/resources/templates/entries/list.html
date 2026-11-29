@@ -217,12 +217,10 @@
                                 <a th:href="@{'/entries/edit/' + ${entry.id}}" class="btn btn-sm btn-warning me-2">
                                     <i class="bi bi-pencil-square"></i> <span th:text="#{action.edit}">Edit</span>
                                 </a>
-                                <form th:action="@{'/entries/delete/' + ${entry.id}}" method="post"
-                                    style="display:inline;" th:data-confirm="#{entries.confirmDelete}">
-                                    <button type="submit" class="btn btn-sm btn-danger">
-                                        <i class="bi bi-trash"></i> <span th:text="#{action.delete}">Delete</span>
-                                    </button>
-                                </form>
+                                <button type="submit" class="btn btn-sm btn-danger"
+                                        th:attr="form='delete-entry-' + ${entry.id}">
+                                    <i class="bi bi-trash"></i> <span th:text="#{action.delete}">Delete</span>
+                                </button>
                             </td>
                         </tr>
                     </tbody>
@@ -321,6 +319,10 @@
                 </div>
 
             </form>
+            <!--/* The delete forms are outside the search form: a form inside a form is not valid HTML,
+                 and the browser drops the first one. The Delete buttons point here with form="...". */-->
+            <form th:each="entry : ${page?.content}" th:id="'delete-entry-' + ${entry.id}" class="d-none"
+                  th:action="@{'/entries/delete/' + ${entry.id}}" method="post" th:data-confirm="#{entries.confirmDelete}"></form>
         </div>
     </main>
 
