@@ -72,6 +72,19 @@ class MessagesTest {
         });
     }
 
+    /** The formal "you" of Romanian: verbs such as Alegeți, Introduceți, importați-l, and dumneavoastră, vă. */
+    private static final Pattern FORMAL_ROMANIAN =
+            Pattern.compile("(?iU)\\b\\p{L}+(?:eți|ați|iți|îți)\\b|\\bdumneavoastră\\b|\\bvă\\b|\\bv-");
+
+    @Test
+    void romanianTextsUseTheInformalYouAsTheRestOfTheSite() {
+        Properties romanian = LANGUAGES.get("messages_ro.properties");
+
+        // "Contul tău", "Alege", "Introdu codul": a formal text in between reads as another author
+        assertThat(romanian.stringPropertyNames()).allSatisfy(key ->
+                assertThat(romanian.getProperty(key)).as(key).doesNotContainPattern(FORMAL_ROMANIAN));
+    }
+
     @Test
     void everyKeyInTheTemplatesHasAText() throws IOException {
         Set<String> keys = new TreeSet<>();
