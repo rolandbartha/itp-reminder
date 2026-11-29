@@ -7,6 +7,8 @@ import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assume.assumeFalse;
 
 import android.app.LocaleManager;
 import android.content.Context;
@@ -15,6 +17,7 @@ import android.os.LocaleList;
 import android.os.SystemClock;
 
 import androidx.annotation.RequiresApi;
+import androidx.core.app.LocaleManagerCompat;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
@@ -25,6 +28,7 @@ import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.time.LocalDate;
 import java.util.Locale;
 
 /** The app language on a device: the texts follow it, and the picker in Settings changes it. */
@@ -33,6 +37,7 @@ public class LanguageTest {
 
     @Before
     public void validSettings() {
+        TestVariant.requireTestApp(); // before the first change to the settings
         ApplicationProvider.getApplicationContext()
                 .getSharedPreferences(SettingsActivity.PREFS_NAME, Context.MODE_PRIVATE).edit().clear()
                 .putString(SettingsActivity.KEY_API_URL, "https://server.test/api")
@@ -61,9 +66,14 @@ public class LanguageTest {
         waitForAppLanguage(language);
     }
 
-    /** The system changes the app's configuration a moment later; screens opened before that use the old language. */
+    /**
+     * Android 13+: the system changes the app's configuration a moment later, and screens opened
+     * before that use the old language, so wait for it. Below 13, AppCompat applies the language
+     * itself to every screen it creates from now on (the application configuration does not change),
+     * so there is nothing to wait for.
+     */
     private static void waitForAppLanguage(AppLanguage language) {
-        if (language == AppLanguage.SYSTEM) {
+        if (language == AppLanguage.SYSTEM || Build.VERSION.SDK_INT < 33) {
             return;
         }
         long end = SystemClock.uptimeMillis() + 5000;
@@ -123,6 +133,20 @@ public class LanguageTest {
             switchTo(scenario, AppLanguage.ENGLISH);
             assertSettingsTexts("Save", "Display");
         }
+    }
+
+    @Test
+    public void theSmsDateKeepsThePhoneFormatInAnotherAppLanguage() {
+        Context context = ApplicationProvider.getApplicationContext();
+        Locale phone = LocaleManagerCompat.getSystemLocales(context).get(0);
+        assumeFalse("needs a phone language other than Hungarian", "hu".equals(phone.getLanguage()));
+        LocalDate date = LocalDate.of(2026, 12, 2);
+
+        setLanguage(AppLanguage.HUNGARIAN);
+
+        String smsDate = Utils.smsDates(context).format(date);
+        assertEquals(Utils.dateFormatter(phone).format(date), smsDate);
+        assertNotEquals(Utils.dateFormatter(new Locale("hu")).format(date), smsDate);
     }
 
     @Test

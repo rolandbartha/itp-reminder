@@ -469,7 +469,7 @@ public class MainActivity extends AppCompatActivity {
         String smsText = prefs.getString(SettingsActivity.KEY_SMS_TEXT, SettingsActivity.VALUE_SMS_TEXT);
         String message = smsText
                 .replace("{TAG}", entry.getTag())
-                .replace("{DATE}", Utils.smsDates().format(entry.getExpiry()));
+                .replace("{DATE}", Utils.smsDates(this).format(entry.getExpiry()));
 
         if (realRun) {
             Intent intent = new Intent(Intent.ACTION_SENDTO);

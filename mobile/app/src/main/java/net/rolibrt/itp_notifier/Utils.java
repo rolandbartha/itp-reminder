@@ -2,8 +2,8 @@ package net.rolibrt.itp_notifier;
 
 import android.content.Context;
 import android.content.res.Configuration;
-import android.content.res.Resources;
 
+import androidx.core.app.LocaleManagerCompat;
 import androidx.core.os.ConfigurationCompat;
 
 import java.net.URI;
@@ -38,10 +38,12 @@ public final class Utils {
 
     /**
      * Dates in the SMS text, in the phone's own language, as before. The customer gets the same SMS
-     * whatever language the app uses.
+     * whatever language the app uses. (On Android 13+ Resources.getSystem() follows the app's
+     * language, so it cannot be used here; LocaleManagerCompat gives the phone's languages.)
      */
-    public static DateTimeFormatter smsDates() {
-        return dateFormatter(firstLocale(Resources.getSystem().getConfiguration()));
+    public static DateTimeFormatter smsDates(Context context) {
+        Locale phone = LocaleManagerCompat.getSystemLocales(context).get(0);
+        return dateFormatter(phone != null ? phone : Locale.getDefault());
     }
 
     private static Locale firstLocale(Configuration configuration) {
