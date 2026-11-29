@@ -40,7 +40,6 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Instrumentation;
-import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -104,6 +103,8 @@ public class MainScreenTest {
     private volatile int updateCode = 200;
     /** How long the answers of GET /api/entries and POST /api/update take. */
     private volatile long entriesDelayMillis, updateDelayMillis;
+    /** The texts of the toasts since recordToasts(). */
+    private final List<String> toasts = new CopyOnWriteArrayList<>();
 
     @Before
     public void startTheFakeServer() throws IOException {
@@ -127,6 +128,7 @@ public class MainScreenTest {
 
     @After
     public void stopTheFakeServer() throws IOException {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().setOnAccessibilityEventListener(null);
         MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
         MainActivity.smsUriScheme = MainActivity.SMS_URI_SCHEME;
         Intents.release();
@@ -786,6 +788,7 @@ public class MainScreenTest {
     public void aVehicleWhosePhoneNumberChangesDuringASendGetsNoSmsToTheOldNumber() {
         useRealSms();
         MainActivity.returnDelayMillis = 60_000;
+        recordToasts();
 
         try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
             startARealSendToTwoVehicles(); // BH 12 KLM got its SMS; BH 99 TUR (+40741909330) waits
@@ -803,6 +806,31 @@ public class MainScreenTest {
             assertNotNull("update request at the end of the send", update);
             assertEquals("only the vehicle that got its SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
             intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no SMS to the old or the new number
+            assertAToastShows(context().getResources().getQuantityString(R.plurals.send_skipped, 1, 1));
+        }
+    }
+
+    @Test
+    public void theEndOfASendSaysHowManyVehiclesAShorterListSkipped() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000;
+        recordToasts();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles(); // BH 12 KLM got its SMS; BH 99 TUR waits
+
+            // The list loads again without BH 99 TUR (for example reminded on the web meanwhile)
+            entriesBody = json(entry(1, "BH 07 RTX", "+40723555019", 0, null));
+            onView(withId(R.id.swipeRefreshLayout)).perform(swipeDown());
+            eventually(() -> onView(withText("BH 99 TUR")).check(doesNotExist()));
+
+            goOnWithTheSend(scenario);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            assertAToastShows(context().getString(R.string.all_sms_handled) + " "
+                    + context().getResources().getQuantityString(R.plurals.send_skipped, 1, 1));
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
         }
     }
 
@@ -903,27 +931,31 @@ public class MainScreenTest {
         PendingMarks marks = new PendingMarks(context());
         marks.add(apiServer(), 2);
         marks.sendProgress(1, 3);
-        String expected = context().getResources().getQuantityString(R.plurals.send_stopped, 3, 1, 3);
-        List<String> toasts = new CopyOnWriteArrayList<>();
-        UiAutomation automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        automation.setOnAccessibilityEventListener(event -> {
-            if (event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
-                toasts.add(String.valueOf(event.getText())); // a toast
-            }
-        });
+        recordToasts();
 
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
-            // Toasts of earlier tests can still wait in the queue (3.5 s each): a longer wait
-            eventually(() -> assertTrue("the message, in " + toasts, toasts.stream().anyMatch(text -> text.contains(expected))),
-                    30_000);
+            assertAToastShows(context().getResources().getQuantityString(R.plurals.send_stopped, 3, 1, 3));
             RecordedRequest update = waitForPost(10_000);
             assertNotNull("the waiting mark goes out", update);
             assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
             intended(hasAction(Intent.ACTION_SENDTO), times(0)); // the other vehicles get no SMS on their own
             assertNull("the message shows once", marks.takeStoppedSend());
-        } finally {
-            automation.setOnAccessibilityEventListener(null);
         }
+    }
+
+    /** From now on the texts of the toasts are recorded (from their accessibility events). */
+    private void recordToasts() {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().setOnAccessibilityEventListener(event -> {
+            if (event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+                toasts.add(String.valueOf(event.getText())); // a toast
+            }
+        });
+    }
+
+    /** A recorded toast contains this text. Toasts of earlier tests can still wait in the queue (3.5 s each). */
+    private void assertAToastShows(String text) {
+        eventually(() -> assertTrue("\"" + text + "\" in " + toasts,
+                toasts.stream().anyMatch(toast -> toast.contains(text))), 30_000);
     }
 
     @Test

@@ -109,6 +109,24 @@ public class SendSessionTest {
     }
 
     @Test
+    public void onlyTheVehiclesAReloadTookOutCountAsSkipped() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4), vehicle(5)), true, SERVER_A);
+
+        session.userSelected(2, false); // the user: not skipped
+        session.takeOutAllBut(new HashSet<>(Arrays.asList(2L, 4L, 5L))); // 3 is no longer listed
+        DataEntry otherNumber = vehicle(4);
+        otherNumber.setPhone("+40700000444");
+        session.takeOutChangedPhones(Arrays.asList(otherNumber)); // 4 has another number
+        assertEquals(2, session.skippedCount());
+
+        session.userSelected(3, true); // the user puts 3 back
+        assertEquals(1, session.skippedCount());
+        session.end();
+        assertEquals(0, session.skippedCount());
+    }
+
+    @Test
     public void aNewSendForgetsTheVehiclesTakenOutOfTheLastOne() {
         SendSession session = new SendSession();
         session.start(Arrays.asList(vehicle(3)), true, SERVER_A);

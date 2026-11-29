@@ -645,19 +645,23 @@ public class MainActivity extends AppCompatActivity {
             dataEntryList.removeIf(entry -> handed.contains(entry.getId()));
             refreshVisible();
         }
+        int skipped = session.skippedCount();
         session.end();
         pendingMarks.sendEnded();
         showSendMode();
-        if (handed.isEmpty()) {
-            // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
-            if (showResult) {
-                Toast.makeText(this, real ? R.string.no_sms_sent : R.string.test_mode_nothing_sent,
-                        Toast.LENGTH_LONG).show();
-            }
-            return;
-        }
         if (showResult) {
-            Toast.makeText(this, R.string.all_sms_handled, Toast.LENGTH_SHORT).show();
+            // Nothing was really sent (test mode, or every entry skipped), or the SMS went out; and
+            // how many vehicles a reload took out of the send
+            String result = getString(handed.isEmpty()
+                    ? (real ? R.string.no_sms_sent : R.string.test_mode_nothing_sent)
+                    : R.string.all_sms_handled);
+            if (skipped > 0) {
+                result += " " + getResources().getQuantityString(R.plurals.send_skipped, skipped, skipped);
+            }
+            Toast.makeText(this, result, handed.isEmpty() || skipped > 0 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+        }
+        if (handed.isEmpty()) {
+            return; // tell the server nothing
         }
         // The server of the send, with its address, header name and key from the start of the send,
         // also when Settings changed meanwhile
