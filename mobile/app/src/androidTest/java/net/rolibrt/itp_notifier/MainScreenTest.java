@@ -3,6 +3,7 @@ package net.rolibrt.itp_notifier;
 import static androidx.test.espresso.Espresso.onView;
 import static androidx.test.espresso.action.ViewActions.click;
 import static androidx.test.espresso.action.ViewActions.scrollTo;
+import static androidx.test.espresso.action.ViewActions.swipeDown;
 import static androidx.test.espresso.assertion.ViewAssertions.doesNotExist;
 import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.intent.Intents.intended;
@@ -762,7 +763,9 @@ public class MainScreenTest {
         // Vehicle 2 got its SMS in a real send; then the user switched to test mode
         new PendingMarks(context()).add(apiServer(), 2);
 
-        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 07 RTX")) {
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 07 RTX")) {
+            scenario.moveToState(Lifecycle.State.STARTED); // also no retry when the screen comes back
+            scenario.moveToState(Lifecycle.State.RESUMED);
             SystemClock.sleep(1500);
             assertEquals("test mode sends nothing to the server", 0, postCount());
             onView(withText("BH 12 KLM")).check(doesNotExist()); // it already got its SMS
@@ -774,6 +777,38 @@ public class MainScreenTest {
             RecordedRequest update = waitForPost(10_000);
             assertNotNull("real mode sends the waiting mark", update);
             assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+        }
+    }
+
+    @Test
+    public void aFailedUpdateIsRetriedWhenTheScreenComesBackAndOnPullToRefresh() {
+        useRealSms();
+        updateCode = 500;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            assertNotNull("update request", returnFromTheSmsAppUntilTheUpdate(scenario, 1));
+            waitForText("BH 07 RTX"); // the list loaded again after the failed update
+            SystemClock.sleep(1000);
+            assertEquals(1, postCount());
+
+            // Back on the screen: one more try (it fails again)
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            eventually(() -> assertEquals("a retry when the screen comes back", 2, postCount()));
+            SystemClock.sleep(1000); // its answer and the new list
+            assertEquals(Collections.singleton(2L), new PendingMarks(context()).ids(apiServer()));
+
+            // The server works again: a pull to refresh sends the mark
+            updateCode = 200;
+            onView(withId(R.id.dataEntryList)).perform(swipeDown());
+            eventually(() -> assertEquals("a retry on pull to refresh", 3, postCount()));
+            eventually(() -> assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty()));
+            assertEquals("{\"ids\":[2]}", requests.stream().filter(request -> "POST".equals(request.getMethod()))
+                    .reduce((first, second) -> second).get().getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no SMS again
         }
     }
 

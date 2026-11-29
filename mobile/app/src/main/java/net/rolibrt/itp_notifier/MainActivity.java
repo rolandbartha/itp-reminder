@@ -139,7 +139,9 @@ public class MainActivity extends AppCompatActivity {
         recyclerView.setAdapter(adapter);
 
         swipeRefreshLayout.setOnRefreshListener(() -> {
-            fetchData();
+            if (!retryPendingMarks(true)) { // the retry loads the list when it ends
+                fetchData();
+            }
             swipeRefreshLayout.setRefreshing(false);
         });
         sendAllButton.setOnClickListener(v -> {
@@ -197,16 +199,28 @@ public class MainActivity extends AppCompatActivity {
             Toast.makeText(this, getResources().getQuantityString(R.plurals.send_stopped, stopped[1],
                     stopped[0], stopped[1]), Toast.LENGTH_LONG).show();
         }
-        String server = currentServer();
-        if (!session.sending && !session.updateRunning() && isSmsServiceOn() && !pendingMarks.ids(server).isEmpty()) {
-            // An earlier send to this server handed these vehicles to an SMS app, but the server did
-            // not mark them (Android stopped the app, or POST /update failed): mark them now. No SMS
-            // is sent again. Marks for another server wait until the app uses that server again, and
-            // test mode never sends anything to the server (the vehicles stay hidden meanwhile).
-            postUpdate(server, new ArrayList<>(pendingMarks.ids(server)));
-        } else {
+        if (!retryPendingMarks(true)) {
             fetchData();
         }
+    }
+
+    /**
+     * An earlier send to the server in Settings handed vehicles to an SMS app, but the server did not
+     * mark them (Android stopped the app, or POST /update failed): mark them now. No SMS is sent
+     * again. Never during a send, never while an update waits for its answer (no two at the same
+     * time), and never in test mode (test mode sends nothing to the server; the vehicles stay hidden
+     * meanwhile). Marks for another server wait until the app uses that server again.
+     *
+     * @param announceFailure whether a failed request shows a message
+     * @return whether a request started; it loads the list again when it ends
+     */
+    private boolean retryPendingMarks(boolean announceFailure) {
+        String server = currentServer();
+        if (session.sending || session.updateRunning() || !isSmsServiceOn() || pendingMarks.ids(server).isEmpty()) {
+            return false;
+        }
+        postUpdate(server, new ArrayList<>(pendingMarks.ids(server)), announceFailure);
+        return true;
     }
 
     /** The server in Settings now, as PendingMarks names it (its POST /update address). */
@@ -507,7 +521,7 @@ public class MainActivity extends AppCompatActivity {
         if (showResult) {
             Toast.makeText(this, R.string.all_sms_handled, Toast.LENGTH_SHORT).show();
         }
-        postUpdate(server, handed); // the server of the send, also when Settings changed meanwhile
+        postUpdate(server, handed, true); // the server of the send, also when Settings changed meanwhile
     }
 
     /**
@@ -516,8 +530,9 @@ public class MainActivity extends AppCompatActivity {
      * start of this screen. No SMS is sent again.
      *
      * @param server the POST /update address of the server the vehicles belong to
+     * @param announceFailure whether a failed request shows a message
      */
-    private void postUpdate(String server, List<Long> ids) {
+    private void postUpdate(String server, List<Long> ids, boolean announceFailure) {
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);
         String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
         String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
@@ -552,7 +567,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onFailure(Call call, IOException e) {
                 Log.e("SMSUpdate", "Failed to send update", e);
-                runOnUiThread(() -> updateDone(server, ids, false));
+                runOnUiThread(() -> updateDone(server, ids, false, announceFailure));
             }
 
             @Override
@@ -564,17 +579,17 @@ public class MainActivity extends AppCompatActivity {
                     Log.e("SMSUpdate", "Server error: " + response.code());
                 }
                 response.close();
-                runOnUiThread(() -> updateDone(server, ids, marked));
+                runOnUiThread(() -> updateDone(server, ids, marked, announceFailure));
             }
         });
     }
 
     /** The answer to POST /update, on the UI thread (PendingMarks changes only there). */
-    private void updateDone(String server, List<Long> ids, boolean marked) {
+    private void updateDone(String server, List<Long> ids, boolean marked, boolean announceFailure) {
         session.updateEnded();
         if (marked) {
             pendingMarks.remove(server, ids);
-        } else {
+        } else if (announceFailure) {
             Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
         }
         fetchData();
@@ -743,6 +758,8 @@ public class MainActivity extends AppCompatActivity {
         if (session.sending && session.realRun && session.steps.resumed()) {
             handler.postDelayed(realSendStep, returnDelayMillis);
         }
+        // Back on the screen: try the waiting marks again, without a message if it fails again
+        retryPendingMarks(false);
     }
 
     @Override
