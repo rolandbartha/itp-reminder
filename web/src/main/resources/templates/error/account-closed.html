@@ -1,23 +1,14 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
-      th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main}, bare=true)}">
 <head>
     <title th:text="#{error.closed.title}">Account Closed</title>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <th:block th:replace="~{fragments :: head-links}"></th:block>
 </head>
-<body th:class="${display.bodyClass()}">
+<body>
 
 <main>
-    <div class="container text-center mt-5">
-        <h1 class="display-4 text-secondary" th:text="#{error.closed.title}">Account Closed</h1>
-        <p class="lead" th:text="#{error.closed.text}">Your account has been closed. Please contact support for more information.</p>
-        <a th:href="@{/login}" class="btn btn-primary" th:text="#{common.goLogin}">Go to Login</a>
-    </div>
+    <div th:replace="~{fragments :: error-content(#{error.closed.title}, #{error.closed.text},
+            @{/login}, #{common.goLogin}, 'text-secondary')}"></div>
 </main>
-
-<div th:replace="~{fragments :: footer}"></div>
 
 </body>
 </html>

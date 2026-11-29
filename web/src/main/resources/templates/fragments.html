@@ -7,7 +7,7 @@
 </head>
 <body>
 
-<!--/* Links for every page's <head>. Pages add their own <title> and any page-only links.
+<!--/* Links for every page's <head>; the layout adds them. Page-only links go in the page's page-head block.
      theme.js comes first: it picks the light or dark theme before the page is drawn. */-->
 <th:block th:fragment="head-links">
     <script th:src="@{/js/theme.js}"></script>
@@ -243,6 +243,14 @@
         <button type="submit" form="searchForm" name="page" th:value="${page.number + 2}" class="btn btn-sm btn-outline-secondary"
                 th:disabled="${page.last}" th:aria-label="#{pagination.next}">›</button>
     </div>
+</div>
+
+<!--/* The body of an error page: a heading in the colour of "tone", a text and a button to a page
+     the user can open. */-->
+<div th:fragment="error-content(heading, text, linkUrl, linkText, tone)" class="container text-center mt-5">
+    <h1 class="display-4" th:classappend="${tone}" th:text="${heading}">Access Denied</h1>
+    <p class="lead" th:text="${text}">You do not have permission to access this page.</p>
+    <a th:href="${linkUrl}" class="btn btn-primary" th:text="${linkText}">Go to Home</a>
 </div>
 
 <div th:fragment="footer">

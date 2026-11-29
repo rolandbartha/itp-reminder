@@ -1,17 +1,13 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
-      th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, head=~{::page-head}, content=~{::main}, scripts=~{::page-scripts})}">
 <head>
     <title th:text="#{title.addEntry}">Add Entry</title>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <th:block th:replace="~{fragments :: head-links}"></th:block>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/css/intlTelInput.min.css">
+    <th:block th:fragment="page-head">
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/css/intlTelInput.min.css">
+        <script src="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/intlTelInput.min.js"></script>
+    </th:block>
 </head>
-<script src="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/intlTelInput.min.js"></script>
-<body th:class="${display.bodyClass()}">
-
-<div th:replace="~{fragments :: header}"></div>
+<body>
 
 <main>
     <div class="container" th:style="${display.clarity()} ? 'max-width: 820px;' : 'max-width: 500px;'">
@@ -93,9 +89,7 @@
     </div>
 </main>
 
-<div th:replace="~{fragments :: footer}"></div>
-
-</body>
+<th:block th:fragment="page-scripts">
 <script th:src="@{/js/phone.js}"></script>
 <script th:src="@{/js/vehicle-form.js}"></script>
 <script>
@@ -105,4 +99,6 @@
         durationInput.dispatchEvent(new Event('input')); // trigger any bound events if needed
     }
 </script>
+</th:block>
+</body>
 </html>
