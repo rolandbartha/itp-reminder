@@ -38,14 +38,30 @@ public class PendingMarksTest {
     }
 
     @Test
-    public void theServerIsThePostUpdateAddress() {
-        assertEquals("https://itp.example.ro/api/update", PendingMarks.server("https://itp.example.ro/api"));
+    public void theServerIsHostPortAndPathOfThePostUpdateAddress() {
+        assertEquals("itp.example.ro/api/update", PendingMarks.server("https://itp.example.ro/api"));
+        assertEquals("itp.example.ro:8080/api/update", PendingMarks.server("http://itp.example.ro:8080/api"));
     }
 
     @Test
     public void writingsOfTheSameAddressAreTheSameServer() {
         String server = PendingMarks.server("http://itp.example.ro/api");
         assertEquals(server, PendingMarks.server("HTTP://ITP.example.ro:80/api"));
+        assertEquals(server, PendingMarks.server(" http://itp.example.ro/api "));
+    }
+
+    @Test
+    public void slashesAtTheEndDoNotCount() {
+        String server = PendingMarks.server("https://itp.example.ro/api");
+        assertEquals(server, PendingMarks.server("https://itp.example.ro/api/"));
+        assertEquals(server, PendingMarks.server("https://itp.example.ro/api//"));
+    }
+
+    @Test
+    public void theSchemeDoesNotCount() {
+        assertEquals(PendingMarks.server("http://itp.example.ro/api"), PendingMarks.server("https://itp.example.ro/api"));
+        assertEquals(PendingMarks.server("http://itp.example.ro:8080/api"),
+                PendingMarks.server("https://itp.example.ro:8080/api"));
     }
 
     @Test
@@ -54,6 +70,7 @@ public class PendingMarksTest {
         assertNotEquals(server, PendingMarks.server("https://b.example.ro/api"));
         assertNotEquals(server, PendingMarks.server("https://a.example.ro:8443/api"));
         assertNotEquals(server, PendingMarks.server("https://a.example.ro/api2"));
+        assertNotEquals("the path keeps its case", server, PendingMarks.server("https://a.example.ro/API"));
     }
 
     @Test

@@ -37,13 +37,23 @@ final class PendingMarks {
     }
 
     /**
-     * The POST /update address of an API base URL, as OkHttp normalizes it ("HTTP://Host:80/api" and
-     * "http://host/api" are the same server). An address that OkHttp cannot read stays as it is.
+     * The name of the server of an API base URL: host, port and path of its POST /update address, as
+     * OkHttp normalizes them. Slashes at the end of the base URL and the scheme do not count
+     * ("HTTP://Host:80/api/" and "https://host/api" are the same server); a default port (80, 443) is
+     * left out. The path keeps its case. An address that OkHttp cannot read stays as it is.
      */
     static String server(String apiUrl) {
-        String update = apiUrl + "/update";
+        String base = apiUrl.trim();
+        while (base.endsWith("/")) {
+            base = base.substring(0, base.length() - 1);
+        }
+        String update = base + "/update";
         HttpUrl url = HttpUrl.parse(update);
-        return url != null ? url.toString() : update;
+        if (url == null) {
+            return update;
+        }
+        boolean defaultPort = url.port() == HttpUrl.defaultPort(url.scheme());
+        return url.host() + (defaultPort ? "" : ":" + url.port()) + url.encodedPath();
     }
 
     /** The ids that wait for this server, in the order the vehicles were handed to the SMS app. */
