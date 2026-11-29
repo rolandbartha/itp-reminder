@@ -78,13 +78,15 @@ public class ClarityEntryAdapter extends RecyclerView.Adapter<ClarityEntryAdapte
             daysBadge.setTextColor(color(context, urgent ? R.color.clarity_danger : R.color.clarity_warn));
             daysBadge.setBackgroundTintList(ColorStateList.valueOf(
                     color(context, urgent ? R.color.clarity_danger_soft : R.color.clarity_warn_soft)));
-            phoneText.setText(entry.getPhone());
             expiryText.setText(context.getString(R.string.expires_on, shortDates.format(entry.getExpiry())));
 
             callButton.setContentDescription(context.getString(R.string.call_vehicle, entry.getTag()));
             callButton.setOnClickListener(v -> listener.onCall(entry));
-            // No number (empty, or "null" from the server): nothing to call, and no SMS
+            // No number (empty, or "null" from the server): no phone line (not an empty one), nothing
+            // to call, and no SMS
             boolean hasPhone = Utils.hasPhone(entry.getPhone());
+            phoneText.setText(hasPhone ? entry.getPhone() : null);
+            phoneText.setVisibility(hasPhone ? View.VISIBLE : View.GONE);
             callButton.setVisibility(hasPhone ? View.VISIBLE : View.GONE);
 
             String details = entry.getDetails();

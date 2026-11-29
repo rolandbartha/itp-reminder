@@ -41,7 +41,10 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
             Context context = itemView.getContext();
             DateTimeFormatter dates = Utils.screenDates(context);
             idText.setText(context.getString(R.string.entry_id, String.valueOf(entry.getId())));
-            phoneText.setText(context.getString(R.string.entry_phone, entry.getPhone()));
+            // No number: no phone line (not an empty one)
+            boolean hasPhone = Utils.hasPhone(entry.getPhone());
+            phoneText.setText(hasPhone ? context.getString(R.string.entry_phone, entry.getPhone()) : null);
+            phoneText.setVisibility(hasPhone ? View.VISIBLE : View.GONE);
             tagText.setText(entry.getTag());
             dateText.setText(context.getString(R.string.entry_inspected, dates.format(entry.getDate())));
             expiryText.setText(context.getString(R.string.entry_expires, dates.format(entry.getExpiry())));
@@ -58,7 +61,6 @@ public class DataEntryAdapter extends RecyclerView.Adapter<DataEntryAdapter.View
             // otherwise change that vehicle's selection
             checkBox.setOnCheckedChangeListener(null);
             // A vehicle without a phone number cannot get an SMS: its checkbox is off and disabled
-            boolean hasPhone = Utils.hasPhone(entry.getPhone());
             if (!hasPhone) entry.setSelected(false);
             checkBox.setChecked(entry.isSelected());
             checkBox.setEnabled(hasPhone);

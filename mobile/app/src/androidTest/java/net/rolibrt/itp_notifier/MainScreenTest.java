@@ -14,11 +14,14 @@ import static androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.GONE;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.VISIBLE;
 import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
+import static androidx.test.espresso.matcher.ViewMatchers.hasDescendant;
+import static androidx.test.espresso.matcher.ViewMatchers.isDescendantOfA;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
 import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
+import static androidx.test.espresso.matcher.ViewMatchers.withParent;
 import static androidx.test.espresso.matcher.ViewMatchers.withText;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anyOf;
@@ -372,6 +375,28 @@ public class MainScreenTest {
             assertNotNull("update request", update);
             assertEquals("only the vehicle with a number", "{\"ids\":[3]}", update.getBody().readUtf8());
             intended(hasAction(Intent.ACTION_SENDTO), times(1));
+        }
+    }
+
+    @Test
+    public void aVehicleWithoutAPhoneNumberShowsNoEmptyPhoneLine() {
+        entriesBody = vehiclesWithoutPhones();
+
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 03 TEL")) {
+            for (String plate : new String[]{"BH 01 NUL", "BH 02 EMP"}) {
+                onView(allOf(withId(R.id.phoneText), isDescendantOfA(allOf(withId(R.id.card), hasDescendant(withText(plate))))))
+                        .check(matches(withEffectiveVisibility(GONE)));
+            }
+            onView(withText("+40723555019")).check(matches(isDisplayed()));
+        }
+
+        prefs.edit().putBoolean(DisplaySettings.KEY_NEW_DESIGN, false).commit();
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 03 TEL")) {
+            for (String plate : new String[]{"BH 01 NUL", "BH 02 EMP"}) {
+                onView(allOf(withId(R.id.phoneText), withParent(hasDescendant(withText(plate)))))
+                        .check(matches(withEffectiveVisibility(GONE)));
+            }
+            onView(withText(str(R.string.entry_phone, "+40723555019"))).check(matches(isDisplayed()));
         }
     }
 
