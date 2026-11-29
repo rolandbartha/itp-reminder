@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<!--/* The vehicle form, shared by the add and the edit page. editing=true (edit page) posts to
+     /entries/edit/{entryId} and adds the Reminded switch; the add page shows an example plate and
+     requires the date. The pages pass these fragments to the layout:
+
+       head=~{entries/form :: vehicle-head}, content=~{entries/form :: vehicle-form(editing=...)},
+       scripts=~{entries/form :: vehicle-scripts}
+
+     The fragment names must not be element names: "head" would also select this file's <head>. */-->
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Vehicle form</title>
+    <!--/* The phone field (intl-tel-input) */-->
+    <th:block th:fragment="vehicle-head">
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/css/intlTelInput.min.css">
+        <script src="https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/intlTelInput.min.js"></script>
+    </th:block>
+</head>
+<body>
+
+<main th:fragment="vehicle-form(editing)">
+    <div class="container" th:style="${display.clarity()} ? 'max-width: 820px;' : 'max-width: 500px;'">
+        <div class="mb-4">
+            <h2 class="h4" th:text="${editing} ? #{entries.editTitle} : #{entries.addTitle}">Add Data Entry</h2>
+            <p class="text-muted" th:text="${editing} ? #{entries.editSubtitle} : #{entries.addSubtitle}">
+                Fill out the form below to add a data entry.</p>
+        </div>
+
+        <form th:action="${editing} ? @{'/entries/edit/' + ${entryId}} : @{/entries/add}" th:object="${entry}"
+              th:method="post" class="form-card form-grid">
+            <div class="mb-3">
+                <label for="phone" class="form-label" th:text="#{entries.phone}">Phone Number</label>
+                <input type="tel" th:field="*{phone}" id="phone" class="form-control"
+                       th:classappend="${#fields.hasErrors('phone')} ? 'is-invalid'"/>
+                <div class="invalid-feedback" th:errors="*{phone}"></div>
+            </div>
+
+            <div class="mb-3">
+                <label for="tag" class="form-label" th:text="#{entries.plate}">License Plate</label>
+                <input type="text" th:field="*{tag}" id="tag" class="form-control plate"
+                       th:placeholder="${editing} ? null : 'BH01ABC'"
+                       th:classappend="${#fields.hasErrors('tag')} ? 'is-invalid'"/>
+                <div class="invalid-feedback" th:errors="*{tag}"></div>
+            </div>
+
+            <div class="mb-3">
+                <label for="date" class="form-label" th:text="#{entries.date}">Inspection Date</label>
+                <input type="date" th:field="*{date}" id="date" class="form-control" th:required="${!editing}"
+                       th:classappend="${#fields.hasErrors('date')} ? 'is-invalid'"/>
+                <div class="invalid-feedback" th:errors="*{date}"></div>
+            </div>
+
+            <div class="mb-3 d-flex align-items-center gap-2">
+                <label for="duration" class="mb-0" th:text="#{entries.duration}">Duration (in months)</label>
+                <input type="number" th:field="*{duration}" id="duration" class="form-control form-control-sm w-auto"
+                       min="6" max="36" value="12" required>
+            </div>
+
+            <!--/* The new design shows the four buttons as one segmented control. vehicle-form.js sets the
+                 months field when a button is pressed. */-->
+            <div class="duration-presets form-wide">
+                <div class="mb-3 d-grid gap-2 d-md-flex justify-content-start">
+                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" data-months="6" th:text="#{entries.duration.6}">6 Months</button>
+                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" data-months="12" th:text="#{entries.duration.12}">1 Year</button>
+                </div>
+
+                <div class="mb-3 d-grid gap-2 d-md-flex justify-content-start">
+                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" data-months="24" th:text="#{entries.duration.24}">2 Years</button>
+                    <button type="button" class="btn btn-primary btn-lg w-100 w-md-auto" data-months="36" th:text="#{entries.duration.36}">3 Years</button>
+                </div>
+            </div>
+
+            <div th:if="${editing}" class="mb-3 form-check form-switch form-wide">
+                <input class="form-check-input" type="checkbox" id="reminded" th:field="*{reminded}">
+                <label class="form-check-label" for="reminded" th:text="#{column.reminded}">Reminded</label>
+            </div>
+
+            <!--/* New design: the expiry day for the date and duration above (vehicle-form.js). */-->
+            <div th:if="${display.clarity()}" id="expiry-hint" class="clarity-hint form-wide" hidden aria-live="polite"
+                 th:data-template="#{entries.expiresOn('{date}')}">
+                <i class="bi bi-calendar3" aria-hidden="true"></i> <span></span>
+            </div>
+
+            <div class="mb-3 form-wide">
+                <label for="details" class="form-label"><span th:text="#{details.title}">Details</span> <span class="text-muted" th:text="#{common.optional}">(optional)</span></label>
+                <textarea th:field="*{details}" id="details" class="form-control" rows="3" maxlength="2000"
+                          th:placeholder="#{entries.detailsPlaceholder}"
+                          th:classappend="${#fields.hasErrors('details')} ? 'is-invalid'"></textarea>
+                <div class="invalid-feedback" th:errors="*{details}"></div>
+                <div th:if="${display.clarity()}" class="form-text" th:text="#{entries.detailsHelp}">
+                    Optional. Shown as a note icon in the lists and in the phone app.</div>
+            </div>
+
+            <div class="d-flex justify-content-between form-wide">
+                <a th:href="@{/entries}" class="btn btn-secondary" th:text="#{common.backToList}">Back to List</a>
+                <button type="submit" class="btn btn-primary" th:text="#{common.save}">Save</button>
+            </div>
+        </form>
+    </div>
+</main>
+
+<th:block th:fragment="vehicle-scripts">
+    <script th:src="@{/js/phone.js}"></script>
+    <script th:src="@{/js/vehicle-form.js}"></script>
+</th:block>
+</body>
+</html>

@@ -76,7 +76,9 @@ class UsersIT extends IntegrationTest {
                         .param("roles", "MODERATOR"))
                 .andExpect(view().name("users/edit"))
                 .andExpect(model().attributeHasFieldErrors("user", "email"))
-                .andExpect(content().string(containsString("Email already taken!")));
+                .andExpect(content().string(containsString("Email already taken!")))
+                // The form posts to the same user again after the error
+                .andExpect(content().string(containsString("action=\"/users/edit/" + ion.getId() + "\"")));
     }
 
     @Test
