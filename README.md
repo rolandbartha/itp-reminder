@@ -98,6 +98,16 @@ Every APK that goes on the reminder phone must be signed with the same release k
 
 Keep a backup of the keystore and of `keystore.properties` outside the repository.
 
+### 📲 Mobile tests
+
+```bash
+cd mobile
+./gradlew testDebugUnitTest                  # unit tests (JVM)
+./gradlew connectedInstrumentedAndroidTest   # device tests, on an emulator
+```
+
+The device tests change and clear the app's settings. They run on the `instrumented` build type, which has its own app id (`net.rolibrt.itp_notifier.test`) and the debug key, so they never touch the real app. Still, run them on an emulator, not on the reminder phone (`adb devices` shows what is connected; set `ANDROID_SERIAL` to pick the emulator).
+
 ---
 
 ## 🔐 Login Credentials (Demo)
