@@ -12,11 +12,13 @@ import static org.junit.Assume.assumeFalse;
 
 import android.app.LocaleManager;
 import android.content.Context;
+import android.content.res.Configuration;
 import android.os.Build;
 import android.os.LocaleList;
 import android.os.SystemClock;
 
 import androidx.annotation.RequiresApi;
+import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.app.LocaleManagerCompat;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.core.app.ApplicationProvider;
@@ -147,6 +149,50 @@ public class LanguageTest {
         String smsDate = Utils.smsDates(context).format(date);
         assertEquals(Utils.dateFormatter(phone).format(date), smsDate);
         assertNotEquals(Utils.dateFormatter(new Locale("hu")).format(date), smsDate);
+    }
+
+    /** The text of a resource in another language. */
+    private static String text(Locale locale, int id) {
+        Context context = ApplicationProvider.getApplicationContext();
+        Configuration configuration = new Configuration(context.getResources().getConfiguration());
+        configuration.setLocale(locale);
+        return context.createConfigurationContext(configuration).getString(id);
+    }
+
+    @Test
+    public void savingThemeAndLanguageTogetherTranslatesTheWholeMainScreen() {
+        setLanguage(AppLanguage.ENGLISH);
+        Locale hungarian = new Locale("hu");
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            onView(withId(R.id.titleText)).check(matches(withText(text(Locale.ENGLISH, R.string.clarity_title))));
+            onView(withId(R.id.button_settings)).perform(click());
+
+            // One Save with a new theme and a new language
+            onView(withId(R.id.themeDark)).perform(scrollTo(), click());
+            onView(withId(R.id.languageRow)).perform(scrollTo(), click());
+            onView(withText("Magyar")).perform(click());
+            onView(withId(R.id.btnSaveSettings)).perform(click());
+
+            // Every text of the main screen is in the new language, also the title from the layout
+            String title = text(hungarian, R.string.clarity_title);
+            String selectAll = text(hungarian, R.string.select_all);
+            long end = SystemClock.uptimeMillis() + 10_000;
+            while (true) {
+                try {
+                    onView(withId(R.id.selectAllButton)).check(matches(withText(selectAll)));
+                    onView(withId(R.id.titleText)).check(matches(withText(title)));
+                    break;
+                } catch (Throwable notYet) {
+                    if (SystemClock.uptimeMillis() > end) {
+                        throw notYet;
+                    }
+                    SystemClock.sleep(100);
+                }
+            }
+        } finally {
+            InstrumentationRegistry.getInstrumentation().runOnMainSync(() ->
+                    AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM));
+        }
     }
 
     @Test

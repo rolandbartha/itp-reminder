@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.content.res.Configuration;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -28,6 +29,8 @@ import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.core.graphics.ColorUtils;
+import androidx.core.os.ConfigurationCompat;
+import androidx.core.os.LocaleListCompat;
 import androidx.lifecycle.Lifecycle;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -85,6 +88,7 @@ public class MainActivity extends AppCompatActivity {
     private boolean allSelected = false;
 
     private boolean newDesign;      // the look this screen was created with
+    private LocaleListCompat layoutLocales; // the languages the layout was inflated with
     private DueDates.Filter filter = DueDates.Filter.ALL; // only the new design changes it
     private TextView titleCount, emptyText;
     private Chip filterAll, filterToday, filterWeek;
@@ -108,6 +112,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         session = new ViewModelProvider(this).get(SendSession.class);
         pendingMarks = new PendingMarks(this);
+        layoutLocales = ConfigurationCompat.getLocales(getResources().getConfiguration());
         setContentView(newDesign ? R.layout.activity_main_clarity : R.layout.activity_main);
         RecyclerView recyclerView = findViewById(R.id.dataEntryList);
         selectAllButton = findViewById(R.id.selectAllButton);
@@ -634,12 +639,36 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    public void onConfigurationChanged(@NonNull Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        recreateIfLanguageChanged();
+    }
+
+    /**
+     * One Save that changes the theme and the language can give this screen the new language without
+     * a new screen: the texts set from code follow it, but the texts of the layout (the title) stay in
+     * the old language. Then rebuild the screen (never in the middle of a send).
+     *
+     * @return whether the screen is rebuilt
+     */
+    private boolean recreateIfLanguageChanged() {
+        if (session.sending || layoutLocales.equals(ConfigurationCompat.getLocales(getResources().getConfiguration()))) {
+            return false;
+        }
+        recreate();
+        return true;
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         settingsOpening = false; // back on this screen: the gear opens Settings again
         // The look was changed in Settings: rebuild the screen (never in the middle of a send)
         if (!session.sending && newDesign != DisplaySettings.newDesign(this)) {
             recreate();
+            return;
+        }
+        if (recreateIfLanguageChanged()) {
             return;
         }
         showSendMode();
