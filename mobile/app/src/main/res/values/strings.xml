@@ -32,6 +32,7 @@
     <string name="no_sms_app">No SMS app found. The send stopped.</string>
     <string name="update_failed">The server did not mark the reminded vehicles. The app tries again at the next start.</string>
     <string name="no_phone_no_sms">This vehicle has no phone number, so it cannot get an SMS.</string>
+    <string name="settings_changed_reload">The server settings changed. Nothing was sent; the list loads again.</string>
     <!-- Android stopped the app during a real send: %1$d vehicles got their SMS app, of %2$d -->
     <plurals name="send_stopped">
         <item quantity="one">The last send stopped after %1$d of %2$d vehicle.</item>

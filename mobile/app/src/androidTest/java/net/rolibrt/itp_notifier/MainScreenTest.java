@@ -979,6 +979,64 @@ public class MainScreenTest {
         }
     }
 
+    /** No mark waits for any server. */
+    private static void assertNoMarkWaits() {
+        for (String key : pendingMarks().getAll().keySet()) {
+            assertFalse("no waiting mark: " + key, key.startsWith("ids"));
+        }
+    }
+
+    /**
+     * The user selected vehicles of server A, then saved a broken server address in Settings. A tap on
+     * Send sends nothing; the list loads again, fails, and the stale list of A goes.
+     */
+    private void assertAStaleListIsNeverSent(String brokenUrl) {
+        useRealSms();
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            prefs.edit().putString(SettingsActivity.KEY_API_URL, brokenUrl).commit();
+
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).check(doesNotExist());
+            eventually(() -> onView(withId(R.id.emptyText)).check(matches(isDisplayed())));
+            onView(withText("BH 12 KLM")).check(doesNotExist());
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 0))));
+
+            onView(withId(R.id.sendAllButton)).perform(click()); // one more tap: nothing to send
+            onView(withId(R.id.sheetConfirm)).check(doesNotExist());
+            SystemClock.sleep(1000);
+            intended(hasAction(Intent.ACTION_SENDTO), times(0));
+            assertEquals("no update request", 0, postCount());
+            assertNoMarkWaits();
+        }
+    }
+
+    @Test
+    public void aStaleListIsNeverSentAfterAChangeToAnUnreachableServer() {
+        assertAStaleListIsNeverSent("http://127.0.0.1:9/api");
+    }
+
+    @Test
+    public void aStaleListIsNeverSentAfterAChangeToAnUnreadableAddress() {
+        assertAStaleListIsNeverSent("not a url");
+    }
+
+    @Test
+    public void aFailedLoadForAnotherServerClearsTheListAndItsSelection() {
+        useRealSms();
+        try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            prefs.edit().putString(SettingsActivity.KEY_API_URL, "http://127.0.0.1:9/api").commit();
+
+            onView(withId(R.id.dataEntryList)).perform(swipeDown()); // the load for the new server fails
+            eventually(() -> onView(withId(R.id.emptyText)).check(matches(isDisplayed())));
+            onView(withText("BH 12 KLM")).check(doesNotExist());
+            onView(withId(R.id.titleCount)).check(matches(withText("0")));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 0))));
+        }
+    }
+
     @Test
     public void aReloadThatIsNotTheEndOfASendKeepsTheSelection() {
         useRealSms();

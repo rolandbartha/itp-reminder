@@ -29,6 +29,7 @@
     <string name="no_sms_app">Nu există o aplicație de SMS. Trimiterea s-a oprit.</string>
     <string name="update_failed">Serverul nu a marcat vehiculele reamintite. Aplicația încearcă din nou la următoarea pornire.</string>
     <string name="no_phone_no_sms">Acest vehicul nu are număr de telefon, deci nu poate primi SMS.</string>
+    <string name="settings_changed_reload">Setările serverului s-au schimbat. Nu s-a trimis nimic; lista se încarcă din nou.</string>
     <plurals name="send_stopped">
         <item quantity="one">Ultima trimitere s-a oprit după %1$d din %2$d vehicul.</item>
         <item quantity="few">Ultima trimitere s-a oprit după %1$d din %2$d vehicule.</item>

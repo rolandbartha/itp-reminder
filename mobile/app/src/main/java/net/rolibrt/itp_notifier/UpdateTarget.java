@@ -23,6 +23,21 @@ final class UpdateTarget {
         this.key = key;
     }
 
+    /** The same address, header name and key: Settings did not change in between. */
+    @Override
+    public boolean equals(Object other) {
+        if (!(other instanceof UpdateTarget)) {
+            return false;
+        }
+        UpdateTarget that = (UpdateTarget) other;
+        return url.equals(that.url) && header.equals(that.header) && key.equals(that.key);
+    }
+
+    @Override
+    public int hashCode() {
+        return (url.hashCode() * 31 + header.hashCode()) * 31 + key.hashCode();
+    }
+
     /** The server in Settings now. */
     static UpdateTarget fromSettings(SharedPreferences settings) {
         return new UpdateTarget(

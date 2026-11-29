@@ -96,7 +96,9 @@ public class MainActivity extends AppCompatActivity {
 
     private final List<DataEntry> dataEntryList = new ArrayList<>();
     private final List<DataEntry> visibleEntries = new ArrayList<>(); // dataEntryList through the filter
-    private String listServer; // the server (PendingMarks.server()) that dataEntryList comes from
+    // The server, address, header name and key of the load that produced dataEntryList; null: no list.
+    // A send from the list goes to this server, and only while Settings still names it.
+    private UpdateTarget listTarget;
     private SendSession session;      // the running send; it outlives a recreate of this screen
     private PendingMarks pendingMarks; // handed to an SMS app, not marked on the server yet
     // Every delayed step of a send; onDestroy cancels them, so none runs on a closed screen
@@ -150,6 +152,7 @@ public class MainActivity extends AppCompatActivity {
         });
         sendAllButton.setOnClickListener(v -> {
             if (session.sending) return; // the button is disabled; this also covers a click queued just before
+            if (!listMatchesSettings()) return; // Settings changed since the list loaded: no send
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
             if (selectedCount == 0) {
                 runOnUiThread(() ->
@@ -235,6 +238,37 @@ public class MainActivity extends AppCompatActivity {
         return UpdateTarget.fromSettings(getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE));
     }
 
+    /** The name of the server of the list on screen, or null without a list. */
+    private String listServer() {
+        return listTarget == null ? null : listTarget.server;
+    }
+
+    /**
+     * Whether the list on screen comes from the server in Settings now. If Settings changed since the
+     * list loaded (another address, header name or key), a send from it could remind the vehicles of
+     * one server and mark them on another, or remind them twice: then nothing is sent, a short message
+     * says why, and the list loads again.
+     */
+    private boolean listMatchesSettings() {
+        if (listTarget != null && listTarget.equals(currentTarget())) {
+            return true;
+        }
+        Toast.makeText(this, R.string.settings_changed_reload, Toast.LENGTH_LONG).show();
+        fetchData();
+        return false;
+    }
+
+    /**
+     * No list: a load for another server than the list on screen failed. The old list must not stay,
+     * with its checkmarks, as if it came from the new server; the empty or error state shows.
+     */
+    private void clearList() {
+        dataEntryList.clear();
+        listTarget = null;
+        refreshVisible();
+        showSelectionState();
+    }
+
     /**
      * The user checked or unchecked a vehicle (or "Select all" did, or a filter hid it). During a send,
      * on the list of the send's server, this takes the vehicle out of the send or puts it back. On the
@@ -248,7 +282,7 @@ public class MainActivity extends AppCompatActivity {
 
     /** Whether a send runs and the list on screen comes from its server. */
     private boolean listIsFromTheSendServer() {
-        return session.sending && session.server != null && session.server.equals(listServer);
+        return session.sending && session.server != null && session.server.equals(listServer());
     }
 
     /**
@@ -414,7 +448,8 @@ public class MainActivity extends AppCompatActivity {
         String apiUrl = prefs.getString(SettingsActivity.KEY_API_URL, SettingsActivity.VALUE_API_URL);
         String apiKey = prefs.getString(SettingsActivity.KEY_API_KEY, "");
         String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
-        String server = PendingMarks.server(apiUrl); // the server this list comes from
+        UpdateTarget target = new UpdateTarget(apiUrl, apiHeader, apiKey); // where this list comes from
+        String server = target.server;
         Request request;
         try {
             request = new Request.Builder()
@@ -424,8 +459,11 @@ public class MainActivity extends AppCompatActivity {
         } catch (IllegalArgumentException e) {
             // Invalid URL, header name or key in Settings: show it instead of crashing
             Log.e("API_ERROR", "Invalid API settings", e);
-            runOnUiThread(() -> Toast.makeText(MainActivity.this,
-                    getString(R.string.error_invalid_api_settings, e.getMessage()), Toast.LENGTH_LONG).show());
+            runOnUiThread(() -> {
+                loadFailed(server);
+                Toast.makeText(MainActivity.this,
+                        getString(R.string.error_invalid_api_settings, e.getMessage()), Toast.LENGTH_LONG).show();
+            });
             return;
         }
 
@@ -435,7 +473,7 @@ public class MainActivity extends AppCompatActivity {
                 // Runs on a background thread
                 Log.e("API_ERROR", "Exception fetching data", e);
                 runOnUiThread(() -> {
-                    showSelectionState(); // the list stays as it is, with the user's selection
+                    loadFailed(server);
                     Toast.makeText(MainActivity.this, getString(R.string.error_fetch_failed, e.getMessage()),
                             Toast.LENGTH_LONG).show();
                 });
@@ -445,7 +483,7 @@ public class MainActivity extends AppCompatActivity {
             public void onResponse(Call call, Response response) throws IOException {
                 if (!response.isSuccessful()) {
                     runOnUiThread(() -> {
-                        showSelectionState(); // the list stays as it is, with the user's selection
+                        loadFailed(server);
                         Toast.makeText(MainActivity.this, R.string.error_server, Toast.LENGTH_SHORT).show();
                     });
                     return;
@@ -482,14 +520,14 @@ public class MainActivity extends AppCompatActivity {
                         // The user's selection stays, except at the end of a send and when the list
                         // comes from another server (the same id is another vehicle there)
                         Set<Long> kept = new HashSet<>();
-                        if (keepSelection && server.equals(listServer)) {
+                        if (keepSelection && server.equals(listServer())) {
                             for (DataEntry entry : dataEntryList) {
                                 if (entry.isSelected()) kept.add(entry.getId());
                             }
                         }
                         dataEntryList.clear();
                         dataEntryList.addAll(fetched);
-                        listServer = server;
+                        listTarget = target;
                         refreshVisible();
                         // During a send the list also shows what the send will still do: its vehicles
                         // that the user did not take out (for example after a recreate). The send uses
@@ -512,6 +550,18 @@ public class MainActivity extends AppCompatActivity {
         });
     }
 
+    /**
+     * A load failed. For the server of the list on screen the list stays, with the user's selection.
+     * For another server the list goes, so a stale list can never be sent.
+     */
+    private void loadFailed(String server) {
+        if (server.equals(listServer())) {
+            showSelectionState();
+        } else {
+            clearList();
+        }
+    }
+
     @Override
     public void onRequestPermissionsResult(int requestCode,
                                            @NonNull String[] permissions,
@@ -530,12 +580,14 @@ public class MainActivity extends AppCompatActivity {
         // A second send would start a new list of IDs: the vehicles of the running send that already
         // got an SMS would not be marked on the server, and could get a second SMS later
         if (session.sending) return;
+        // The send goes to the server the list came from, and only while Settings still names it
+        if (!listMatchesSettings()) return;
         List<DataEntry> selected = new ArrayList<>();
         for (DataEntry entry : dataEntryList) {
             if (entry.isSelected() && Utils.hasPhone(entry.getPhone())) selected.add(entry);
         }
         if (selected.isEmpty()) return;
-        session.start(selected, isSmsServiceOn(), currentTarget());
+        session.start(selected, isSmsServiceOn(), listTarget);
         if (session.realRun) {
             pendingMarks.sendProgress(0, session.total); // shown at the next start if Android stops the app
         }
@@ -553,6 +605,12 @@ public class MainActivity extends AppCompatActivity {
         boolean real = session.realRun;
         UpdateTarget target = session.target;
         List<Long> handed = new ArrayList<>(session.handedIds);
+        if (target != null && target.server.equals(listServer()) && !handed.isEmpty()) {
+            // The vehicles that got their SMS leave the list of their server (also if the update
+            // fails and no reload follows), so a second tap on Send cannot remind them again
+            dataEntryList.removeIf(entry -> handed.contains(entry.getId()));
+            refreshVisible();
+        }
         session.end();
         pendingMarks.sendEnded();
         showSendMode();
