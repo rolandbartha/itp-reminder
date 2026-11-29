@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
@@ -25,6 +26,10 @@ class TemplateAssetsTest {
     private static final String LAYOUT = "layout.html";
     /** Templates that only hold fragments for pages; a controller never returns them. */
     private static final Set<String> FRAGMENT_FILES = Set.of(FRAGMENTS, LAYOUT, "entries/form.html", "users/form.html");
+    /** The names under which a page passes its parts to the layout. */
+    private static final List<String> LAYOUT_PARAMETERS = List.of("title", "content", "head", "scripts", "bare");
+    private static final String PAGE_HEAD = "<th:block th:fragment=\"page-head\">";
+    private static final String PAGE_SCRIPTS = "<th:block th:fragment=\"page-scripts\">";
     private static final Pattern ICON_CLASS = Pattern.compile("\\bbi-[a-z0-9]+(?:-[a-z0-9]+)*");
 
     /** Template name (relative to templates/) → content. */
@@ -61,6 +66,52 @@ class TemplateAssetsTest {
             assertThat(html).as(name).doesNotContain("~{fragments :: head-links}", "~{fragments :: footer}",
                     "~{fragments :: header}", "th:data-bs-theme", "bootstrap.bundle");
         });
+    }
+
+    @Test
+    void everyPagePassesAllItsParts() {
+        pages().forEach((name, html) -> {
+            // The layout drops a part that the page defines but does not pass, without an error
+            assertThat(html.contains(PAGE_HEAD)).as(name + ": page-head defined and passed")
+                    .isEqualTo(html.contains("head=~{::page-head}"));
+            assertThat(html.contains(PAGE_SCRIPTS)).as(name + ": page-scripts defined and passed")
+                    .isEqualTo(html.contains("scripts=~{::page-scripts}"));
+            // Nothing stands outside the parts: <head> holds the title and page-head, <body> holds main and page-scripts
+            assertThat(between(html, "<head>", "<title")).as(name + ": before <title>").isEmpty();
+            assertOnlyBlock(name + ": after </title>", between(html, "</title>", "</head>"), PAGE_HEAD);
+            // A page that takes its main from a form template (add/edit pages) has no <body>
+            if (html.contains("<body>")) {
+                assertThat(between(html, "<body>", "<main")).as(name + ": before <main>").isEmpty();
+                assertOnlyBlock(name + ": after </main>", between(html, "</main>", "</body>"), PAGE_SCRIPTS);
+            }
+        });
+    }
+
+    @Test
+    void thePagesAfterTheSessionEndedHaveNoHeader() {
+        assertThat(TEMPLATES.get("error/account-locked.html")).contains("bare=true");
+        assertThat(TEMPLATES.get("error/account-closed.html")).contains("bare=true");
+    }
+
+    @Test
+    void noTemplateUsesTheLayoutParameterNamesAsVariables() {
+        TEMPLATES.forEach((name, html) -> {
+            if (!name.equals(LAYOUT)) {
+                LAYOUT_PARAMETERS.forEach(parameter ->
+                        assertThat(html).as(name).doesNotContainPattern("\\$\\{" + parameter + "\\b"));
+            }
+        });
+    }
+
+    private static String between(String html, String start, String end) {
+        int from = html.indexOf(start);
+        assertThat(from).as(start).isNotNegative();
+        return html.substring(from + start.length(), html.indexOf(end, from)).strip();
+    }
+
+    private static void assertOnlyBlock(String description, String text, String blockStart) {
+        assertThat(text.isEmpty() || text.startsWith(blockStart) && text.endsWith("</th:block>"))
+                .as(description + " may only be the " + blockStart + " block:%n%s", text).isTrue();
     }
 
     @Test
