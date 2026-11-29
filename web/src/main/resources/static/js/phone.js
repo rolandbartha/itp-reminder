@@ -59,40 +59,59 @@
     }
     selectCountryIfNone(remembered() || FALLBACK_COUNTRY);
 
-    // intl-tel-input moves the field into a .iti box, so Bootstrap's ".is-invalid ~ .invalid-feedback"
-    // no longer finds the server's message after it (for example "A phone number is required!").
-    const serverMessage = (input.closest('.iti') || input).nextElementSibling;
-    if (input.classList.contains('is-invalid') && serverMessage && serverMessage.matches('.invalid-feedback')) {
-        serverMessage.classList.add('d-block');
-    }
+    // One message at a time under the field: the server's (for example "A phone number is required!")
+    // or the check below. intl-tel-input moves the field into a .iti box, so Bootstrap's
+    // ".is-invalid ~ .invalid-feedback" no longer shows the server's message: this script does.
+    const box = input.closest('.iti') || input;
+    const next = box.nextElementSibling;
+    const serverMessage = next && next.matches('.invalid-feedback') ? next : null;
+    const showServerMessage = (shown) => {
+        if (serverMessage) {
+            serverMessage.classList.toggle('d-block', shown);
+        }
+    };
+    showServerMessage(input.classList.contains('is-invalid'));
 
-    // The message under the field, in the page language (from the shared footer)
+    // The message of the check, in the page language (from the shared footer)
     const texts = document.getElementById('script-texts');
     const invalidText = (texts && texts.dataset.phoneInvalid) || 'This is not a valid phone number.';
     let feedback = null;
-    const showError = () => {
-        if (!feedback) {
-            feedback = document.createElement('div');
-            feedback.id = 'phone-check';
-            feedback.className = 'invalid-feedback d-block';
-            (input.closest('.iti') || input).after(feedback);
-        }
-        feedback.textContent = invalidText;
-        input.classList.add('is-invalid');
-        input.setAttribute('aria-invalid', 'true');
-        input.setAttribute('aria-describedby', feedback.id);
-    };
-    const clearError = () => {
-        if (feedback) {
-            feedback.remove();
-            feedback = null;
-            input.classList.remove('is-invalid');
+    const markInvalid = (invalid) => {
+        input.classList.toggle('is-invalid', invalid);
+        if (invalid) {
+            input.setAttribute('aria-invalid', 'true');
+            input.setAttribute('aria-describedby', feedback.id);
+        } else {
             input.removeAttribute('aria-invalid');
             input.removeAttribute('aria-describedby');
         }
     };
-    input.addEventListener('input', clearError);
-    input.addEventListener('countrychange', clearError);
+    const showError = () => {
+        showServerMessage(false);
+        if (!feedback) {
+            feedback = document.createElement('div');
+            feedback.id = 'phone-check';
+            feedback.className = 'invalid-feedback d-block';
+            box.after(feedback);
+        }
+        feedback.textContent = invalidText;
+        markInvalid(true);
+    };
+    const hideError = () => {
+        if (feedback) {
+            feedback.remove();
+            feedback = null;
+            markInvalid(false);
+        }
+    };
+    // Typing answers both messages. Another country changes only the result of the check (the lookup
+    // can change the country while the server's "required" message must stay).
+    input.addEventListener('input', () => {
+        hideError();
+        showServerMessage(false);
+        markInvalid(false);
+    });
+    input.addEventListener('countrychange', hideError);
 
     input.form.addEventListener('submit', (event) => {
         // A code the list does not know ("+999") clears the country; a national number is then Romanian
