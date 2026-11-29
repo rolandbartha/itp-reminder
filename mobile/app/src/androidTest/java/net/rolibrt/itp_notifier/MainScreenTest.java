@@ -783,6 +783,30 @@ public class MainScreenTest {
     }
 
     @Test
+    public void aVehicleWhosePhoneNumberChangesDuringASendGetsNoSmsToTheOldNumber() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles(); // BH 12 KLM got its SMS; BH 99 TUR (+40741909330) waits
+
+            // On the server the phone number of BH 99 TUR changes; the list loads again
+            entriesBody = json(entry(1, "BH 07 RTX", "+40723555019", 0, null),
+                    entry(2, "BH 12 KLM", "+40 744 123 456", 4, "Dacia Logan, blue."),
+                    entry(3, "BH 99 TUR", "+40741000999", 9, null));
+            onView(withId(R.id.swipeRefreshLayout)).perform(swipeDown());
+            eventually(() -> onView(withText("+40741000999")).check(matches(isDisplayed())));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(not(isChecked())));
+
+            goOnWithTheSend(scenario);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("only the vehicle that got its SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no SMS to the old or the new number
+        }
+    }
+
+    @Test
     public void aServerChangeDuringASendKeepsTheSendsOwnVehiclesAndServer() throws IOException {
         useRealSms();
         MainActivity.returnDelayMillis = 60_000;

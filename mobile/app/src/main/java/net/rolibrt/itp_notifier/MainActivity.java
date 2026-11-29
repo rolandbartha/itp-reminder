@@ -345,9 +345,10 @@ public class MainActivity extends AppCompatActivity {
 
     /**
      * During a send, on the list of its server: the vehicles of the send that the list does not show
-     * (hidden by the filter, or no longer in the list) get no SMS. Runs when the filter changes and
-     * when the list of the send's server loads (the filter may have changed while the screen showed
-     * no list or the list of another server, for example after a recreate).
+     * (hidden by the filter, or no longer in the list), and the vehicles whose phone number is gone or
+     * changed there, get no SMS. Runs when the filter changes and when the list of the send's server
+     * loads (the filter may have changed while the screen showed no list or the list of another
+     * server, for example after a recreate).
      */
     private void takeOutHiddenVehicles() {
         if (!listIsFromTheSendServer()) {
@@ -358,6 +359,7 @@ public class MainActivity extends AppCompatActivity {
             visible.add(entry.getId());
         }
         session.takeOutAllBut(visible);
+        session.takeOutChangedPhones(dataEntryList);
     }
 
     /** Rebuilds the list on screen from dataEntryList and the filter, with the counts of the new design. */
@@ -557,10 +559,13 @@ public class MainActivity extends AppCompatActivity {
                         // During a send the list also shows what the send will still do: its vehicles
                         // that the user did not take out (for example after a recreate). The send uses
                         // its own copies; the list of another server shows none of them.
-                        boolean sendServer = listIsFromTheSendServer();
+                        // For the vehicles of the send only the send decides (one it took out, for
+                        // example after a change of phone number, shows unchecked).
+                        Set<Long> queued = listIsFromTheSendServer() ? session.queuedIds() : new HashSet<>();
                         for (DataEntry entry : visibleEntries) {
-                            entry.setSelected(Utils.hasPhone(entry.getPhone()) && (kept.contains(entry.getId())
-                                    || sendServer && session.willSend(entry.getId())));
+                            Long id = entry.getId();
+                            boolean selected = queued.contains(id) ? session.willSend(id) : kept.contains(id);
+                            entry.setSelected(Utils.hasPhone(entry.getPhone()) && selected);
                         }
                         adapter.notifyDataSetChanged();
                         showSelectionState();

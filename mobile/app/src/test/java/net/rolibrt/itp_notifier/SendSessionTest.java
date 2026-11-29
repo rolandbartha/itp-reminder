@@ -89,6 +89,26 @@ public class SendSessionTest {
     }
 
     @Test
+    public void aVehicleWhosePhoneNumberIsGoneOrChangedIsTakenOut() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4), vehicle(5)), true, SERVER_A);
+
+        DataEntry sameNumberOtherWriting = vehicle(2);
+        sameNumberOtherWriting.setPhone("+40 723 555 019");
+        DataEntry noNumber = vehicle(3);
+        noNumber.setPhone("");
+        DataEntry otherNumber = vehicle(4);
+        otherNumber.setPhone("+40700000444");
+        session.takeOutChangedPhones(Arrays.asList(sameNumberOtherWriting, noNumber, otherNumber)); // 5: not listed
+
+        assertTrue("the same number in another writing", session.willSend(2));
+        assertFalse("no number any more", session.willSend(3));
+        assertFalse("another number", session.willSend(4));
+        assertTrue("not in this list: only takeOutAllBut decides", session.willSend(5));
+        assertEquals("the copy keeps its number", "+40723555019", session.next().getPhone());
+    }
+
+    @Test
     public void aNewSendForgetsTheVehiclesTakenOutOfTheLastOne() {
         SendSession session = new SendSession();
         session.start(Arrays.asList(vehicle(3)), true, SERVER_A);

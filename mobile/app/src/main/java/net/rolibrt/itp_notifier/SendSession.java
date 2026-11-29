@@ -104,6 +104,24 @@ public class SendSession extends ViewModel {
         }
     }
 
+    /**
+     * The list of the send's server loaded again: a vehicle of the send whose phone number is gone or
+     * changed there is taken out. The send would otherwise use the old number of its copy.
+     */
+    void takeOutChangedPhones(List<DataEntry> listed) {
+        if (!sending) {
+            return;
+        }
+        for (DataEntry copy : queue) {
+            for (DataEntry entry : listed) {
+                if (entry.getId().equals(copy.getId()) && (!Utils.hasPhone(entry.getPhone())
+                        || !Utils.dialNumber(entry.getPhone()).equals(Utils.dialNumber(copy.getPhone())))) {
+                    takenOut.add(copy.getId());
+                }
+            }
+        }
+    }
+
     /** Whether the send will still handle this vehicle: the list of its server shows it as checked. */
     boolean willSend(long id) {
         return sending && queuedIds().contains(id) && !takenOut.contains(id);
