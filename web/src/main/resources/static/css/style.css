@@ -40,6 +40,13 @@ header, footer {
 .date-field > .form-control {
     padding-right: 2.5rem;
 }
+/* The calendar button sits where Bootstrap draws the error icon */
+.date-field > .form-control.is-invalid {
+    background-image: none;
+}
+.date-picker:focus {
+    outline: 0;
+}
 .date-field-toggle {
     position: absolute;
     top: 0;
@@ -58,7 +65,7 @@ header, footer {
     position: absolute;
     top: calc(100% + 0.25rem);
     left: 0;
-    z-index: 1060;
+    z-index: 1000; /* the layer of Bootstrap's dropdowns */
     width: 18rem;
     max-width: calc(100vw - 2rem);
     padding: 0.75rem;
@@ -133,7 +140,7 @@ header, footer {
     font-weight: 700;
     box-shadow: inset 0 0 0 1px var(--bs-primary);
 }
-.date-picker-day[aria-pressed="true"] {
+.date-picker-day.is-selected {
     background: var(--bs-primary);
     color: #fff;
 }

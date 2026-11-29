@@ -27,7 +27,13 @@
 
     const pad = (number) => String(number).padStart(2, '0');
     const iso = (date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+    // A year outside this range is a typing error (20266, 0999); the server accepts four-digit years only
+    const FIRST_YEAR = 1900;
+    const LAST_YEAR = 2100;
     const dateOf = (year, month, day) => {
+        if (year < FIRST_YEAR || year > LAST_YEAR) {
+            return null;
+        }
         const date = new Date(year, month - 1, day);
         return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day ? date : null;
     };
@@ -49,9 +55,23 @@
     const sameDay = (a, b) => a && b && a.getTime() === b.getTime();
     const capitalize = (words) => words.charAt(0).toLocaleUpperCase(locale) + words.slice(1);
 
-    /** A typed date: three numbers in the order of the language, or the year first (2026-11-29). */
+    /**
+     * A typed date: three numbers in the order of the language, or the year first (2026-11-29). Six or
+     * eight digits without separators (29112026, 291126) work too: a phone keypad may have no separator.
+     */
     const parse = (typed) => {
-        const groups = typed.match(/\d+/g) || [];
+        let groups = typed.match(/\d+/g) || [];
+        if (groups.length === 1 && (groups[0].length === 6 || groups[0].length === 8)) {
+            const digits = groups[0];
+            const yearLength = digits.length - 4;
+            let at = 0;
+            groups = order.map((type) => {
+                const length = type === 'year' ? yearLength : 2;
+                const group = digits.slice(at, at + length);
+                at += length;
+                return group;
+            });
+        }
         if (groups.length !== 3) {
             return null;
         }
@@ -60,9 +80,12 @@
         types.forEach((type, index) => { parts[type] = groups[index]; });
         // A two-digit year (29.11.26) is in this century
         const year = parts.year.length <= 2 ? 2000 + Number(parts.year) : Number(parts.year);
-        return parts.year.length === 3 ? null : dateOf(year, Number(parts.month), Number(parts.day));
+        return parts.year.length === 2 || parts.year.length === 4
+            ? dateOf(year, Number(parts.month), Number(parts.day)) : null;
     };
 
+    // The space between a calendar that does not fit and the edge of a narrow window, in px
+    const EDGE = 8;
     // The week starts on Monday, as in Romania and Hungary; 30 Nov 2026 is a Monday
     const weekdays = Array.from({ length: 7 }, (_, index) => new Date(2026, 10, 30 + index));
     const example = numeric.format(new Date(2026, 10, 29));
@@ -93,7 +116,6 @@
         const input = element('input', field.className);
         input.type = 'text';
         input.id = `${name}-text`;
-        input.inputMode = 'numeric';
         input.autocomplete = 'off';
         input.placeholder = field.getAttribute('placeholder') || example;
         input.required = field.required;
@@ -107,21 +129,30 @@
             input.setAttribute('aria-label', field.getAttribute('placeholder'));
         }
 
-        const toggle = iconButton('date-field-toggle', 'bi-calendar3', text('dateChoose', 'Choose a date'));
+        // "Choose a date: From date", so two calendar buttons on one page have different names
+        const fieldName = labels.length ? labels[0].textContent.trim() : field.getAttribute('placeholder');
+        const chooseText = text('dateChoose', 'Choose a date');
+        const toggle = iconButton('date-field-toggle', 'bi-calendar3', fieldName ? `${chooseText}: ${fieldName}` : chooseText);
         toggle.setAttribute('aria-haspopup', 'dialog');
         toggle.setAttribute('aria-expanded', 'false');
+        toggle.setAttribute('aria-controls', `${name}-calendar`);
 
-        const popup = element('div', 'date-picker', text('dateChoose', 'Choose a date'));
+        const popup = element('div', 'date-picker', chooseText);
+        popup.id = `${name}-calendar`;
         popup.setAttribute('role', 'dialog');
+        // Focusable, so a click on its title or padding keeps the focus inside and does not close it
+        popup.tabIndex = -1;
         popup.hidden = true;
         const head = element('div', 'date-picker-head');
         const previous = iconButton('date-picker-nav', 'bi-chevron-left', text('datePrevious', 'Previous month'));
         const next = iconButton('date-picker-nav', 'bi-chevron-right', text('dateNext', 'Next month'));
         const title = element('div', 'date-picker-title');
+        title.id = `${name}-calendar-title`;
         title.setAttribute('aria-live', 'polite');
         head.append(previous, title, next);
         const grid = element('table', 'date-picker-grid');
         grid.setAttribute('role', 'grid');
+        grid.setAttribute('aria-labelledby', title.id);
         const headRow = grid.createTHead().insertRow();
         weekdays.forEach((day) => {
             const cell = element('th');
@@ -161,9 +192,12 @@
 
         let shown; // the first day of the month in view
         let focused; // the day that the arrow keys move
+        let changedSinceFinal = false; // a new value that no "change" event announced yet
 
         const show = (date) => { input.value = date ? numeric.format(date) : ''; };
-        const setValue = (date) => {
+        // "input" on every new value, as the browser's field; "change" only for a final choice (a day in the
+        // calendar, or leaving the field), so a form that submits on change does not submit while typing
+        const setValue = (date, final) => {
             const value = date ? iso(date) : '';
             input.setCustomValidity('');
             input.classList.remove('is-invalid');
@@ -172,8 +206,16 @@
             }
             if (field.value !== value) {
                 field.value = value;
-                // The same events as the browser's field, for the scripts that listen to it
                 field.dispatchEvent(new Event('input', { bubbles: true }));
+                changedSinceFinal = true;
+            }
+            if (final) {
+                announceChange();
+            }
+        };
+        const announceChange = () => {
+            if (changedSinceFinal) {
+                changedSinceFinal = false;
                 field.dispatchEvent(new Event('change', { bubbles: true }));
             }
         };
@@ -198,8 +240,11 @@
                     if (sameDay(day, now)) {
                         button.setAttribute('aria-current', 'date');
                     }
-                    button.setAttribute('aria-pressed', String(sameDay(day, selected)));
-                    row.insertCell().append(button);
+                    button.classList.toggle('is-selected', sameDay(day, selected));
+                    const cell = row.insertCell();
+                    cell.setAttribute('role', 'gridcell');
+                    cell.setAttribute('aria-selected', String(sameDay(day, selected)));
+                    cell.append(button);
                     day = addDays(day, 1);
                 }
             }
@@ -225,9 +270,15 @@
             render();
             popup.hidden = false;
             popup.classList.remove('date-picker-end');
-            // Near the right edge of the window the calendar opens towards the left
+            popup.style.left = '';
+            // Near the right edge of the window the calendar opens towards the left; on a very narrow
+            // screen it starts a little from the left edge of the window
             if (popup.getBoundingClientRect().right > document.documentElement.clientWidth) {
                 popup.classList.add('date-picker-end');
+                if (popup.getBoundingClientRect().left < 0) {
+                    popup.classList.remove('date-picker-end');
+                    popup.style.left = `${EDGE - wrapper.getBoundingClientRect().left}px`;
+                }
             }
             toggle.setAttribute('aria-expanded', 'true');
             document.addEventListener('pointerdown', outside, true);
@@ -245,15 +296,20 @@
             }
         }
         function choose(date) {
-            setValue(date);
+            setValue(date, true);
             show(date);
             close(true);
         }
 
         show(fromIso(field.value));
+        // A mouse press on the calendar or its button keeps the focus where it is. Safari and Firefox on
+        // macOS do not focus a clicked button, so without this the calendar would close before the click.
+        [popup, toggle].forEach((target) => target.addEventListener('mousedown', (event) => event.preventDefault()));
         toggle.addEventListener('click', () => (popup.hidden ? open() : close(true)));
-        previous.addEventListener('click', () => { shown = addMonths(shown, -1); focused = addMonths(focused, -1); render(); });
-        next.addEventListener('click', () => { shown = addMonths(shown, 1); focused = addMonths(focused, 1); render(); });
+        // A month step draws the days again; the focus moves to the same day in the new month
+        const stepMonth = (months) => focusDay(addMonths(focused, months));
+        previous.addEventListener('click', () => stepMonth(-1));
+        next.addEventListener('click', () => stepMonth(1));
         todayButton.addEventListener('click', () => choose(today()));
         days.addEventListener('click', (event) => {
             const button = event.target.closest('.date-picker-day');
@@ -280,8 +336,8 @@
                 focusDay(target);
             }
         });
-        popup.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') {
+        wrapper.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape' && !popup.hidden) {
                 event.preventDefault();
                 close(true);
             }
@@ -314,14 +370,15 @@
                 input.setCustomValidity(invalidText);
                 return;
             }
-            setValue(date);
+            setValue(date, false);
         });
-        // On leaving, a complete date is written in the page's format (1.12.26 → 01.12.2026)
+        // On leaving, a complete date is written in the page's format (1.12.26 → 01.12.2026) and announced
         input.addEventListener('change', () => {
             const date = fromIso(field.value);
             if (date) {
                 show(date);
             }
+            announceChange();
         });
     });
 })();

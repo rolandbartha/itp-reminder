@@ -932,7 +932,7 @@
     box-shadow: inset 0 0 0 var(--c-line-width) var(--c-accent);
 }
 
-.ui-clarity .date-picker-day[aria-pressed="true"] {
+.ui-clarity .date-picker-day.is-selected {
     background: var(--c-accent);
     color: var(--c-accent-text);
 }

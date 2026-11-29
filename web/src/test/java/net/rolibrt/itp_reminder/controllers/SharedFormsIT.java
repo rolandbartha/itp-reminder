@@ -76,7 +76,8 @@ class SharedFormsIT extends IntegrationTest {
                 .contains(VEHICLE_ASSETS)
                 .containsPattern("id=\"reminded\"[^>]*checked")
                 .doesNotContainPattern("id=\"tag\"[^>]*placeholder")
-                .doesNotContainPattern("id=\"date\"[^>]*required");
+                // The server keeps the stored date when none is sent, so an empty date cannot mean "clear"
+                .containsPattern("id=\"date\"[^>]*required");
     }
 
     @ParameterizedTest
