@@ -21,10 +21,12 @@ import android.widget.Toast;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.lifecycle.Lifecycle;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -58,6 +60,13 @@ public class MainActivity extends AppCompatActivity {
 
     private static final int SHEET_MAX_ROWS = 5;
 
+    /** The wait between the return from the SMS app and the next vehicle, to not race with the resume. */
+    static final long RETURN_DELAY_MILLIS = 500;
+    /** Device tests make it longer, to leave the screen before the next SMS app opens. */
+    @VisibleForTesting
+    static long returnDelayMillis = RETURN_DELAY_MILLIS;
+    private static final long TEST_SEND_DELAY_MILLIS = 1000;
+
     private final OkHttpClient client = new OkHttpClient();
     private RecyclerView.Adapter<?> adapter;
     private Button selectAllButton;
@@ -77,8 +86,15 @@ public class MainActivity extends AppCompatActivity {
     private JSONArray jsonArray = new JSONArray();
     private boolean sendingSms = false;
     private boolean realRun;        // mode when the send started; a change in Settings applies to the next send
-    private boolean openedSmsApp;   // the SMS app was started for the current entry
-    private boolean leftForSmsApp;  // this screen was paused after that, so the next resume is the return
+    private final RealSendSteps steps = new RealSendSteps(); // when a real send goes on with the next vehicle
+    // Every delayed step of a send; onDestroy cancels them, so none runs on a closed screen
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Runnable realSendStep = () -> {
+        if (steps.stepDue(getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED))) {
+            sendNextSms();
+        }
+    };
+    private final Runnable testSendStep = this::sendNextSms;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -401,8 +417,7 @@ public class MainActivity extends AppCompatActivity {
         if (entryQueue.isEmpty()) return;
         jsonArray = new JSONArray();
         realRun = isSmsServiceOn();
-        openedSmsApp = false;
-        leftForSmsApp = false;
+        steps.reset();
         sendingSms = true;
         showSendMode();
         sendNextSms();
@@ -411,6 +426,7 @@ public class MainActivity extends AppCompatActivity {
     private void sendNextSms() {
         if (entryQueue.isEmpty()) {
             sendingSms = false;
+            steps.reset();
             showSendMode();
             if (jsonArray.length() == 0) {
                 // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
@@ -484,7 +500,7 @@ public class MainActivity extends AppCompatActivity {
             intent.setData(Uri.parse("smsto:" + entry.getPhone()));
             intent.putExtra("sms_body", message);
 
-            openedSmsApp = true;
+            steps.smsAppOpened();
             startActivity(intent);
             entry.setReminded(true);
             jsonArray.put(entry.getId());
@@ -495,7 +511,7 @@ public class MainActivity extends AppCompatActivity {
             Log.d("MockSMS", "Would send SMS to: " + entry.getPhone());
             Toast.makeText(this, getString(R.string.test_mode_not_sent_to, entry.getPhone()), Toast.LENGTH_SHORT).show();
 
-            new Handler(Looper.getMainLooper()).postDelayed(this::sendNextSms, 1000);
+            handler.postDelayed(testSendStep, TEST_SEND_DELAY_MILLIS);
         }
     }
 
@@ -532,22 +548,29 @@ public class MainActivity extends AppCompatActivity {
         }
         showSendMode();
 
-        // Back from the SMS app during a real send: go on with the next entry. Only then: a test send
-        // drives itself, and other resumes (for example after the permission dialog) must not start
-        // a second send loop.
-        if (sendingSms && realRun && leftForSmsApp) {
-            openedSmsApp = false;
-            leftForSmsApp = false;
-            // Add a slight delay to avoid racing with resume
-            new Handler(Looper.getMainLooper()).postDelayed(this::sendNextSms, 500);
+        // Back from the SMS app during a real send (or back on the screen after it was left during the
+        // delay): go on with the next entry after a short delay. Only then: a test send drives itself,
+        // and other resumes (for example after the permission dialog) must not start a second send loop.
+        if (sendingSms && realRun && steps.resumed()) {
+            handler.postDelayed(realSendStep, returnDelayMillis);
         }
     }
 
     @Override
     protected void onPause() {
         super.onPause();
-        if (openedSmsApp) {
-            leftForSmsApp = true;
+        // After the SMS app opened, the next resume is the return from it. A step that still waits for
+        // its delay is cancelled: the next SMS app never opens from a hidden screen (it would not pause
+        // this screen again, and the send would stall). The next resume schedules the step again.
+        if (steps.paused()) {
+            handler.removeCallbacks(realSendStep);
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        // The steps of a send belong to this screen; after a recreate they must not run (or show toasts)
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 }

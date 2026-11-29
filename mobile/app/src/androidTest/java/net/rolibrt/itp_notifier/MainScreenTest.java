@@ -121,6 +121,7 @@ public class MainScreenTest {
 
     @After
     public void stopTheFakeServer() throws IOException {
+        MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
         Intents.release();
         server.shutdown();
         prefs.edit().clear().commit();
@@ -379,6 +380,44 @@ public class MainScreenTest {
             RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 2);
             assertNotNull("update request after the returns", update);
             assertEquals("both vehicles of the one send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
+            SystemClock.sleep(1000);
+            assertEquals("exactly one update request", 1, postCount());
+            intended(hasAction(Intent.ACTION_SENDTO), times(2));
+            eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
+                    assertTrue("send button enabled again", view.isEnabled())));
+        }
+    }
+
+    @Test
+    public void leavingTheScreenRightAfterTheReturnFromTheSmsAppDoesNotStallTheSend() {
+        useRealSms();
+        // A longer wait before the next SMS app, so the test surely leaves the screen during it
+        long delay = 3000;
+        MainActivity.returnDelayMillis = delay;
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+
+            // Back from the first SMS app, then Home before the next SMS app opens
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            scenario.moveToState(Lifecycle.State.CREATED);
+            SystemClock.sleep(delay + 1000);
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no SMS app from the hidden screen
+            assertEquals("no update request yet", 0, postCount());
+
+            // Back on the screen: the send goes on with the second vehicle
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            eventually(() -> intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40741909330")))));
+
+            MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request after the last vehicle", update);
+            assertEquals("both vehicles of the send", "{\"ids\":[2,3]}", update.getBody().readUtf8());
             SystemClock.sleep(1000);
             assertEquals("exactly one update request", 1, postCount());
             intended(hasAction(Intent.ACTION_SENDTO), times(2));
