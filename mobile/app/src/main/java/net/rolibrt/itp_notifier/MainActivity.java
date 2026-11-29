@@ -6,7 +6,6 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
@@ -344,7 +343,8 @@ public class MainActivity extends AppCompatActivity {
     private void showSendMode() {
         boolean real = isSmsServiceOn();
         sendAllButton.setText(real ? "Send SMS" : "Test send");
-        sendAllButton.setBackgroundTintList(ColorStateList.valueOf(Color.parseColor(real ? "#4CAF50" : "#FF9800")));
+        sendAllButton.setBackgroundTintList(ColorStateList.valueOf(
+                ContextCompat.getColor(this, real ? R.color.classic_send : R.color.classic_test_send)));
     }
 
     @Override
