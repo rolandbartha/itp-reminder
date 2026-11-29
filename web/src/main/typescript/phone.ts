@@ -1,7 +1,7 @@
 // The phone field of the vehicle form: a country list (intl-tel-input), a check of the number before
 // the form is sent, and the number in international format for the server (+40744123456).
 (function () {
-    const input = document.querySelector('#phone');
+    const input = document.querySelector<HTMLInputElement>('#phone');
     if (!input || !window.intlTelInput) {
         return;
     }
@@ -32,7 +32,7 @@
     const box = input.closest('.iti') || input;
     const next = box.nextElementSibling;
     const serverMessage = next && next.matches('.invalid-feedback') ? next : null;
-    const showServerMessage = (shown) => {
+    const showServerMessage = (shown: boolean) => {
         if (serverMessage) {
             serverMessage.classList.toggle('d-block', shown);
         }
@@ -42,12 +42,13 @@
     // The message of the check, in the page language (from the shared footer)
     const texts = document.getElementById('script-texts');
     const invalidText = (texts && texts.dataset.phoneInvalid) || 'This is not a valid phone number.';
-    let feedback = null;
-    const markInvalid = (invalid) => {
+    let feedback: HTMLDivElement | null = null;
+    const markInvalid = (invalid: boolean) => {
         input.classList.toggle('is-invalid', invalid);
         if (invalid) {
+            // Only showError() marks the field invalid, after it made the feedback element
             input.setAttribute('aria-invalid', 'true');
-            input.setAttribute('aria-describedby', feedback.id);
+            input.setAttribute('aria-describedby', feedback!.id);
         } else {
             input.removeAttribute('aria-invalid');
             input.removeAttribute('aria-describedby');
@@ -80,7 +81,8 @@
     });
     input.addEventListener('countrychange', hideError);
 
-    input.form.addEventListener('submit', (event) => {
+    // The field is in the vehicle form
+    input.form!.addEventListener('submit', (event) => {
         selectRomaniaIfNone();
         // isValidNumber() needs utils.js from the CDN; without it the server gets the typed value
         if (input.value.trim() && window.intlTelInputUtils && !iti.isValidNumber()) {
