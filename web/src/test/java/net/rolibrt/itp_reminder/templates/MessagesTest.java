@@ -23,8 +23,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 /** The texts in English, Romanian and Hungarian, and the text keys the templates use. */
 class MessagesTest {
 
-    /** A fixed key: #{display.title} */
-    private static final Pattern KEY = Pattern.compile("#\\{([A-Za-z0-9_.]+)}");
+    /** A fixed key, with or without arguments: #{display.title}, #{expiry.daysLeft(${n})}, #messages.msg('format.date') */
+    private static final Pattern KEY = Pattern.compile("#\\{([A-Za-z0-9_.-]+)[(}]|#messages\\.msg\\('([A-Za-z0-9_.-]+)'\\)");
     /** The fixed start of a key with a variable end: #{display.theme.__${option}__} */
     private static final Pattern KEY_PREFIX = Pattern.compile("#\\{([A-Za-z0-9_.]+)__\\$\\{");
 
@@ -76,9 +76,15 @@ class MessagesTest {
                 assertThat(texts).as("keys starting with " + prefix).anyMatch(key -> key.startsWith(prefix)));
     }
 
+    /** Adds the first group that matched (the patterns have one key group per alternative). */
     private static void collect(Matcher matcher, Set<String> into) {
         while (matcher.find()) {
-            into.add(matcher.group(1));
+            for (int group = 1; group <= matcher.groupCount(); group++) {
+                if (matcher.group(group) != null) {
+                    into.add(matcher.group(group));
+                    break;
+                }
+            }
         }
     }
 }

@@ -18,6 +18,7 @@
             <p class="text-muted">Modify all application settings below.</p>
         </div>
 
+        <div class="table-responsive">
         <table class="table table-bordered table-hover align-middle">
             <thead class="table-dark">
             <tr>
@@ -27,9 +28,15 @@
             </thead>
             <tbody>
             <tr th:each="setting : ${settings}">
-                <td th:text="${setting.key}" class="fw-semibold"></td>
+                <!--/* The new design shows a name and a help text; an unknown key shows the key. */-->
+                <td th:if="${display.clarity()}" class="fw-semibold"
+                    th:with="label=${#messages.msgOrNull('setting.' + setting.key + '.label')}">
+                    <label th:for="'setting-' + ${setting.key}" th:text="${label} ?: ${setting.key}">Key</label>
+                    <div class="form-text fw-normal" th:text="${#messages.msgOrNull('setting.' + setting.key + '.help')}"></div>
+                </td>
+                <td th:unless="${display.clarity()}" th:text="${setting.key}" class="fw-semibold"></td>
                 <td>
-                    <input type="text"
+                    <input type="text" th:id="'setting-' + ${setting.key}"
                            th:name="${setting.key}"
                            th:value="${setting.value}"
                            class="form-control"/>
@@ -37,6 +44,7 @@
             </tr>
             </tbody>
         </table>
+        </div>
 
         <button type="submit" class="btn btn-primary">Save All</button>
 

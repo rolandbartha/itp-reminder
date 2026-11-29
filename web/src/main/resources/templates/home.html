@@ -12,12 +12,103 @@
 <div th:replace="~{fragments :: header}"></div>
 
 <main>
-    <div class="container">
+    <div th:if="${display.clarity()}" class="container">
+        <div class="d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
+            <div>
+                <h1 class="page-title mb-1" th:text="#{home.title}">Needs a reminder</h1>
+                <p class="text-body-secondary mb-0"
+                   th:text="#{home.subtitle(${#temporals.format(#temporals.createToday(), #messages.msg('format.longDate'))}, ${reminderDays})}">
+                    Saturday, 28 November 2026 · reminder window: 10 days</p>
+            </div>
+            <a class="btn btn-primary" th:href="@{/entries/add}">
+                <i class="bi bi-plus-lg" aria-hidden="true"></i> <span th:text="#{home.addVehicle}">Add vehicle</span>
+            </a>
+        </div>
+
+        <div class="kpi-grid mb-4">
+            <div class="kpi kpi-accent">
+                <span class="kpi-label" th:text="#{kpi.toRemind}">To remind</span>
+                <span class="kpi-value" th:text="${#lists.size(entries)}">4</span>
+                <span class="kpi-hint" th:text="#{kpi.toRemind.hint}">Not reminded, inside the window</span>
+            </div>
+            <div class="kpi kpi-warn">
+                <span class="kpi-label" th:text="#{kpi.thisWeek}">Expire this week</span>
+                <span class="kpi-value" th:text="${counts.expiringThisWeek}">3</span>
+                <span class="kpi-hint" th:text="#{kpi.thisWeek.hint}">Today and the next 7 days</span>
+            </div>
+            <div class="kpi kpi-danger">
+                <span class="kpi-label" th:text="#{kpi.expired}">Expired</span>
+                <span class="kpi-value" th:text="${counts.expired}">2</span>
+                <span class="kpi-hint" th:text="#{kpi.expired.hint}">Not inspected again</span>
+            </div>
+            <div class="kpi">
+                <span class="kpi-label" th:text="#{kpi.all}">All vehicles</span>
+                <span class="kpi-value" th:text="${counts.total}">8</span>
+                <span class="kpi-hint" th:text="#{kpi.all.hint}">In the database</span>
+            </div>
+        </div>
+
+        <section class="clarity-panel">
+            <div class="clarity-panel-head">
+                <h2 class="h6 fw-semibold mb-0">
+                    <span th:text="#{kpi.toRemind}">To remind</span>
+                    <span class="text-body-secondary fw-medium" th:text="'· ' + ${#lists.size(entries)}">· 4</span>
+                </h2>
+                <span class="small text-body-secondary" th:text="#{home.sorted}">Sorted by days left</span>
+            </div>
+            <div class="table-responsive">
+                <table class="table align-middle">
+                    <thead>
+                    <tr>
+                        <th scope="col" th:text="#{column.plate}">Plate</th>
+                        <th scope="col" th:text="#{column.phone}">Phone</th>
+                        <th scope="col" th:text="#{column.expires}">Expires</th>
+                        <th scope="col" th:text="#{column.daysLeft}">Days left</th>
+                        <th scope="col" class="d-none d-md-table-cell" th:text="#{column.addedBy}">Added by</th>
+                        <th scope="col" class="text-end" th:text="#{column.actions}">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(entries)}">
+                        <td colspan="6" class="text-center text-body-secondary py-4" th:text="#{home.empty}">
+                            No vehicle needs a reminder now.</td>
+                    </tr>
+                    <tr th:each="entry : ${entries}">
+                        <td>
+                            <span class="d-inline-flex align-items-center gap-2">
+                                <span class="plate" th:text="${entry.tag}">BH 12 KLM</span>
+                                <button th:replace="~{fragments :: details-button(${entry})}"></button>
+                            </span>
+                        </td>
+                        <td class="text-body-secondary text-nowrap" th:text="${entry.phone}">+40744123456</td>
+                        <td class="text-nowrap" th:text="${#temporals.format(entry.expiry, #messages.msg('format.date'))}">2 Dec 2026</td>
+                        <td><span th:replace="~{fragments :: days-left(${entry})}"></span></td>
+                        <td class="d-none d-md-table-cell text-body-secondary" th:text="${entry.creator}">admin</td>
+                        <td class="text-end text-nowrap">
+                            <a th:href="@{'/entries/edit/' + ${entry.id}}" class="btn btn-sm btn-outline-secondary">
+                                <i class="bi bi-pencil-square" aria-hidden="true"></i> <span th:text="#{action.edit}">Edit</span>
+                            </a>
+                            <form th:action="@{'/entries/delete/' + ${entry.id}}" method="post" class="d-inline"
+                                  th:data-confirm="#{confirm.deleteVehicle}">
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-trash" aria-hidden="true"></i> <span th:text="#{action.delete}">Delete</span>
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div th:unless="${display.clarity()}" class="container">
         <div class="mb-4">
             <h2 class="h4">Expiring Entries</h2>
             <p class="text-muted">Displays all expiring entries that need reminder below.</p>
         </div>
 
+        <div class="table-responsive">
         <table class="table table-striped table-hover table-bordered align-middle">
             <thead class="table-dark">
             <tr>
@@ -77,6 +168,7 @@
             </tr>
             </tbody>
         </table>
+        </div>
     </div>
 </main>
 

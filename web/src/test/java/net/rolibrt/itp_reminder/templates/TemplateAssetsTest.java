@@ -82,6 +82,22 @@ class TemplateAssetsTest {
     }
 
     @Test
+    void theClarityStylesComeAfterTheSiteStyles() {
+        String fragments = TEMPLATES.get(FRAGMENTS);
+
+        assertThat(fragments.indexOf("@{/css/clarity.css}")).isGreaterThan(fragments.indexOf("@{/css/style.css}"));
+    }
+
+    @Test
+    void everyTableHasABoxThatScrollsOnNarrowScreens() {
+        TEMPLATES.forEach((name, html) -> {
+            int tables = html.split("<table", -1).length - 1;
+            int boxes = html.split("class=\"table-responsive", -1).length - 1;
+            assertThat(boxes).as(name).isGreaterThanOrEqualTo(tables);
+        });
+    }
+
+    @Test
     void noTemplateHasAPlaceholderIntegrityAttribute() {
         TEMPLATES.forEach((name, html) -> assertThat(html).as(name).doesNotContain("integrity=\"...\""));
     }

@@ -3,6 +3,7 @@ package net.rolibrt.itp_reminder.services;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.dtos.DataEntryListDto;
 import net.rolibrt.itp_reminder.dtos.DataEntrySearchDto;
+import net.rolibrt.itp_reminder.dtos.VehicleCounts;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,10 +48,23 @@ public class DataEntryService {
         return dataEntryRepository.findAll(DataEntrySearchDto.filter(search), pageable);
     }
 
+    public VehicleCounts getVehicleCounts() {
+        return dataEntryRepository.countVehicles(LocalDate.now());
+    }
+
+    /**
+     * The reminder window in days as Home and the phone API use it: the reminder_days setting plus
+     * one. A vehicle is "due" (and its days-left pill is amber) when it expires at most this many days
+     * from today. The pages use the same value, so Home and the vehicle list always agree.
+     */
+    public int getReminderWindow() {
+        return getReminderDays() + 1;
+    }
+
     public List<DataEntryListDto> getDueEntries() {
-        int reminderDays = getReminderDays() + 1;
-        return dataEntryRepository.findDue(reminderDays).stream()
-                .map(entry -> new DataEntryListDto(entry, reminderDays))
+        int reminderWindow = getReminderWindow();
+        return dataEntryRepository.findDue(reminderWindow).stream()
+                .map(entry -> new DataEntryListDto(entry, reminderWindow))
                 .collect(Collectors.toList());
     }
 
