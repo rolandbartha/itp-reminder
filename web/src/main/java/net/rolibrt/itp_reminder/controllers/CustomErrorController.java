@@ -2,6 +2,8 @@ package net.rolibrt.itp_reminder.controllers;
 
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpHeaders;
 import org.springframework.boot.web.servlet.error.ErrorController;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -16,7 +18,9 @@ public class CustomErrorController implements ErrorController {
     // The servlet container forwards every error (sendError, uncaught exception) to /error.
     // This class replaces Spring Boot's BasicErrorController, so it must handle /error itself.
     @RequestMapping
-    public String error(HttpServletRequest request, Model model) {
+    public String error(HttpServletRequest request, HttpServletResponse response, Model model) {
+        // Never cache an error. A missing static file has already got a cache header for files.
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         Object status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
         int code = status instanceof Integer value ? value : 500;
         if (code == 404) {
