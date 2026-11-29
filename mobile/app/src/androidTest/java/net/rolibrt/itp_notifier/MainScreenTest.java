@@ -626,6 +626,10 @@ public class MainScreenTest {
             scenario.recreate();
             scenario.moveToState(Lifecycle.State.RESUMED);
 
+            // The new screen shows the vehicle that the send still handles as checked
+            eventually(() -> onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(isChecked())));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 1))));
+
             // The send goes on with the second vehicle; the first one is not offered again meanwhile
             eventually(() -> intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40741909330")))));
             onView(withText("BH 12 KLM")).check(doesNotExist());
@@ -639,6 +643,36 @@ public class MainScreenTest {
             eventually(() -> onView(withId(R.id.sendAllButton)).check((view, noView) ->
                     assertTrue("send button enabled again", view.isEnabled())));
             assertTrue("no mark waits any more", new PendingMarks(context()).ids(apiServer()).isEmpty());
+        }
+    }
+
+    @Test
+    public void aVehicleUncheckedAfterARecreateIsNotSent() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000; // no next SMS app on its own while the test unchecks
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            scenario.moveToState(Lifecycle.State.CREATED);
+            scenario.recreate();
+            scenario.moveToState(Lifecycle.State.RESUMED);
+
+            // On the new screen the user takes the second vehicle out of the send
+            eventually(() -> onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(isChecked())));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).perform(click());
+
+            // Away and back again with the normal wait: the send goes on and skips the unchecked vehicle
+            MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
+            scenario.moveToState(Lifecycle.State.STARTED);
+            scenario.moveToState(Lifecycle.State.RESUMED);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("only the vehicle that got its SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
         }
     }
 

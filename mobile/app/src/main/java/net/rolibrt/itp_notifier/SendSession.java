@@ -3,9 +3,11 @@ package net.rolibrt.itp_notifier;
 import androidx.lifecycle.ViewModel;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
+import java.util.Set;
 
 /**
  * The state of a send. It belongs to the main screen, but it outlives the screen when Android
@@ -38,6 +40,15 @@ public class SendSession extends ViewModel {
         this.server = server;
         steps.reset();
         sending = true;
+    }
+
+    /** The ids of the vehicles that the send did not handle yet. */
+    Set<Long> queuedIds() {
+        Set<Long> ids = new HashSet<>();
+        for (DataEntry entry : queue) {
+            ids.add(entry.getId());
+        }
+        return ids;
     }
 
     /** Ends the send; the vehicles that were not handled yet stay as they are. */

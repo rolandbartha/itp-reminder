@@ -424,6 +424,17 @@ public class MainActivity extends AppCompatActivity {
                         dataEntryList.addAll(fetched);
                         refreshVisible();
                         setSelected(false, true);
+                        if (session.sending) {
+                            // The new objects of the vehicles that the send still handles stay
+                            // selected (for example after a recreate), so the checkboxes show what
+                            // is sent; unchecking one still takes it out of the send
+                            Set<Long> queued = session.queuedIds();
+                            for (DataEntry entry : visibleEntries) {
+                                if (queued.contains(entry.getId())) entry.setSelected(true);
+                            }
+                            adapter.notifyDataSetChanged();
+                            showSelectionState();
+                        }
                     });
                 } catch (JSONException e) {
                     Log.e("TEST", "Parse error", e);
@@ -564,7 +575,11 @@ public class MainActivity extends AppCompatActivity {
             finishSend(true);
             return;
         }
-        DataEntry entry = session.queue.poll();
+        DataEntry queued = session.queue.poll();
+        // The vehicle as the list shows it now (after a fetch or a recreate the list holds new
+        // objects): its checkbox decides. Before the list is loaded again, the queued object counts.
+        DataEntry shown = queued == null ? null : shownEntry(queued.getId());
+        DataEntry entry = shown != null ? shown : queued;
         if (entry == null || !entry.isSelected() || entry.isReminded() || !Utils.hasPhone(entry.getPhone())) {
             // Skip it (for example unchecked meanwhile, or no phone number: never marked) and go on
             sendNextSms();
@@ -597,7 +612,7 @@ public class MainActivity extends AppCompatActivity {
             session.handedIds.add(entry.getId());
             pendingMarks.add(session.server, entry.getId()); // on disk now: the mark survives a stop of the app
             // By id: after a recreate the list holds other objects for the same vehicles
-            dataEntryList.removeIf(shown -> shown.getId().equals(entry.getId()));
+            dataEntryList.removeIf(listed -> listed.getId().equals(entry.getId()));
             refreshVisible();
         } else {
             // Test mode: nothing is sent, so the entry stays unreminded, on the server and in the list
@@ -606,6 +621,14 @@ public class MainActivity extends AppCompatActivity {
 
             handler.postDelayed(testSendStep, TEST_SEND_DELAY_MILLIS);
         }
+    }
+
+    /** The object in the list for this vehicle, or null. */
+    private DataEntry shownEntry(Long id) {
+        for (DataEntry entry : dataEntryList) {
+            if (entry.getId().equals(id)) return entry;
+        }
+        return null;
     }
 
     // The "SMS Sending" switch in Settings; off = test mode
