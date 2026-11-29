@@ -8,13 +8,17 @@
      Optional parameters:
        head=~{::page-head}       extra <head> elements of the page (a th:block th:fragment="page-head")
        scripts=~{::page-scripts} page scripts after the footer (a th:block th:fragment="page-scripts")
-       bare=true                 no header, for pages a user sees after the session ended */-->
+       bare=true                 no header, for pages a user sees after the session ended
+
+     The layout renders only these parts: anything else in the page is dropped without an error.
+     The parameter names (title, content, head, scripts, bare) are variables in the whole page,
+     so a model attribute must not use them. */-->
 <html xmlns:th="http://www.thymeleaf.org" th:fragment="page"
       th:lang="${#locale.language}"
       th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
-    <title th:replace="${title}">ITP Reminder</title>
     <meta charset="UTF-8">
+    <title th:replace="${title}">ITP Reminder</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
     <th:block th:replace="${head} ?: ~{}"></th:block>

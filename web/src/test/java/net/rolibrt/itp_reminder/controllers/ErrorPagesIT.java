@@ -10,6 +10,7 @@ import java.net.URLEncoder;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -101,5 +102,20 @@ class ErrorPagesIT extends IntegrationTest {
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("Account Locked").doesNotContainIgnoringCase("minute");
+    }
+
+    @Test
+    void thePagesAfterTheSessionEndedHaveNoHeader() throws Exception {
+        String session = logIn(TestData.ADMIN, TestData.ADMIN_PASSWORD);
+        for (String design : List.of("clarity", "classic")) {
+            // The header has a <nav> in both designs
+            assertThat(open("/no-such-page", session + "; design=" + design).body()).as(design).contains("<nav");
+            for (String page : List.of("/error/account-locked", "/error/account-closed")) {
+                HttpResponse<String> response = send(request(page).header("Cookie", "design=" + design));
+
+                assertThat(response.statusCode()).as(page).isEqualTo(200);
+                assertThat(response.body()).as(page + " " + design).doesNotContain("<nav", "<header");
+            }
+        }
     }
 }
