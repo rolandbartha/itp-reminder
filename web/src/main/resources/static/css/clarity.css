@@ -557,6 +557,43 @@
     display: block;
 }
 
+/* The country list of the phone field. The library's CSS (from the CDN) gives it a white background
+   and no text colour, so in the dark theme the country names are light text on white. These rules
+   use the theme colours. They are more specific than the library's rules, so the order of the
+   stylesheets does not matter. */
+.ui-clarity .iti__country-list {
+    background-color: var(--c-surface);
+    color: var(--c-text);
+    border: var(--c-line);
+}
+
+/* The country under the pointer or chosen with the arrow keys, as in the menus */
+.ui-clarity .iti__country.iti__highlight {
+    background-color: var(--c-accent-soft);
+}
+
+.ui-clarity .iti__dial-code {
+    color: var(--c-muted);
+}
+
+/* The line under the preferred countries */
+.ui-clarity .iti__divider {
+    border-bottom-color: var(--c-border);
+}
+
+/* The flag button: its arrow and its hover background (the library's are for a white page) */
+.ui-clarity .iti__arrow {
+    border-top-color: var(--c-muted);
+}
+
+.ui-clarity .iti__arrow--up {
+    border-bottom-color: var(--c-muted);
+}
+
+.ui-clarity .iti--allow-dropdown .iti__flag-container:hover .iti__selected-flag {
+    background-color: var(--c-surface2);
+}
+
 /* The import box on the vehicle list is a form styled as a field. */
 .ui-clarity form.form-control {
     background: var(--c-surface);
