@@ -74,7 +74,7 @@ class VehicleImportIT extends IntegrationTest {
                 row(null, "+40755000111", "CJ 45 DOR", "2026-01-15", null, null, false, null),
                 row(null, "+40766000222", null, "2026-01-15", 12, null, false, null),
                 row(null, "+40777000333", "MS 07 ABC", "15.01.2026", 12, null, false, null)))
-                .andExpect(status().isUnprocessableEntity())
+                .andExpect(status().isOk())
                 .andExpect(view().name("entries/import-problems"))
                 .andReturn();
 
@@ -123,7 +123,7 @@ class VehicleImportIT extends IntegrationTest {
 
         MvcResult result = upload(xlsx(EXPORT_HEADER,
                 row(first.getId(), "+40711111111", "CJ 45 DOR", "2025-12-02", 12, null, false, null)))
-                .andExpect(status().isUnprocessableEntity()).andReturn();
+                .andExpect(status().isOk()).andReturn();
 
         assertThat(problems(result)).extracting(ImportProblem::row, ImportProblem::messageKey, problem -> List.of(problem.arguments()))
                 .containsExactly(tuple(2, "import.problem.plateTaken", List.of(String.valueOf(second.getId()))));
@@ -137,7 +137,7 @@ class VehicleImportIT extends IntegrationTest {
         MvcResult result = upload(xlsx(EXPORT_HEADER,
                 row(known.getId(), "+40711111111", "BH 99 NEW", "2025-12-02", 12, null, false, null),
                 row(null, "+40722222222", "BH 12 KLM", "2025-12-02", 12, null, false, null)))
-                .andExpect(status().isUnprocessableEntity()).andReturn();
+                .andExpect(status().isOk()).andReturn();
 
         assertThat(problems(result)).extracting(ImportProblem::row, ImportProblem::messageKey)
                 .containsExactly(tuple(3, "import.problem.sameVehicle"));
@@ -146,7 +146,7 @@ class VehicleImportIT extends IntegrationTest {
 
     @Test
     void anEmptyUploadIsAProblem() throws Exception {
-        MvcResult result = upload(new byte[0]).andExpect(status().isUnprocessableEntity()).andReturn();
+        MvcResult result = upload(new byte[0]).andExpect(status().isOk()).andReturn();
 
         assertThat(problems(result)).extracting(ImportProblem::messageKey).containsExactly("import.problem.emptyFile");
         assertThat(result.getResponse().getContentAsString()).contains("The file is empty.");
@@ -156,7 +156,7 @@ class VehicleImportIT extends IntegrationTest {
     void theProblemsPageIsInThePageLanguage() throws Exception {
         String page = upload(xlsx(EXPORT_HEADER, row(null, "+40755000111", "CJ 45 DOR", "2026-01-15", null, null, false, null)),
                 new Cookie("lang", "ro"))
-                .andExpect(status().isUnprocessableEntity()).andReturn().getResponse().getContentAsString();
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(page).contains("Importul nu a fost aplicat", "Durata lipsește.", "CJ 45 DOR");
     }
@@ -166,7 +166,7 @@ class VehicleImportIT extends IntegrationTest {
     void theProblemsPageWorksInBothDesignsAndReturnsToTheListAfterADisplayChange(String design) throws Exception {
         String page = upload(xlsx(EXPORT_HEADER, row(null, null, "CJ 45 DOR", "2026-01-15", 12, null, false, null)),
                 new Cookie("design", design))
-                .andExpect(status().isUnprocessableEntity()).andReturn().getResponse().getContentAsString();
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
 
         assertThat(page).contains("id=\"import-problems\"", "The phone number is empty.", "action=\"/entries/import\"")
                 // The display menus must not send the user to GET /entries/import, which does not exist
@@ -179,7 +179,7 @@ class VehicleImportIT extends IntegrationTest {
                 .mapToObj(i -> row(null, "+40700000000", "CJ " + i, "2026-01-15", null, null, false, null))
                 .toArray(List[]::new);
 
-        MvcResult result = upload(xlsx(EXPORT_HEADER, rows)).andExpect(status().isUnprocessableEntity()).andReturn();
+        MvcResult result = upload(xlsx(EXPORT_HEADER, rows)).andExpect(status().isOk()).andReturn();
 
         assertThat(problems(result)).hasSize(100);
         assertThat(result.getResponse().getContentAsString()).contains("5 more problems are not shown.");

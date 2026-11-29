@@ -21,14 +21,15 @@
                     <tr>
                         <th scope="col" th:text="#{import.column.row}">Row</th>
                         <th scope="col" th:text="#{import.column.plate}">Plate</th>
-                        <th scope="col" th:text="#{import.column.problem}">Problem</th>
+                        <th scope="col" class="w-100" th:text="#{import.column.problem}">Problem</th>
                     </tr>
                     </thead>
                     <tbody>
                     <tr th:each="problem : ${problems}">
                         <td th:text="${problem.row()} ?: '—'">5</td>
                         <td class="text-nowrap" th:text="${problem.plate()} ?: '—'">BH 12 KLM</td>
-                        <td th:text="${#messages.msgWithParams(problem.messageKey(), problem.arguments())}">The duration is empty.</td>
+                        <!--/* text-wrap: the table cells of the new design stay on one line */-->
+                        <td class="text-wrap" th:text="${#messages.msgWithParams(problem.messageKey(), problem.arguments())}">The duration is empty.</td>
                     </tr>
                     </tbody>
                 </table>

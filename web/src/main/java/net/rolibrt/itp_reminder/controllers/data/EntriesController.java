@@ -18,7 +18,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -205,8 +204,7 @@ public class EntriesController {
     }
 
     @PostMapping("/import")
-    public String importEntries(@RequestParam("file") MultipartFile file, Model model, HttpServletResponse response)
-            throws IOException {
+    public String importEntries(@RequestParam("file") MultipartFile file, Model model) throws IOException {
         ImportResult result = file.isEmpty() ? ImportResult.emptyFile() : vehicleImportService.importFile(file.getInputStream());
         if (result.wasApplied()) {
             return "redirect:/entries";
@@ -216,7 +214,7 @@ public class EntriesController {
         model.addAttribute("moreProblems", Math.max(0, problems.size() - SHOWN_IMPORT_PROBLEMS));
         // The display menus return to this address after a change; there is no GET /entries/import
         model.addAttribute("returnTo", "/entries");
-        response.setStatus(HttpStatus.UNPROCESSABLE_ENTITY.value());
+        // Status 200, as the vehicle form with validation errors: the page is the normal answer
         return "entries/import-problems";
     }
 }

@@ -1,6 +1,7 @@
 package net.rolibrt.itp_reminder.imports;
 
 import net.rolibrt.itp_reminder.dtos.DataEntryCSV;
+import net.rolibrt.itp_reminder.imports.VehicleRowRules.CheckedRow;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
 import net.rolibrt.itp_reminder.services.WebUserService;
@@ -39,7 +40,8 @@ public class VehicleImportService {
     public ImportResult importFile(InputStream file) throws IOException {
         VehicleSheet sheet = VehicleSheetReader.read(file);
         List<ImportProblem> problems = new ArrayList<>(sheet.problems());
-        problems.addAll(VehicleRowRules.check(sheet.rows(), sheet.missingColumns()));
+        VehicleRowRules.Result checked = VehicleRowRules.check(sheet.rows(), sheet.missingColumns());
+        problems.addAll(checked.problems());
         if (problems.isEmpty() && sheet.rows().isEmpty()) {
             problems.add(ImportProblem.ofFile("import.problem.noVehicles"));
         }
@@ -47,7 +49,7 @@ public class VehicleImportService {
             return ImportResult.rejected(problems);
         }
 
-        List<Target> targets = findTargets(sheet.rows(), problems);
+        List<Target> targets = findTargets(checked.rows(), problems);
         if (!problems.isEmpty()) {
             return ImportResult.rejected(problems);
         }
@@ -56,38 +58,38 @@ public class VehicleImportService {
     }
 
     /** The vehicle that each row changes (null: a new vehicle), and the problems that need the database. */
-    private List<Target> findTargets(List<SheetRow> rows, List<ImportProblem> problems) {
+    private List<Target> findTargets(List<CheckedRow> rows, List<ImportProblem> problems) {
         List<Long> ids = rows.stream().map(row -> row.vehicle().getId()).filter(Objects::nonNull).toList();
         Map<Long, DataEntry> byId = entries.findAllById(ids).stream()
                 .collect(Collectors.toMap(DataEntry::getId, Function.identity()));
-        List<String> plates = rows.stream().map(SheetRow::plate).toList();
+        List<String> plates = rows.stream().map(row -> row.row().plate()).toList();
         Map<String, DataEntry> byPlate = entries.findAllByTagIn(plates).stream()
                 .collect(Collectors.toMap(vehicle -> SheetRow.plateKey(vehicle.getTag()), Function.identity(),
                         (first, second) -> first));
 
         Map<Long, Integer> rowOfVehicle = new HashMap<>();
         List<Target> targets = new ArrayList<>(rows.size());
-        for (SheetRow row : rows) {
-            DataEntry owner = byPlate.get(SheetRow.plateKey(row.plate()));
+        for (CheckedRow row : rows) {
+            DataEntry owner = byPlate.get(SheetRow.plateKey(row.row().plate()));
             DataEntry vehicle = row.vehicle().getId() == null ? null : byId.get(row.vehicle().getId());
             if (vehicle == null) {
                 vehicle = owner;
             } else if (owner != null && !owner.getId().equals(vehicle.getId())) {
-                problems.add(ImportProblem.ofRow(row, "import.problem.plateTaken", String.valueOf(owner.getId())));
+                problems.add(ImportProblem.ofRow(row.row(), "import.problem.plateTaken", String.valueOf(owner.getId())));
             }
             if (vehicle != null) {
-                Integer first = rowOfVehicle.putIfAbsent(vehicle.getId(), row.number());
+                Integer first = rowOfVehicle.putIfAbsent(vehicle.getId(), row.row().number());
                 if (first != null) {
-                    problems.add(ImportProblem.ofRow(row, "import.problem.sameVehicle", String.valueOf(first)));
+                    problems.add(ImportProblem.ofRow(row.row(), "import.problem.sameVehicle", String.valueOf(first)));
                 }
             }
-            targets.add(new Target(row, vehicle));
+            targets.add(new Target(row.vehicle(), vehicle));
         }
         return targets;
     }
 
     private DataEntry apply(Target target) {
-        DataEntryCSV values = target.row().vehicle();
+        DataEntryCSV values = target.values();
         boolean known = target.vehicle() != null;
         DataEntry vehicle = known ? target.vehicle() : new DataEntry();
         // The creator changes only to a known user named in the file, as before this check existed
@@ -99,6 +101,7 @@ public class VehicleImportService {
         return vehicle;
     }
 
-    private record Target(SheetRow row, DataEntry vehicle) {
+    /** The checked values of a row and the vehicle they change (null: a new vehicle). */
+    private record Target(DataEntryCSV values, DataEntry vehicle) {
     }
 }

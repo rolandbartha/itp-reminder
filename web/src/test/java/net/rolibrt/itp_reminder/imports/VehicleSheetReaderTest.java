@@ -17,6 +17,7 @@ import static net.rolibrt.itp_reminder.support.Sheets.xlsx;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+/** Reads real Excel files: the cell types (dates, numbers, TRUE/FALSE) and what the checks make of them. */
 class VehicleSheetReaderTest {
 
     private static VehicleSheet read(byte[] file) {
@@ -28,40 +29,40 @@ class VehicleSheetReaderTest {
     }
 
     @Test
-    void readsTheRowsWithTheRowNumbersThatExcelShows() {
+    void readsEveryCellAsTextWithTheRowNumbersThatExcelShows() {
         VehicleSheet sheet = read(xlsx(EXPORT_HEADER,
                 row(1, "+40744123456", "BH 12 KLM", "2025-12-02", 12, "admin", false, "Dacia"),
-                row(null, "+40755000111", "CJ 45 DOR", LocalDate.of(2026, 1, 15), 24, null, true, null)));
+                row(null, "+40755000111", "CJ 45 DOR", LocalDate.of(2026, 1, 15), "24", null, true, null)));
 
         assertThat(sheet.problems()).isEmpty();
         assertThat(sheet.missingColumns()).isEmpty();
-        assertThat(sheet.rows()).extracting(SheetRow::number, SheetRow::plate,
-                        row -> row.vehicle().getDate(), row -> row.vehicle().getDuration())
-                .containsExactly(tuple(2, "BH 12 KLM", LocalDate.of(2025, 12, 2), 12),
-                        tuple(3, "CJ 45 DOR", LocalDate.of(2026, 1, 15), 24));
+        // A real Excel date (shown as dd.mm.yyyy in the file) becomes yyyy-MM-dd
+        assertThat(sheet.rows()).extracting(SheetRow::number, row -> row.cells().getId(), SheetRow::plate,
+                        row -> row.cells().getDate(), row -> row.cells().getDuration(), row -> row.cells().getReminded())
+                .containsExactly(tuple(2, "1", "BH 12 KLM", "2025-12-02", "12", "false"),
+                        tuple(3, null, "CJ 45 DOR", "2026-01-15", "24", "true"));
     }
 
     @Test
-    void aCellThatIsNotReadableIsAProblemWithItsRowAndPlate() {
+    void everyProblemOfARowIsFoundInOnePass() {
         VehicleSheet sheet = read(xlsx(EXPORT_HEADER,
-                row(null, "+40744123456", "BH 12 KLM", "02.12.2025", 12, null, false, null),
-                row(null, "+40755000111", "CJ 45 DOR", "2026-01-15", "one year", null, false, null),
-                row("seven", "+40766000222", "MS 07 ABC", "2026-01-15", 12, null, false, null),
-                row(null, "+40777000333", "SB 99 XYZ", "2026-01-15", 12.5, null, false, null),
-                row(null, "+40788000444", "AB 01 CDE", "2026-01-15", 12, null, "yes", null),
-                row(null, "+40799000555", "TM 22 FGH", "2026-01-15", "6", null, "TRUE", null)));
+                row(null, "+40744123456", "BH 12 KLM", "2025-12-02", 12, null, false, null),
+                row("seven", "", "SB 99 XYZ", "15.01.2026", 12.5, null, "yes", null),
+                row(null, "+40788000444", "bh 12 klm", "2026-02-01", "one year", null, "TRUE", null)));
 
-        assertThat(sheet.problems()).extracting(ImportProblem::row, ImportProblem::plate, ImportProblem::messageKey,
+        List<ImportProblem> problems = VehicleRowRules.check(sheet.rows(), sheet.missingColumns()).problems();
+
+        assertThat(problems).extracting(ImportProblem::row, ImportProblem::plate, ImportProblem::messageKey,
                         problem -> List.of(problem.arguments()))
-                .containsExactly(tuple(2, "BH 12 KLM", "import.problem.badDate", List.of("02.12.2025")),
-                        tuple(3, "CJ 45 DOR", "import.problem.badDuration", List.of("one year")),
-                        tuple(4, "MS 07 ABC", "import.problem.badId", List.of("seven")),
-                        // The library would read 12.5 as 12 and "yes" as false without a word
-                        tuple(5, "SB 99 XYZ", "import.problem.badDuration", List.of("12.5")),
-                        tuple(6, "AB 01 CDE", "import.problem.badReminded", List.of("yes")));
-        // The rows around the bad cells are still read; text cells with a number or TRUE are fine
-        assertThat(sheet.rows()).extracting(SheetRow::number, row -> row.vehicle().getDuration(), row -> row.vehicle().isReminded())
-                .containsExactly(tuple(7, 6, true));
+                .containsExactly(
+                        tuple(3, "SB 99 XYZ", "import.problem.phoneEmpty", List.of()),
+                        tuple(3, "SB 99 XYZ", "import.problem.badId", List.of("seven")),
+                        tuple(3, "SB 99 XYZ", "import.problem.badDate", List.of("15.01.2026")),
+                        // The library alone would read 12.5 as 12 and "yes" as false without a word
+                        tuple(3, "SB 99 XYZ", "import.problem.badDuration", List.of("12.5")),
+                        tuple(3, "SB 99 XYZ", "import.problem.badReminded", List.of("yes")),
+                        tuple(4, "bh 12 klm", "import.problem.badDuration", List.of("one year")),
+                        tuple(4, "bh 12 klm", "import.problem.duplicatePlate", List.of("2")));
     }
 
     @Test
@@ -84,5 +85,13 @@ class VehicleSheetReaderTest {
 
         assertThat(sheet.rows()).isEmpty();
         assertThat(sheet.problems()).extracting(ImportProblem::messageKey).containsExactly("import.problem.notExcel");
+    }
+
+    @Test
+    void aZipFileThatIsNotAWorkbookIsOneProblem() {
+        // Starts with the ZIP signature, like a .docx or a .zip
+        byte[] zip = {0x50, 0x4B, 0x03, 0x04, 0, 0, 0, 0, 0, 0};
+
+        assertThat(read(zip).problems()).extracting(ImportProblem::messageKey).containsExactly("import.problem.notExcel");
     }
 }
