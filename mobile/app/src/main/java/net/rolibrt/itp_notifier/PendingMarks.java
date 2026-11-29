@@ -1,5 +1,6 @@
 package net.rolibrt.itp_notifier;
 
+import android.annotation.SuppressLint;
 import android.content.Context;
 import android.content.SharedPreferences;
 
@@ -46,6 +47,8 @@ final class PendingMarks {
         }
     }
 
+    // commit(), not apply(): the id must be on disk before Android can stop the app (a few bytes)
+    @SuppressLint("ApplySharedPref")
     private void save(Set<Long> ids) {
         prefs.edit().putString(KEY_IDS, format(ids)).commit();
     }
