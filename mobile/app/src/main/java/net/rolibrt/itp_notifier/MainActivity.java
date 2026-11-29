@@ -118,6 +118,7 @@ public class MainActivity extends AppCompatActivity {
             startActivity(intent);
         });
         sendAllButton.setOnClickListener(v -> {
+            if (sendingSms) return; // the button is disabled; this also covers a click queued just before
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
             if (selectedCount == 0) {
                 runOnUiThread(() ->
@@ -390,6 +391,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void sendSelectedSms() {
+        // A second send would start a new list of IDs: the vehicles of the running send that already
+        // got an SMS would not be marked on the server, and could get a second SMS later
+        if (sendingSms) return;
         entryQueue.clear();
         dataEntryList.stream()
                 .filter(DataEntry::isSelected)
@@ -400,12 +404,14 @@ public class MainActivity extends AppCompatActivity {
         openedSmsApp = false;
         leftForSmsApp = false;
         sendingSms = true;
+        showSendMode();
         sendNextSms();
     }
 
     private void sendNextSms() {
         if (entryQueue.isEmpty()) {
             sendingSms = false;
+            showSendMode();
             if (jsonArray.length() == 0) {
                 // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
                 Toast.makeText(this, realRun ? R.string.no_sms_sent : R.string.test_mode_nothing_sent,
@@ -501,6 +507,7 @@ public class MainActivity extends AppCompatActivity {
 
     // Make test mode obvious, so nobody believes that the reminders went out
     private void showSendMode() {
+        sendAllButton.setEnabled(!sendingSms);
         boolean real = isSmsServiceOn();
         if (newDesign) {
             int selectedCount = (int) dataEntryList.stream().filter(DataEntry::isSelected).count();
