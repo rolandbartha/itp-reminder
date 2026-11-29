@@ -82,8 +82,12 @@ public class TestData {
         return entries.save(entry);
     }
 
-    /** An entry whose expiry is {@code days} days from today (negative: already expired). */
+    /**
+     * An entry whose expiry is {@code days} days from today (negative: already expired). A duration of
+     * 0 months makes the expiry equal the inspection date, so the result never depends on month lengths
+     * (for example 29 February).
+     */
     public DataEntry entryExpiringIn(String tag, int days, boolean reminded) {
-        return entry(tag, LocalDate.now().plusDays(days).minusMonths(12), 12, reminded);
+        return entry(tag, LocalDate.now().plusDays(days), 0, reminded);
     }
 }

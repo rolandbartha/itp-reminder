@@ -1,0 +1,109 @@
+package net.rolibrt.itp_reminder.controllers;
+
+import net.rolibrt.itp_reminder.models.Role;
+import net.rolibrt.itp_reminder.models.WebUser;
+import net.rolibrt.itp_reminder.repositories.WebUserRepository;
+import net.rolibrt.itp_reminder.support.IntegrationTest;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.test.web.servlet.ResultActions;
+
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.view;
+
+/** Managing users (admins only). */
+class UsersIT extends IntegrationTest {
+
+    @Autowired
+    private WebUserRepository users;
+
+    @Autowired
+    private BCryptPasswordEncoder passwordEncoder;
+
+    private ResultActions addUser(String username, String email, String password) throws Exception {
+        return mvc.perform(post("/users/add").with(loggedInAs(data.admin())).with(csrf())
+                .param("username", username)
+                .param("email", email)
+                .param("password", password)
+                .param("roles", "MODERATOR"));
+    }
+
+    @Test
+    void anAdminAddsAUser() throws Exception {
+        addUser("ion", "ion@example.test", "Passw0rd1").andExpect(redirectedUrl("/users"));
+
+        WebUser ion = users.findByUsername("ion").orElseThrow();
+        assertThat(ion.getRoles()).containsExactly(Role.MODERATOR);
+        assertThat(passwordEncoder.matches("Passw0rd1", ion.getPassword())).isTrue();
+    }
+
+    @Test
+    void weakPasswordsAreRefused() throws Exception {
+        addUser("ion", "ion@example.test", "short")
+                .andExpect(view().name("users/add"))
+                .andExpect(model().attributeHasFieldErrors("user", "password"));
+        assertThat(users.findByUsername("ion")).isEmpty();
+    }
+
+    @Test
+    void usernamesAndEmailsMustBeUnique() throws Exception {
+        data.user("ion", Role.MODERATOR);
+
+        addUser("ion", "other@example.test", "Passw0rd1")
+                .andExpect(model().attributeHasFieldErrors("user", "username"));
+        addUser("vlad", "ion@example.test", "Passw0rd1")
+                .andExpect(model().attributeHasFieldErrors("user", "email"));
+    }
+
+    @Test
+    void theEmailErrorIsShownWhenEditingAUser() throws Exception {
+        data.user("maria", Role.MODERATOR);
+        WebUser ion = data.user("ion", Role.MODERATOR);
+
+        mvc.perform(post("/users/edit/" + ion.getId()).with(loggedInAs(data.admin())).with(csrf())
+                        .param("username", "ion")
+                        .param("email", "maria@example.test")
+                        .param("roles", "MODERATOR"))
+                .andExpect(view().name("users/edit"))
+                .andExpect(model().attributeHasFieldErrors("user", "email"))
+                .andExpect(content().string(containsString("Email already taken!")));
+    }
+
+    @Test
+    void unlockingAUserResetsTheFailedAttempts() throws Exception {
+        WebUser ion = data.user("ion", Role.MODERATOR);
+        ion.setLocked(true);
+        ion.setLockTime(Instant.now());
+        ion.setFailedLoginAttempts(5);
+        ion.setFailed2FAAttempts(2);
+        users.save(ion);
+
+        mvc.perform(post("/users/edit/" + ion.getId()).with(loggedInAs(data.admin())).with(csrf())
+                        .param("username", "ion")
+                        .param("email", "ion@example.test")
+                        .param("roles", "MODERATOR"))
+                .andExpect(redirectedUrl("/users"));
+
+        WebUser unlocked = users.findById(ion.getId()).orElseThrow();
+        assertThat(unlocked.isLocked()).isFalse();
+        assertThat(unlocked.getLockTime()).isNull();
+        assertThat(unlocked.getFailedLoginAttempts()).isZero();
+        assertThat(unlocked.getFailed2FAAttempts()).isZero();
+    }
+
+    @Test
+    void theLockedColumnSortsByLockedState() throws Exception {
+        mvc.perform(get("/users").with(loggedInAs(data.admin())))
+                .andExpect(content().string(containsString("sortBy=locked")));
+    }
+}
