@@ -29,3 +29,12 @@
         }
         submitBtn.disabled = !(forceEnable && password.length == 0 || strength >= 3);
     }
+
+// The password field runs the check on each change. data-optional="true" (edit page): an empty field
+// keeps the old password, so Save stays enabled.
+(function () {
+    const field = document.getElementById('password');
+    if (field) {
+        field.addEventListener('input', () => checkPasswordStrength(field.dataset.optional === 'true'));
+    }
+})();

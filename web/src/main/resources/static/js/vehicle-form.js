@@ -1,5 +1,5 @@
-// Vehicle form: marks the duration button that matches the months field, and (new design) shows
-// the expiry day. The expiry is the inspection date plus the months, as on the server: a day that
+// Vehicle form: the duration buttons set the months field, and the button that matches the field
+// is marked. With the new design it also shows the expiry day. The expiry is the inspection date plus the months, as on the server: a day that
 // does not exist in the target month becomes the last day of that month (31 Jan + 1 month = 28/29 Feb).
 (function () {
     const date = document.getElementById('date');
@@ -34,6 +34,12 @@
         hint.querySelector('span').textContent = hint.dataset.template.replace('{date}', format.format(expiry));
         hint.hidden = false;
     };
+
+    // A duration button sets the months field, as if the user had typed the value.
+    presets.forEach((button) => button.addEventListener('click', () => {
+        duration.value = button.dataset.months;
+        duration.dispatchEvent(new Event('input'));
+    }));
 
     date.addEventListener('input', update);
     duration.addEventListener('input', update);

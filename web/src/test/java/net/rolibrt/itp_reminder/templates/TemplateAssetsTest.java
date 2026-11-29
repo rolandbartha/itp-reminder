@@ -23,6 +23,8 @@ class TemplateAssetsTest {
 
     private static final String FRAGMENTS = "fragments.html";
     private static final String LAYOUT = "layout.html";
+    /** Templates that only hold fragments for pages; a controller never returns them. */
+    private static final Set<String> FRAGMENT_FILES = Set.of(FRAGMENTS, LAYOUT, "entries/form.html", "users/form.html");
     private static final Pattern ICON_CLASS = Pattern.compile("\\bbi-[a-z0-9]+(?:-[a-z0-9]+)*");
 
     /** Template name (relative to templates/) → content. */
@@ -40,8 +42,7 @@ class TemplateAssetsTest {
 
     private static Map<String, String> pages() {
         Map<String, String> pages = new LinkedHashMap<>(TEMPLATES);
-        pages.remove(FRAGMENTS);
-        pages.remove(LAYOUT);
+        pages.keySet().removeAll(FRAGMENT_FILES);
         return pages;
     }
 
@@ -55,7 +56,7 @@ class TemplateAssetsTest {
     void everyPageUsesTheLayout() {
         pages().forEach((name, html) -> {
             assertThat(html).as(name).containsOnlyOnce("th:replace=\"~{layout :: page(");
-            assertThat(html).as(name).contains("title=~{::title}", "content=~{::main}");
+            assertThat(html).as(name).contains("title=~{::title}", "content=~{");
             // The layout adds these; a page must not add them a second time
             assertThat(html).as(name).doesNotContain("~{fragments :: head-links}", "~{fragments :: footer}",
                     "~{fragments :: header}", "th:data-bs-theme", "bootstrap.bundle");
