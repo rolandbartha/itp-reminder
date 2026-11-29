@@ -155,6 +155,17 @@ class TemplateAssetsTest {
     }
 
     @Test
+    void theFormsThatSubmitOnChangeGetTheirScriptFromTheSharedFooter() {
+        String fragments = TEMPLATES.get(FRAGMENTS);
+        String footer = fragments.substring(fragments.indexOf("th:fragment=\"footer\""));
+
+        assertThat(footer).containsOnlyOnce("@{/js/submit-on-change.js}");
+        assertThat(TEMPLATES.values()).anyMatch(html -> html.contains("data-submit-on-change"))
+                .anyMatch(html -> html.contains("data-auto-submit"));
+        pages().forEach((name, html) -> assertThat(html).as(name).doesNotContain("submit-on-change.js"));
+    }
+
+    @Test
     void everyTableHasABoxThatScrollsOnNarrowScreens() {
         TEMPLATES.forEach((name, html) -> {
             int tables = html.split("<table", -1).length - 1;

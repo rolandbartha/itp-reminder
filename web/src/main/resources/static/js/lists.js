@@ -1,16 +1,5 @@
-// List pages (new design).
-
-// Filters with data-submit-on-change apply as soon as they change. field.form is also set for a
-// field outside the form that names it with form="...", such as the page size in the table footer.
-document.querySelectorAll('[data-submit-on-change]').forEach((field) => {
-    // requestSubmit() also runs the form checks; Safari before 16 has only submit().
-    field.addEventListener('change', () => {
-        const form = field.form;
-        if (form) {
-            form.requestSubmit ? form.requestSubmit() : form.submit();
-        }
-    });
-});
+// List pages (new design). The filters with data-submit-on-change are in submit-on-change.js, which
+// every page loads.
 
 // The selection bar of the vehicle list: shows how many rows are selected, with "select all" and "clear".
 (function () {

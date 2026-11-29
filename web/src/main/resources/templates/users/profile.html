@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main}, scripts=~{::page-scripts})}">
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main})}">
 <head>
     <title th:text="#{title.profile}">Profile</title>
 </head>
@@ -185,9 +185,5 @@
         </div>
     </div>
 </main>
-
-<th:block th:fragment="page-scripts">
-<script th:src="@{/js/display-settings.js}"></script>
-</th:block>
 </body>
 </html>
