@@ -15,7 +15,7 @@ class PhoneScriptTest {
     void thePhoneFieldStartsWithRomaniaWithoutALookupByIpAddress() throws IOException {
         String script = new ClassPathResource("static/js/phone.js").getContentAsString(StandardCharsets.UTF_8);
 
-        assertThat(script).contains("const COUNTRY = 'ro';", "initialCountry: COUNTRY")
+        assertThat(script).contains("const COUNTRY = 'ro';", "initialCountry: COUNTRY", "preferredCountries: [COUNTRY]")
                 .doesNotContain("geoIpLookup", "fetch(", "initialCountry: 'auto'");
     }
 }

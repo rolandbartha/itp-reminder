@@ -5,19 +5,21 @@
     if (!input || !window.intlTelInput) {
         return;
     }
-    // The app is for Romanian customers, so the list starts with Romania. There is no lookup of the
-    // visitor's country by IP address: it sent every visitor's address to a third party (ipapi.co),
-    // and that service often refused (an error in the console on every vehicle form).
+    // The app is for Romanian customers, so Romania is selected at the start and is first in the list.
+    // There is no lookup of the visitor's country by IP address: it sent every visitor's address to a
+    // third party (ipapi.co), and that service often refused (an error in the console on every form).
     const COUNTRY = 'ro';
 
-    // A stored number with "+" takes the country of its code; a number without "+" is Romanian
+    // A stored number with a known code (+49...) takes the country of that code; any other number
+    // starts with Romania. A number with an unknown code (+999...) fails the check below.
     const iti = window.intlTelInput(input, {
         initialCountry: COUNTRY,
+        preferredCountries: [COUNTRY],
         utilsScript: 'https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/utils.js'
     });
 
-    // A code the list does not know ("+999") clears the country; a national number is then Romanian
-    // again, so the check below can test it.
+    // Typing a code the list does not know ("+999") clears the country; a national number typed over it
+    // is then Romanian again, so the check below can test it.
     const selectRomaniaIfNone = () => {
         if (!iti.getSelectedCountryData().iso2 && !input.value.trim().startsWith('+')) {
             iti.setCountry(COUNTRY);
