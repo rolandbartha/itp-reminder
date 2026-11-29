@@ -33,6 +33,12 @@
     <string name="update_failed">The server did not mark the reminded vehicles. The app tries again at the next start.</string>
     <string name="no_phone_no_sms">This vehicle has no phone number, so it cannot get an SMS.</string>
     <string name="settings_changed_reload">The server settings changed. Nothing was sent; the list loads again.</string>
+    <string name="load_list_first">Load the list first. Nothing was sent; the list loads again.</string>
+    <!-- After a send: vehicles that a reload took out (no longer listed or a changed phone number) -->
+    <plurals name="send_skipped">
+        <item quantity="one">%d vehicle was skipped: the list no longer showed it, or its phone number changed.</item>
+        <item quantity="other">%d vehicles were skipped: the list no longer showed them, or their phone numbers changed.</item>
+    </plurals>
     <!-- Android stopped the app during a real send: %1$d vehicles got their SMS app, of %2$d -->
     <plurals name="send_stopped">
         <item quantity="one">The last send stopped after %1$d of %2$d vehicle.</item>

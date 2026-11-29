@@ -30,6 +30,12 @@
     <string name="update_failed">Serverul nu a marcat vehiculele reamintite. Aplicația încearcă din nou la următoarea pornire.</string>
     <string name="no_phone_no_sms">Acest vehicul nu are număr de telefon, deci nu poate primi SMS.</string>
     <string name="settings_changed_reload">Setările serverului s-au schimbat. Nu s-a trimis nimic; lista se încarcă din nou.</string>
+    <string name="load_list_first">Încărcați mai întâi lista. Nu s-a trimis nimic; lista se încarcă din nou.</string>
+    <plurals name="send_skipped">
+        <item quantity="one">%d vehicul a fost omis: lista nu îl mai arăta sau numărul lui de telefon s-a schimbat.</item>
+        <item quantity="few">%d vehicule au fost omise: lista nu le mai arăta sau numerele lor de telefon s-au schimbat.</item>
+        <item quantity="other">%d de vehicule au fost omise: lista nu le mai arăta sau numerele lor de telefon s-au schimbat.</item>
+    </plurals>
     <plurals name="send_stopped">
         <item quantity="one">Ultima trimitere s-a oprit după %1$d din %2$d vehicul.</item>
         <item quantity="few">Ultima trimitere s-a oprit după %1$d din %2$d vehicule.</item>

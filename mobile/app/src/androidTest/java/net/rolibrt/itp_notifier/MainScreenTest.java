@@ -40,7 +40,6 @@ import static org.junit.Assert.assertTrue;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Instrumentation;
-import android.app.UiAutomation;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -77,6 +76,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import okhttp3.mockwebserver.Dispatcher;
@@ -101,6 +101,10 @@ public class MainScreenTest {
     private volatile String entriesBody = threeVehicles();
     /** The status code of POST /api/update. */
     private volatile int updateCode = 200;
+    /** How long the answers of GET /api/entries and POST /api/update take. */
+    private volatile long entriesDelayMillis, updateDelayMillis;
+    /** The texts of the toasts since recordToasts(). */
+    private final List<String> toasts = new CopyOnWriteArrayList<>();
 
     @Before
     public void startTheFakeServer() throws IOException {
@@ -124,6 +128,7 @@ public class MainScreenTest {
 
     @After
     public void stopTheFakeServer() throws IOException {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().setOnAccessibilityEventListener(null);
         MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
         MainActivity.smsUriScheme = MainActivity.SMS_URI_SCHEME;
         Intents.release();
@@ -143,10 +148,12 @@ public class MainScreenTest {
                 if ("GET".equals(request.getMethod()) && "/api/entries".equals(request.getPath())) {
                     String body = entries.get();
                     return body == null ? new MockResponse().setResponseCode(500)
-                            : new MockResponse().addHeader("Content-Type", "application/json").setBody(body);
+                            : new MockResponse().addHeader("Content-Type", "application/json").setBody(body)
+                                    .setHeadersDelay(entriesDelayMillis, TimeUnit.MILLISECONDS);
                 }
                 if ("POST".equals(request.getMethod()) && "/api/update".equals(request.getPath())) {
-                    return new MockResponse().setResponseCode(updateCode).setBody("{}");
+                    return new MockResponse().setResponseCode(updateCode).setBody("{}")
+                            .setHeadersDelay(updateDelayMillis, TimeUnit.MILLISECONDS);
                 }
                 return new MockResponse().setResponseCode(404);
             }
@@ -778,6 +785,56 @@ public class MainScreenTest {
     }
 
     @Test
+    public void aVehicleWhosePhoneNumberChangesDuringASendGetsNoSmsToTheOldNumber() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000;
+        recordToasts();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles(); // BH 12 KLM got its SMS; BH 99 TUR (+40741909330) waits
+
+            // On the server the phone number of BH 99 TUR changes; the list loads again
+            entriesBody = json(entry(1, "BH 07 RTX", "+40723555019", 0, null),
+                    entry(2, "BH 12 KLM", "+40 744 123 456", 4, "Dacia Logan, blue."),
+                    entry(3, "BH 99 TUR", "+40741000999", 9, null));
+            onView(withId(R.id.swipeRefreshLayout)).perform(swipeDown());
+            eventually(() -> onView(withText("+40741000999")).check(matches(isDisplayed())));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(not(isChecked())));
+
+            goOnWithTheSend(scenario);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("only the vehicle that got its SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no SMS to the old or the new number
+            assertAToastShows(context().getResources().getQuantityString(R.plurals.send_skipped, 1, 1));
+        }
+    }
+
+    @Test
+    public void theEndOfASendSaysHowManyVehiclesAShorterListSkipped() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000;
+        recordToasts();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            startARealSendToTwoVehicles(); // BH 12 KLM got its SMS; BH 99 TUR waits
+
+            // The list loads again without BH 99 TUR (for example reminded on the web meanwhile)
+            entriesBody = json(entry(1, "BH 07 RTX", "+40723555019", 0, null));
+            onView(withId(R.id.swipeRefreshLayout)).perform(swipeDown());
+            eventually(() -> onView(withText("BH 99 TUR")).check(doesNotExist()));
+
+            goOnWithTheSend(scenario);
+            RecordedRequest update = waitForPost(10_000);
+            assertNotNull("update request at the end of the send", update);
+            assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
+            assertAToastShows(context().getString(R.string.all_sms_handled) + " "
+                    + context().getResources().getQuantityString(R.plurals.send_skipped, 1, 1));
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+        }
+    }
+
+    @Test
     public void aServerChangeDuringASendKeepsTheSendsOwnVehiclesAndServer() throws IOException {
         useRealSms();
         MainActivity.returnDelayMillis = 60_000;
@@ -874,27 +931,31 @@ public class MainScreenTest {
         PendingMarks marks = new PendingMarks(context());
         marks.add(apiServer(), 2);
         marks.sendProgress(1, 3);
-        String expected = context().getResources().getQuantityString(R.plurals.send_stopped, 3, 1, 3);
-        List<String> toasts = new CopyOnWriteArrayList<>();
-        UiAutomation automation = InstrumentationRegistry.getInstrumentation().getUiAutomation();
-        automation.setOnAccessibilityEventListener(event -> {
-            if (event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
-                toasts.add(String.valueOf(event.getText())); // a toast
-            }
-        });
+        recordToasts();
 
         try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
-            // Toasts of earlier tests can still wait in the queue (3.5 s each): a longer wait
-            eventually(() -> assertTrue("the message, in " + toasts, toasts.stream().anyMatch(text -> text.contains(expected))),
-                    30_000);
+            assertAToastShows(context().getResources().getQuantityString(R.plurals.send_stopped, 3, 1, 3));
             RecordedRequest update = waitForPost(10_000);
             assertNotNull("the waiting mark goes out", update);
             assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
             intended(hasAction(Intent.ACTION_SENDTO), times(0)); // the other vehicles get no SMS on their own
             assertNull("the message shows once", marks.takeStoppedSend());
-        } finally {
-            automation.setOnAccessibilityEventListener(null);
         }
+    }
+
+    /** From now on the texts of the toasts are recorded (from their accessibility events). */
+    private void recordToasts() {
+        InstrumentationRegistry.getInstrumentation().getUiAutomation().setOnAccessibilityEventListener(event -> {
+            if (event.getEventType() == AccessibilityEvent.TYPE_NOTIFICATION_STATE_CHANGED) {
+                toasts.add(String.valueOf(event.getText())); // a toast
+            }
+        });
+    }
+
+    /** A recorded toast contains this text. Toasts of earlier tests can still wait in the queue (3.5 s each). */
+    private void assertAToastShows(String text) {
+        eventually(() -> assertTrue("\"" + text + "\" in " + toasts,
+                toasts.stream().anyMatch(toast -> toast.contains(text))), 30_000);
     }
 
     @Test
@@ -1059,6 +1120,26 @@ public class MainScreenTest {
     }
 
     @Test
+    public void sendWithoutAListAsksToLoadTheListFirst() {
+        useRealSms();
+        entriesBody = null; // the first load fails: no list
+        recordToasts();
+
+        try (ActivityScenario<MainActivity> ignored = ActivityScenario.launch(MainActivity.class)) {
+            eventually(() -> onView(withId(R.id.emptyText)).check(matches(isDisplayed())));
+            entriesBody = threeVehicles(); // the server works again
+
+            onView(withId(R.id.sendAllButton)).perform(click());
+            assertAToastShows(str(R.string.load_list_first));
+            assertFalse("not the message for changed settings",
+                    toasts.stream().anyMatch(toast -> toast.contains(str(R.string.settings_changed_reload))));
+            waitForText("BH 12 KLM"); // the list loaded again
+            onView(withId(R.id.sheetConfirm)).check(doesNotExist());
+            intended(hasAction(Intent.ACTION_SENDTO), times(0));
+        }
+    }
+
+    @Test
     public void aFailedLoadForAnotherServerClearsTheListAndItsSelection() {
         useRealSms();
         try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
@@ -1070,6 +1151,38 @@ public class MainScreenTest {
             onView(withText("BH 12 KLM")).check(doesNotExist());
             onView(withId(R.id.titleCount)).check(matches(withText("0")));
             onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 0))));
+        }
+    }
+
+    private long listRequests() {
+        return requests.stream().filter(request -> "GET".equals(request.getMethod())).count();
+    }
+
+    @Test
+    public void aSlowListAnswerFromBeforeTheUpdateDoesNotBringTheVehicleBack() {
+        useRealSms();
+        updateDelayMillis = 4000; // the update at the end of the send takes a while
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            assertNotNull("the update starts", returnFromTheSmsAppUntilTheUpdate(scenario, 1));
+
+            // While it runs, a pull to refresh: the server reads the list before the update (vehicle 2
+            // still due) and answers late
+            entriesDelayMillis = 6000;
+            long before = listRequests();
+            onView(withId(R.id.swipeRefreshLayout)).perform(swipeDown());
+            eventually(() -> assertEquals(before + 1, listRequests()));
+            // The reload after the successful update fails
+            entriesDelayMillis = 0;
+            entriesBody = null;
+
+            SystemClock.sleep(8000); // the update, the failed reload, then the late old answer
+            onView(withText("BH 12 KLM")).check(doesNotExist()); // not offered for a second SMS
+            onView(withText("BH 07 RTX")).check(matches(isDisplayed())); // the list stays
+            assertTrue("the mark is done", new PendingMarks(context()).ids(apiServer()).isEmpty());
         }
     }
 

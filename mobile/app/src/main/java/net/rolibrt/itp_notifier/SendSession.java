@@ -32,6 +32,8 @@ public class SendSession extends ViewModel {
     final Queue<DataEntry> queue = new LinkedList<>();
     /** The vehicles of the send that the user unchecked during it: they get no SMS. */
     private final Set<Long> takenOut = new HashSet<>();
+    /** The vehicles of the send that a reload or the filter took out (not the user): "skipped". */
+    private final Set<Long> skipped = new HashSet<>();
     /** The number of vehicles at the start of the send. */
     int total;
     /** The vehicles handed to an SMS app: the server marks them as reminded after the last vehicle. */
@@ -49,6 +51,7 @@ public class SendSession extends ViewModel {
             queue.add(copy(vehicle));
         }
         takenOut.clear();
+        skipped.clear();
         total = vehicles.size();
         handedIds.clear();
         realRun = real;
@@ -83,6 +86,7 @@ public class SendSession extends ViewModel {
         }
         if (selected) {
             takenOut.remove(id);
+            skipped.remove(id);
         } else {
             takenOut.add(id);
         }
@@ -99,9 +103,35 @@ public class SendSession extends ViewModel {
         }
         for (Long id : queuedIds()) {
             if (!visibleIds.contains(id)) {
-                takenOut.add(id);
+                if (takenOut.add(id)) skipped.add(id);
             }
         }
+    }
+
+    /**
+     * The list of the send's server loaded again: a vehicle of the send whose phone number is gone or
+     * changed there is taken out. The send would otherwise use the old number of its copy.
+     */
+    void takeOutChangedPhones(List<DataEntry> listed) {
+        if (!sending) {
+            return;
+        }
+        for (DataEntry copy : queue) {
+            for (DataEntry entry : listed) {
+                if (entry.getId().equals(copy.getId()) && (!Utils.hasPhone(entry.getPhone())
+                        || !Utils.dialNumber(entry.getPhone()).equals(Utils.dialNumber(copy.getPhone())))) {
+                    if (takenOut.add(copy.getId())) skipped.add(copy.getId());
+                }
+            }
+        }
+    }
+
+    /**
+     * How many vehicles of the send a reload or the filter took out (no longer in the list, hidden,
+     * or a phone number gone or changed). The vehicles the user unchecked do not count.
+     */
+    int skippedCount() {
+        return skipped.size();
     }
 
     /** Whether the send will still handle this vehicle: the list of its server shows it as checked. */
@@ -139,6 +169,7 @@ public class SendSession extends ViewModel {
     void end() {
         queue.clear();
         takenOut.clear();
+        skipped.clear();
         steps.reset();
         sending = false;
     }

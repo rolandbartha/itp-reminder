@@ -99,6 +99,7 @@ public class MainActivity extends AppCompatActivity {
     // The server, address, header name and key of the load that produced dataEntryList; null: no list.
     // A send from the list goes to this server, and only while Settings still names it.
     private UpdateTarget listTarget;
+    private final ListLoads loads = new ListLoads(); // only the answer of the newest load counts
     private SendSession session;      // the running send; it outlives a recreate of this screen
     private PendingMarks pendingMarks; // handed to an SMS app, not marked on the server yet
     // Every delayed step of a send; onDestroy cancels them, so none runs on a closed screen
@@ -253,7 +254,9 @@ public class MainActivity extends AppCompatActivity {
         if (listTarget != null && listTarget.equals(currentTarget())) {
             return true;
         }
-        Toast.makeText(this, R.string.settings_changed_reload, Toast.LENGTH_LONG).show();
+        // No list yet (or the load failed): nothing changed in Settings, the list is just missing
+        Toast.makeText(this, listTarget == null ? R.string.load_list_first : R.string.settings_changed_reload,
+                Toast.LENGTH_LONG).show();
         fetchData();
         return false;
     }
@@ -344,9 +347,10 @@ public class MainActivity extends AppCompatActivity {
 
     /**
      * During a send, on the list of its server: the vehicles of the send that the list does not show
-     * (hidden by the filter, or no longer in the list) get no SMS. Runs when the filter changes and
-     * when the list of the send's server loads (the filter may have changed while the screen showed
-     * no list or the list of another server, for example after a recreate).
+     * (hidden by the filter, or no longer in the list), and the vehicles whose phone number is gone or
+     * changed there, get no SMS. Runs when the filter changes and when the list of the send's server
+     * loads (the filter may have changed while the screen showed no list or the list of another
+     * server, for example after a recreate).
      */
     private void takeOutHiddenVehicles() {
         if (!listIsFromTheSendServer()) {
@@ -357,6 +361,7 @@ public class MainActivity extends AppCompatActivity {
             visible.add(entry.getId());
         }
         session.takeOutAllBut(visible);
+        session.takeOutChangedPhones(dataEntryList);
     }
 
     /** Rebuilds the list on screen from dataEntryList and the filter, with the counts of the new design. */
@@ -467,6 +472,7 @@ public class MainActivity extends AppCompatActivity {
         String apiHeader = prefs.getString(SettingsActivity.KEY_API_HEADER, SettingsActivity.VALUE_API_HEADER);
         UpdateTarget target = new UpdateTarget(apiUrl, apiHeader, apiKey); // where this list comes from
         String server = target.server;
+        int load = loads.start(); // an answer counts only if no newer load starts meanwhile
         Request request;
         try {
             request = new Request.Builder()
@@ -477,7 +483,7 @@ public class MainActivity extends AppCompatActivity {
             // Invalid URL, header name or key in Settings: show it instead of crashing
             Log.e("API_ERROR", "Invalid API settings", e);
             runOnUiThread(() -> {
-                loadFailed(server);
+                loadFailed(load, server);
                 Toast.makeText(MainActivity.this,
                         getString(R.string.error_invalid_api_settings, e.getMessage()), Toast.LENGTH_LONG).show();
             });
@@ -490,7 +496,7 @@ public class MainActivity extends AppCompatActivity {
                 // Runs on a background thread
                 Log.e("API_ERROR", "Exception fetching data", e);
                 runOnUiThread(() -> {
-                    loadFailed(server);
+                    loadFailed(load, server);
                     Toast.makeText(MainActivity.this, getString(R.string.error_fetch_failed, e.getMessage()),
                             Toast.LENGTH_LONG).show();
                 });
@@ -500,7 +506,7 @@ public class MainActivity extends AppCompatActivity {
             public void onResponse(Call call, Response response) throws IOException {
                 if (!response.isSuccessful()) {
                     runOnUiThread(() -> {
-                        loadFailed(server);
+                        loadFailed(load, server);
                         Toast.makeText(MainActivity.this, R.string.error_server, Toast.LENGTH_SHORT).show();
                     });
                     return;
@@ -529,11 +535,16 @@ public class MainActivity extends AppCompatActivity {
                     }
                     // Change the adapter's list only on the UI thread
                     runOnUiThread(() -> {
+                        // A newer load started after this one (for example the reload after an
+                        // update): this answer may be older than the update, so it does not count
+                        if (!loads.isNewest(load)) return;
                         // A vehicle of this server that was handed to an SMS app waits for its mark
                         // (for example during a send, or after a failed update): never offer it again.
-                        // The ids of another server are other vehicles.
-                        Set<Long> pending = pendingMarks.ids(server);
-                        fetched.removeIf(entry -> pending.contains(entry.getId()));
+                        // The ids of another server are other vehicles. The vehicles of the last
+                        // update stay hidden until an answer read after that update arrives.
+                        Set<Long> hidden = new HashSet<>(pendingMarks.ids(server));
+                        hidden.addAll(loads.hiddenFor(load, server));
+                        fetched.removeIf(entry -> hidden.contains(entry.getId()));
                         // The user's selection stays, except at the end of a send and when the list
                         // comes from another server (the same id is another vehicle there)
                         Set<Long> kept = new HashSet<>();
@@ -550,10 +561,13 @@ public class MainActivity extends AppCompatActivity {
                         // During a send the list also shows what the send will still do: its vehicles
                         // that the user did not take out (for example after a recreate). The send uses
                         // its own copies; the list of another server shows none of them.
-                        boolean sendServer = listIsFromTheSendServer();
+                        // For the vehicles of the send only the send decides (one it took out, for
+                        // example after a change of phone number, shows unchecked).
+                        Set<Long> queued = listIsFromTheSendServer() ? session.queuedIds() : new HashSet<>();
                         for (DataEntry entry : visibleEntries) {
-                            entry.setSelected(Utils.hasPhone(entry.getPhone()) && (kept.contains(entry.getId())
-                                    || sendServer && session.willSend(entry.getId())));
+                            Long id = entry.getId();
+                            boolean selected = queued.contains(id) ? session.willSend(id) : kept.contains(id);
+                            entry.setSelected(Utils.hasPhone(entry.getPhone()) && selected);
                         }
                         adapter.notifyDataSetChanged();
                         showSelectionState();
@@ -570,9 +584,13 @@ public class MainActivity extends AppCompatActivity {
 
     /**
      * A load failed. For the server of the list on screen the list stays, with the user's selection.
-     * For another server the list goes, so a stale list can never be sent.
+     * For another server the list goes, so a stale list can never be sent. The failure of an older
+     * load does not count when a newer one started.
      */
-    private void loadFailed(String server) {
+    private void loadFailed(int load, String server) {
+        if (!loads.isNewest(load)) {
+            return;
+        }
         if (server.equals(listServer())) {
             showSelectionState();
         } else {
@@ -629,19 +647,23 @@ public class MainActivity extends AppCompatActivity {
             dataEntryList.removeIf(entry -> handed.contains(entry.getId()));
             refreshVisible();
         }
+        int skipped = session.skippedCount();
         session.end();
         pendingMarks.sendEnded();
         showSendMode();
-        if (handed.isEmpty()) {
-            // Nothing was really sent (test mode, or every entry skipped): tell the server nothing
-            if (showResult) {
-                Toast.makeText(this, real ? R.string.no_sms_sent : R.string.test_mode_nothing_sent,
-                        Toast.LENGTH_LONG).show();
-            }
-            return;
-        }
         if (showResult) {
-            Toast.makeText(this, R.string.all_sms_handled, Toast.LENGTH_SHORT).show();
+            // Nothing was really sent (test mode, or every entry skipped), or the SMS went out; and
+            // how many vehicles a reload took out of the send
+            String result = getString(handed.isEmpty()
+                    ? (real ? R.string.no_sms_sent : R.string.test_mode_nothing_sent)
+                    : R.string.all_sms_handled);
+            if (skipped > 0) {
+                result += " " + getResources().getQuantityString(R.plurals.send_skipped, skipped, skipped);
+            }
+            Toast.makeText(this, result, handed.isEmpty() || skipped > 0 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+        }
+        if (handed.isEmpty()) {
+            return; // tell the server nothing
         }
         // The server of the send, with its address, header name and key from the start of the send,
         // also when Settings changed meanwhile
@@ -714,6 +736,7 @@ public class MainActivity extends AppCompatActivity {
         session.updateEnded();
         if (marked) {
             pendingMarks.remove(server, ids);
+            loads.marked(server, ids); // an answer read before this update must not show them again
         } else if (announceFailure) {
             Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
         }
