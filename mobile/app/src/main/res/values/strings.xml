@@ -31,6 +31,7 @@
     <string name="test_mode_not_sent_to">Test mode, no SMS sent to %s</string>
     <string name="no_sms_app">No SMS app found. The send stopped.</string>
     <string name="update_failed">The server did not mark the reminded vehicles. The app tries again at the next start.</string>
+    <string name="no_phone_no_sms">This vehicle has no phone number, so it cannot get an SMS.</string>
 
     <!-- Vehicle row (classic look) -->
     <string name="entry_id">Id: %s</string>

@@ -15,6 +15,7 @@ import static androidx.test.espresso.matcher.ViewMatchers.Visibility.GONE;
 import static androidx.test.espresso.matcher.ViewMatchers.Visibility.VISIBLE;
 import static androidx.test.espresso.matcher.ViewMatchers.isChecked;
 import static androidx.test.espresso.matcher.ViewMatchers.isDisplayed;
+import static androidx.test.espresso.matcher.ViewMatchers.isEnabled;
 import static androidx.test.espresso.matcher.ViewMatchers.withContentDescription;
 import static androidx.test.espresso.matcher.ViewMatchers.withEffectiveVisibility;
 import static androidx.test.espresso.matcher.ViewMatchers.withId;
@@ -23,6 +24,7 @@ import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.anyOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.not;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
@@ -320,6 +322,56 @@ public class MainScreenTest {
             onView(withContentDescription(str(R.string.call_vehicle, "BH 01 NUL"))).check(matches(withEffectiveVisibility(GONE)));
             onView(withContentDescription(str(R.string.call_vehicle, "BH 02 EMP"))).check(matches(withEffectiveVisibility(GONE)));
             onView(withContentDescription(str(R.string.call_vehicle, "BH 03 TEL"))).check(matches(withEffectiveVisibility(VISIBLE)));
+        }
+    }
+
+    /** Two vehicles without a phone number (JSON null and empty) and one with a number. */
+    private static String vehiclesWithoutPhones() {
+        return json(entry(1, "BH 01 NUL", JSONObject.NULL, 2, null),
+                entry(2, "BH 02 EMP", "", 3, null),
+                entry(3, "BH 03 TEL", "+40723555019", 4, null));
+    }
+
+    @Test
+    public void aVehicleWithoutAPhoneNumberCannotBeSelectedOrMarkedInTheNewDesign() {
+        useRealSms();
+        entriesBody = vehiclesWithoutPhones();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 03 TEL")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 01 NUL"))).check(matches(not(isEnabled())));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 02 EMP"))).check(matches(not(isEnabled())));
+            onView(withText("BH 01 NUL")).perform(click()); // a tap on the card does not select it
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 0))));
+
+            onView(withId(R.id.selectAllButton)).perform(click()); // selects only the vehicle with a number
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 1)))).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request", update);
+            assertEquals("only the vehicle with a number", "{\"ids\":[3]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+            intended(allOf(hasAction(Intent.ACTION_SENDTO), hasData(Uri.parse("smsto:+40723555019"))));
+        }
+    }
+
+    @Test
+    public void aVehicleWithoutAPhoneNumberCannotBeSelectedOrMarkedInTheClassicLook() {
+        useRealSms();
+        prefs.edit().putBoolean(DisplaySettings.KEY_NEW_DESIGN, false).commit();
+        entriesBody = vehiclesWithoutPhones();
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 03 TEL")) {
+            onView(withText("BH 01 NUL")).perform(click()); // a tap on the row does not select it
+            onView(withId(R.id.selectAllButton)).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withText(plural(R.plurals.send_dialog_message, 1))).check(matches(isDisplayed()));
+            onView(withText(str(R.string.yes))).perform(click());
+
+            RecordedRequest update = returnFromTheSmsAppUntilTheUpdate(scenario, 1);
+            assertNotNull("update request", update);
+            assertEquals("only the vehicle with a number", "{\"ids\":[3]}", update.getBody().readUtf8());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
         }
     }
 

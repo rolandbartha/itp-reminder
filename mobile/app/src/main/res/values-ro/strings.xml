@@ -28,6 +28,7 @@
     <string name="test_mode_not_sent_to">Mod test, nu s-a trimis SMS la %s</string>
     <string name="no_sms_app">Nu există o aplicație de SMS. Trimiterea s-a oprit.</string>
     <string name="update_failed">Serverul nu a marcat vehiculele reamintite. Aplicația încearcă din nou la următoarea pornire.</string>
+    <string name="no_phone_no_sms">Acest vehicul nu are număr de telefon, deci nu poate primi SMS.</string>
 
     <!-- Vehicle row (classic look) -->
     <string name="entry_id">Id: %s</string>

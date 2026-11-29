@@ -196,11 +196,14 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** Selects or clears the vehicles on screen; with a filter, hidden vehicles stay unselected. */
+    /**
+     * Selects or clears the vehicles on screen; with a filter, hidden vehicles stay unselected. A
+     * vehicle without a phone number cannot get an SMS, so it is never selected.
+     */
     private void setSelected(boolean value, boolean notify) {
         allSelected = value;
         for (DataEntry entry : visibleEntries) {
-            entry.setSelected(allSelected);
+            entry.setSelected(allSelected && Utils.hasPhone(entry.getPhone()));
         }
         selectAllButton.setText(allSelected ? R.string.deselect_all : R.string.select_all);
         if (notify) adapter.notifyDataSetChanged();
@@ -209,7 +212,11 @@ public class MainActivity extends AppCompatActivity {
 
     /** After a tap on one vehicle: the "select all" text and the count on the send button. */
     private void showSelectionState() {
-        allSelected = !visibleEntries.isEmpty() && visibleEntries.stream().allMatch(DataEntry::isSelected);
+        List<DataEntry> selectable = new ArrayList<>();
+        for (DataEntry entry : visibleEntries) {
+            if (Utils.hasPhone(entry.getPhone())) selectable.add(entry);
+        }
+        allSelected = !selectable.isEmpty() && selectable.stream().allMatch(DataEntry::isSelected);
         selectAllButton.setText(allSelected ? R.string.deselect_all : R.string.select_all);
         showSendMode();
     }
@@ -434,7 +441,7 @@ public class MainActivity extends AppCompatActivity {
         if (session.sending) return;
         List<DataEntry> selected = new ArrayList<>();
         for (DataEntry entry : dataEntryList) {
-            if (entry.isSelected()) selected.add(entry);
+            if (entry.isSelected() && Utils.hasPhone(entry.getPhone())) selected.add(entry);
         }
         if (selected.isEmpty()) return;
         session.start(selected, isSmsServiceOn());
@@ -542,8 +549,9 @@ public class MainActivity extends AppCompatActivity {
             return;
         }
         DataEntry entry = session.queue.poll();
-        if (entry == null || !entry.isSelected() || entry.isReminded()) {
-            sendNextSms(); // skip it (for example unchecked meanwhile) and go on with the next one
+        if (entry == null || !entry.isSelected() || entry.isReminded() || !Utils.hasPhone(entry.getPhone())) {
+            // Skip it (for example unchecked meanwhile, or no phone number: never marked) and go on
+            sendNextSms();
             return;
         }
         SharedPreferences prefs = getSharedPreferences(SettingsActivity.PREFS_NAME, MODE_PRIVATE);

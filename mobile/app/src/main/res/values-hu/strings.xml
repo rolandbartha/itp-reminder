@@ -27,6 +27,7 @@
     <string name="test_mode_not_sent_to">Teszt mód, nem ment SMS ide: %s</string>
     <string name="no_sms_app">Nincs SMS-alkalmazás. A küldés leállt.</string>
     <string name="update_failed">A szerver nem jelölte meg az értesített járműveket. Az alkalmazás a következő indításkor újra megpróbálja.</string>
+    <string name="no_phone_no_sms">Ennek a járműnek nincs telefonszáma, ezért nem kaphat SMS-t.</string>
 
     <!-- Vehicle row (classic look) -->
     <string name="entry_id">Azonosító: %s</string>

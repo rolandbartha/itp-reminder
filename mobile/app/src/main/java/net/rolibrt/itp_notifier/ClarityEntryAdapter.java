@@ -7,6 +7,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
@@ -82,8 +83,9 @@ public class ClarityEntryAdapter extends RecyclerView.Adapter<ClarityEntryAdapte
 
             callButton.setContentDescription(context.getString(R.string.call_vehicle, entry.getTag()));
             callButton.setOnClickListener(v -> listener.onCall(entry));
-            // No number (empty, or "null" from the server): nothing to call
-            callButton.setVisibility(Utils.dialNumber(entry.getPhone()).isEmpty() ? View.GONE : View.VISIBLE);
+            // No number (empty, or "null" from the server): nothing to call, and no SMS
+            boolean hasPhone = Utils.hasPhone(entry.getPhone());
+            callButton.setVisibility(hasPhone ? View.VISIBLE : View.GONE);
 
             String details = entry.getDetails();
             boolean hasDetails = details != null && !details.trim().isEmpty();
@@ -92,7 +94,10 @@ public class ClarityEntryAdapter extends RecyclerView.Adapter<ClarityEntryAdapte
 
             // Remove the listener of the vehicle this recycled card showed before
             checkBox.setOnCheckedChangeListener(null);
+            // A vehicle without a phone number cannot get an SMS: its checkbox is off and disabled
+            if (!hasPhone) entry.setSelected(false);
             checkBox.setChecked(entry.isSelected());
+            checkBox.setEnabled(hasPhone);
             checkBox.setContentDescription(context.getString(R.string.select_vehicle, entry.getTag()));
             showSelected(entry.isSelected());
             checkBox.setOnCheckedChangeListener((button, checked) -> {
@@ -100,7 +105,13 @@ public class ClarityEntryAdapter extends RecyclerView.Adapter<ClarityEntryAdapte
                 showSelected(checked);
                 listener.onSelectionChanged();
             });
-            itemView.setOnClickListener(v -> checkBox.toggle());
+            itemView.setOnClickListener(v -> {
+                if (hasPhone) {
+                    checkBox.toggle();
+                } else {
+                    Toast.makeText(context, R.string.no_phone_no_sms, Toast.LENGTH_SHORT).show();
+                }
+            });
         }
 
         private void showSelected(boolean selected) {
