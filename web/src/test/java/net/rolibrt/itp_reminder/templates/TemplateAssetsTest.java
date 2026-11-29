@@ -24,6 +24,8 @@ class TemplateAssetsTest {
 
     private static final String FRAGMENTS = "fragments.html";
     private static final String LAYOUT = "layout.html";
+    /** Templates that only hold fragments for pages; a controller never returns them. */
+    private static final Set<String> FRAGMENT_FILES = Set.of(FRAGMENTS, LAYOUT, "entries/form.html", "users/form.html");
     /** The names under which a page passes its parts to the layout. */
     private static final List<String> LAYOUT_PARAMETERS = List.of("title", "content", "head", "scripts", "bare");
     private static final String PAGE_HEAD = "<th:block th:fragment=\"page-head\">";
@@ -45,8 +47,7 @@ class TemplateAssetsTest {
 
     private static Map<String, String> pages() {
         Map<String, String> pages = new LinkedHashMap<>(TEMPLATES);
-        pages.remove(FRAGMENTS);
-        pages.remove(LAYOUT);
+        pages.keySet().removeAll(FRAGMENT_FILES);
         return pages;
     }
 
@@ -60,7 +61,7 @@ class TemplateAssetsTest {
     void everyPageUsesTheLayout() {
         pages().forEach((name, html) -> {
             assertThat(html).as(name).containsOnlyOnce("th:replace=\"~{layout :: page(");
-            assertThat(html).as(name).contains("title=~{::title}", "content=~{::main}");
+            assertThat(html).as(name).contains("title=~{::title}", "content=~{");
             // The layout adds these; a page must not add them a second time
             assertThat(html).as(name).doesNotContain("~{fragments :: head-links}", "~{fragments :: footer}",
                     "~{fragments :: header}", "th:data-bs-theme", "bootstrap.bundle");
@@ -78,8 +79,13 @@ class TemplateAssetsTest {
             // Nothing stands outside the parts: <head> holds the title and page-head, <body> holds main and page-scripts
             assertThat(between(html, "<head>", "<title")).as(name + ": before <title>").isEmpty();
             assertOnlyBlock(name + ": after </title>", between(html, "</title>", "</head>"), PAGE_HEAD);
-            assertThat(between(html, "<body>", "<main")).as(name + ": before <main>").isEmpty();
-            assertOnlyBlock(name + ": after </main>", between(html, "</main>", "</body>"), PAGE_SCRIPTS);
+            if (html.contains("<body>")) {
+                assertThat(between(html, "<body>", "<main")).as(name + ": before <main>").isEmpty();
+                assertOnlyBlock(name + ": after </main>", between(html, "</main>", "</body>"), PAGE_SCRIPTS);
+            } else {
+                // A page that takes all its parts from a form template (add/edit pages) has nothing after <head>
+                assertThat(between(html, "</head>", "</html>")).as(name + ": after </head>").isEmpty();
+            }
         });
     }
 

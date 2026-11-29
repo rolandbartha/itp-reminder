@@ -1,65 +1,9 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main}, scripts=~{::page-scripts})}">
+<html xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{layout :: page(title=~{::title},
+                                   content=~{users/form :: user-form(editing=false)},
+                                   scripts=~{users/form :: user-scripts})}">
 <head>
     <title th:text="#{users.addTitle}">Add User</title>
 </head>
-<body>
-
-<main>
-    <div class="container" style="max-width: 500px;">
-        <div class="mb-4">
-            <h2 class="h4" th:text="#{users.addTitle}">Add User</h2>
-            <p class="text-muted" th:text="#{users.addSubtitle}">Fill out the form below to add a user.</p>
-        </div>
-
-        <form th:action="@{/users/add}" th:object="${user}" th:method="post" class="needs-validation form-card" novalidate>
-            <div class="mb-3">
-                <label for="username" class="form-label" th:text="#{common.username}">Username</label>
-                <input type="text" th:field="*{username}" id="username" class="form-control" required
-                       th:classappend="${#fields.hasErrors('username')} ? 'is-invalid'"/>
-                <div class="invalid-feedback" th:errors="*{username}"></div>
-            </div>
-
-            <div class="mb-3">
-                <label for="email" class="form-label" th:text="#{common.email}">Email</label>
-                <input type="email" th:field="*{email}" id="email" class="form-control" required
-                       th:classappend="${#fields.hasErrors('email')} ? 'is-invalid'"/>
-                <div class="invalid-feedback" th:errors="*{email}"></div>
-            </div>
-
-            <div class="mb-3">
-                <label for="password" class="form-label" th:text="#{common.password}">Password</label>
-                <input type="password" autocomplete="new-password" th:field="*{password}" id="password"
-                       class="form-control" oninput="checkPasswordStrength(false)" required
-                       th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"/>
-                <div class="invalid-feedback" th:errors="*{password}"></div>
-            </div>
-
-            <div class="mb-3">
-                <div class="progress">
-                    <div id="passwordStrengthBar" class="progress-bar" role="progressbar" style="width: 0%"></div>
-                </div>
-                <small id="passwordStrengthText" class="form-text text-muted" th:data-labels="#{password.strength}"></small>
-            </div>
-
-            <div class="mb-3">
-                <label for="roles" class="form-label" th:text="#{common.roles}">Roles</label>
-                <select multiple th:field="*{roles}" id="roles" class="form-select" size="4">
-                    <option th:each="role : ${T(net.rolibrt.itp_reminder.models.Role).values()}"
-                            th:value="${role}"
-                            th:text="${role}">
-                    </option>
-                </select>
-            </div>
-
-            <button type="submit" class="btn btn-primary" id="submitBtn" th:text="#{common.save}">Save</button>
-            <a th:href="@{/users}" class="btn btn-secondary ms-2" th:text="#{common.backToList}">Back to list</a>
-        </form>
-    </div>
-</main>
-
-<th:block th:fragment="page-scripts">
-<script th:src="@{/js/password.js}"></script>
-</th:block>
-</body>
 </html>
