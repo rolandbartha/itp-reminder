@@ -6,6 +6,8 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import net.rolibrt.itp_reminder.imports.StrictBooleanConverter;
+import net.rolibrt.itp_reminder.imports.WholeNumberConverter;
 import net.rolibrt.itp_reminder.models.DataEntry;
 
 import java.time.LocalDate;
@@ -24,11 +26,11 @@ public class DataEntryCSV {
     @ExcelProperty(value = "Date")
     @DateTimeFormat("yyyy-MM-dd")
     private LocalDate date;
-    @ExcelProperty("Duration")
+    @ExcelProperty(value = "Duration", converter = WholeNumberConverter.class)
     private Integer duration;
     @ExcelProperty("Creator")
     private String creator;
-    @ExcelProperty("Reminded")
+    @ExcelProperty(value = "Reminded", converter = StrictBooleanConverter.class)
     private boolean reminded;
     @ExcelProperty("Details")
     private String details;
