@@ -179,6 +179,20 @@ class ListLinksTest {
     }
 
     @Test
+    void theSortFieldAndTheDirectionMustBeKeptTogether() {
+        DataEntrySearchDto search = new DataEntrySearchDto();
+
+        assertThatThrownBy(() -> links.of("/entries/search", search, "size", "sortBy"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'sortBy' and 'direction'").hasMessageContaining("/entries/search");
+        assertThatThrownBy(() -> links.of("/entries/search", search, "size", "direction"))
+                .isInstanceOf(IllegalArgumentException.class);
+        // Both or neither is fine; without them a link sorts up from the first click
+        assertThat(links.of("/entries/search", search, "size").sort("tag"))
+                .isEqualTo("/entries/search?size=50&sortBy=tag&direction=asc");
+    }
+
+    @Test
     void anUnknownFieldNameIsAnError() {
         assertThatThrownBy(() -> links.of("/entries/search", new DataEntrySearchDto(), "plate"))
                 .isInstanceOf(NotReadablePropertyException.class);

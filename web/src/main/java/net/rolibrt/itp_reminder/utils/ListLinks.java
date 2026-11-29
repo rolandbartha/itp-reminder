@@ -7,8 +7,10 @@ import org.springframework.web.util.UriComponentsBuilder;
 import org.springframework.web.util.UriUtils;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -33,9 +35,17 @@ public class ListLinks {
      * @param path   the list's search path without the context path, for example "/entries/search";
      *               the template wraps the result in @{...}, which adds the context path
      * @param search the form object of the list, for example a DataEntrySearchDto
-     * @param names  the search fields the links keep, in the order they appear in the URL
+     * @param names  the search fields the links keep, in the order they appear in the URL;
+     *               "sortBy" and "direction" go together
+     * @throws IllegalArgumentException when only one of "sortBy" and "direction" is given: a second
+     *               click on a column header could not reverse the order
      */
     public Link of(String path, Object search, String... names) {
+        List<String> kept = Arrays.asList(names);
+        if (kept.contains(Link.SORT_BY) != kept.contains(Link.DIRECTION)) {
+            throw new IllegalArgumentException("Keep both 'sortBy' and 'direction' in the links of "
+                    + path + ", or neither; the names are " + kept);
+        }
         BeanWrapper fields = PropertyAccessorFactory.forBeanPropertyAccess(search);
         Map<String, String> params = new LinkedHashMap<>();
         for (String name : names) {
