@@ -91,10 +91,9 @@
         </div>
     </div>
 
-    <!--/* The sort and page links keep these fields of the search (see ListLinks). They do not keep
-         the role: the classic links never did. */-->
+    <!--/* The sort and page links keep these fields of the search (see ListLinks). */-->
     <div th:unless="${display.clarity()}" class="container"
-         th:with="listLink=${@listLinks.of('/users/search', search, 'size', 'username', 'email', 'closed', 'locked', 'sortBy', 'direction', 'page')}">
+         th:with="listLink=${@listLinks.of('/users/search', search, 'size', 'username', 'email', 'role', 'closed', 'locked', 'sortBy', 'direction', 'page')}">
         <div class="mb-4">
             <h2 class="h4" th:text="#{nav.users}">Users</h2>
             <p class="text-muted" th:text="#{users.subtitle}">Displays all users below.</p>

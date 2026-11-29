@@ -8,6 +8,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.springframework.web.util.HtmlUtils;
 import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
@@ -130,12 +131,14 @@ class ListPagesIT extends IntegrationTest {
     }
 
     @Test
-    void theClassicUsersListKeepsTheFiltersInItsSortAndPageLinks() throws Exception {
+    void theClassicUsersListKeepsTheFiltersAndTheRoleInItsSortAndPageLinks() throws Exception {
         for (int i = 1; i <= 12; i++) {
             data.user(String.format("ion%02d", i), Role.MODERATOR);
         }
-        Map<String, String> filters = params("size", "5", "username", "ion", "email", "example", "closed", "false",
-                "locked", "false");
+        // Matches every filter but the role
+        data.user("ionadmin", Role.ADMIN);
+        Map<String, String> filters = params("size", "5", "username", "ion", "email", "example", "role", "MODERATOR",
+                "closed", "false", "locked", "false");
 
         String html = page(search("/users/search", "size", "5", "username", "ion", "email", "example", "role", "MODERATOR",
                 "closed", "false", "locked", "false", "sortBy", "username", "direction", "desc", "page", "2").cookie(CLASSIC));
@@ -149,8 +152,13 @@ class ListPagesIT extends IntegrationTest {
         assertThat(pageLinks).allSatisfy(link -> assertThat(query(link)).containsAllEntriesOf(filters)
                 .containsEntry("sortBy", "username").containsEntry("direction", "desc"));
         assertThat(pageLinks).extracting(link -> query(link).get("page")).containsExactly("1", "1", "2", "3", "3");
-        // The classic links never kept the role filter; this refactoring does not change that
-        assertThat(sortLinks).allSatisfy(link -> assertThat(query(link)).doesNotContainKey("role"));
+
+        // Following the links keeps the admin out: the role filter stays
+        List<String> followed = new ArrayList<>(sortLinks);
+        followed.addAll(pageLinks);
+        for (String link : followed) {
+            assertThat(page(get(URI.create(link)).cookie(CLASSIC))).as(link).contains("ion0").doesNotContain(">ionadmin<");
+        }
     }
 
     @Test
@@ -189,7 +197,8 @@ class ListPagesIT extends IntegrationTest {
     @Test
     void theListsWithoutAQueryLinkToTheSearchWithTheDefaultValues() throws Exception {
         vehicles(1);
-        // The same links as before the refactoring, copied from the rendered pages
+        // The same links as before the refactoring, copied from the rendered pages; the classic
+        // users links also keep the role now (empty here)
         assertThat(page(get("/entries").cookie(CLASSIC)))
                 .contains("href=\"/entries/search?size=50&amp;phone=&amp;tag=&amp;fromDate=&amp;toDate=&amp;reminded=&amp;sortBy=tag&amp;direction=asc&amp;page=0\"")
                 .contains("href=\"/entries/search?size=50&amp;phone=&amp;tag=&amp;fromDate=&amp;toDate=&amp;reminded=&amp;sortBy=id&amp;direction=asc&amp;page=1\"");
@@ -197,7 +206,7 @@ class ListPagesIT extends IntegrationTest {
                 .contains("href=\"/entries/search?query=&amp;status=expired&amp;reminded=&amp;fromDate=&amp;toDate=&amp;size=50&amp;sortBy=id&amp;direction=asc\"")
                 .contains("href=\"/entries/search?query=&amp;status=&amp;reminded=&amp;fromDate=&amp;toDate=&amp;size=50&amp;sortBy=tag&amp;direction=asc\"");
         assertThat(page(get("/users").cookie(CLASSIC)))
-                .contains("href=\"/users/search?size=50&amp;username=&amp;email=&amp;closed=&amp;locked=&amp;sortBy=id&amp;direction=desc&amp;page=0\"");
+                .contains("href=\"/users/search?size=50&amp;username=&amp;email=&amp;role=&amp;closed=&amp;locked=&amp;sortBy=id&amp;direction=desc&amp;page=0\"");
         assertThat(page(get("/users")))
                 .contains("href=\"/users/search?username=&amp;email=&amp;role=&amp;closed=&amp;locked=&amp;size=50&amp;sortBy=username&amp;direction=asc\"");
     }
