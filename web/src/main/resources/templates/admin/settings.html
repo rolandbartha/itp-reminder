@@ -1,12 +1,13 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org" th:lang="${#locale.language}"
+      th:data-bs-theme="${display.colorMode()}" th:data-theme-preference="${display.effectiveTheme().value()}">
 <head>
     <title>Settings</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <th:block th:replace="~{fragments :: head-links}"></th:block>
 </head>
-<body>
+<body th:class="${display.bodyClass()}">
 
 <div th:replace="~{fragments :: header}"></div>
 

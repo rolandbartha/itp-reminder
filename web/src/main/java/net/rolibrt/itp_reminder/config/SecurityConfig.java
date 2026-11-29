@@ -39,7 +39,7 @@ public class SecurityConfig {
                 .addFilterAfter(trafficFilter, RememberMeAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/google*.html", "/css/**", "/js/**", "/images/**", "/webjars/**",
-                                "/login", "/error/**", "/api/**")
+                                "/login", "/preferences", "/error/**", "/api/**")
                         .permitAll()
                         .requestMatchers("/", "/2fa/**", "/profile/**").authenticated()
                         .requestMatchers("/home", "/entries/**")

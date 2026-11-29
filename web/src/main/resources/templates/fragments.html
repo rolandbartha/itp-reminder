@@ -7,8 +7,10 @@
 </head>
 <body>
 
-<!--/* Links for every page's <head>. Pages add their own <title> and any page-only links. */-->
+<!--/* Links for every page's <head>. Pages add their own <title> and any page-only links.
+     theme.js comes first: it picks the light or dark theme before the page is drawn. */-->
 <th:block th:fragment="head-links">
+    <script th:src="@{/js/theme.js}"></script>
     <link rel="icon" type="image/png" th:href="@{/images/favicon.png}">
     <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
     <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/font/bootstrap-icons.min.css}">
@@ -23,7 +25,8 @@
                 <img th:src="@{/images/logo.png}" alt="Logo" style="height: 40px;" />
             </h1>
 
-            <div th:if="${#authorization.expression('isAuthenticated()')}" class="d-flex align-items-center flex-wrap gap-3">
+            <div class="d-flex align-items-center flex-wrap gap-3">
+            <th:block th:if="${#authorization.expression('isAuthenticated()')}">
 
                 <nav class="nav">
                     <a class="nav-link px-2 text-dark" th:href="@{/home}">Home</a>
@@ -41,10 +44,63 @@
                         <button type="submit" class="btn btn-sm btn-outline-secondary">Logout</button>
                     </form>
                 </div>
+            </th:block>
+                <div th:replace="~{fragments :: display-menus}"></div>
             </div>
         </div>
     </header>
 </div>
+
+<!--/* Language and theme menus in the header. They also work on the login page. Each choice is a
+     small POST form, so it works without JavaScript; Bootstrap's dropdown opens the menu. */-->
+<div th:fragment="display-menus" class="d-flex align-items-center gap-2">
+    <div class="dropdown">
+        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                aria-expanded="false" th:title="#{display.language.choose}" th:aria-label="#{display.language.choose}"
+                th:text="${#strings.toUpperCase(#locale.language)}">EN</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li th:replace="~{fragments :: language-option('en', 'English')}"></li>
+            <li th:replace="~{fragments :: language-option('ro', 'Română')}"></li>
+            <li th:replace="~{fragments :: language-option('hu', 'Magyar')}"></li>
+        </ul>
+    </div>
+    <!--/* The classic design has only the light theme, so it has no theme menu. */-->
+    <div class="dropdown" th:if="${display.clarity()}">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false"
+                th:title="#{display.theme.choose}" th:aria-label="#{display.theme.choose}">
+            <i class="bi" th:classappend="${display.theme().value() == 'dark'} ? 'bi-moon-stars'
+                    : (${display.theme().value() == 'light'} ? 'bi-sun' : 'bi-circle-half')" aria-hidden="true"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li th:replace="~{fragments :: theme-option('system', 'bi-circle-half')}"></li>
+            <li th:replace="~{fragments :: theme-option('light', 'bi-sun')}"></li>
+            <li th:replace="~{fragments :: theme-option('dark', 'bi-moon-stars')}"></li>
+        </ul>
+    </div>
+</div>
+
+<li th:fragment="language-option(tag, name)">
+    <form th:action="@{/preferences}" method="post">
+        <input type="hidden" name="lang" th:value="${tag}">
+        <input type="hidden" name="returnTo" th:value="${returnTo}">
+        <button type="submit" class="dropdown-item" th:lang="${tag}" th:text="${name}"
+                th:classappend="${#locale.language == tag} ? 'active'"
+                th:attr="aria-current=${#locale.language == tag} ? 'true'">English</button>
+    </form>
+</li>
+
+<li th:fragment="theme-option(value, icon)">
+    <form th:action="@{/preferences}" method="post">
+        <input type="hidden" name="theme" th:value="${value}">
+        <input type="hidden" name="returnTo" th:value="${returnTo}">
+        <button type="submit" class="dropdown-item d-flex align-items-center gap-2"
+                th:classappend="${display.theme().value() == value} ? 'active'"
+                th:attr="aria-current=${display.theme().value() == value} ? 'true'">
+            <i class="bi" th:classappend="${icon}" aria-hidden="true"></i>
+            <span th:text="#{display.theme.__${value}__}">System</span>
+        </button>
+    </form>
+</li>
 
 <div th:fragment="footer">
     <footer class="bg-light border-top py-3 mt-5">
