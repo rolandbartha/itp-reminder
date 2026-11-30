@@ -3,6 +3,7 @@ package net.rolibrt.itp_reminder.imports;
 import com.alibaba.excel.EasyExcel;
 import com.alibaba.excel.context.AnalysisContext;
 import com.alibaba.excel.exception.ExcelDataConvertException;
+import com.alibaba.excel.metadata.Head;
 import com.alibaba.excel.metadata.data.CellData;
 import com.alibaba.excel.metadata.data.ReadCellData;
 import com.alibaba.excel.read.listener.ReadListener;
@@ -15,11 +16,13 @@ import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * Reads the vehicle sheet of an Excel file in the format of the export: every row, every cell as text.
@@ -80,12 +83,61 @@ final class VehicleSheetReader {
         return cell.getNumberValue() == null ? "" : cell.getNumberValue().toPlainString();
     }
 
+    /**
+     * A header name as the library compares it with the column names: after String.trim() (autoTrim).
+     * trim() keeps spaces that strip() removes, such as U+3000 and U+2003, so "Details" + U+3000 is not
+     * the column Details for the library.
+     */
+    private static String nameForLibrary(CellData<?> cell) {
+        if (cell != null && cell.getStringValue() != null) {
+            return cell.getStringValue().trim();
+        }
+        return text(cell);
+    }
+
+    /** The name without the spaces and invisible characters at its ends: no-break spaces, U+3000, U+200B, ... */
+    static String visiblePart(String name) {
+        int start = 0;
+        int end = name.length();
+        while (start < end && invisible(name.codePointAt(start))) {
+            start += Character.charCount(name.codePointAt(start));
+        }
+        while (end > start && invisible(name.codePointBefore(end))) {
+            end -= Character.charCount(name.codePointBefore(end));
+        }
+        return name.substring(start, end);
+    }
+
+    /**
+     * The name for a message: every space other than the normal one and every invisible character as its
+     * code, for example "Details[U+200B]". In quotes, a zero-width character cannot be seen at all, and a
+     * no-break space looks like a normal space.
+     */
+    static String shownName(String name) {
+        StringBuilder shown = new StringBuilder();
+        name.codePoints().forEach(character -> {
+            if (character != ' ' && invisible(character)) {
+                shown.append(String.format("[U+%04X]", character));
+            } else {
+                shown.appendCodePoint(character);
+            }
+        });
+        return shown.toString();
+    }
+
+    private static boolean invisible(int character) {
+        return Character.isWhitespace(character) || Character.isSpaceChar(character)
+                || Character.getType(character) == Character.FORMAT || Character.isISOControl(character);
+    }
+
     private static final class Listener implements ReadListener<SheetCells> {
         private final List<SheetRow> rows = new ArrayList<>();
         private final List<ImportProblem> problems = new ArrayList<>();
         private final Set<String> missingColumns = new LinkedHashSet<>();
         /** Column index → header text */
         private final Map<Integer, String> header = new HashMap<>();
+        /** Column index → column name, for the columns that the library reads into SheetCells */
+        private final Map<Integer, String> readColumns = new HashMap<>();
         private boolean headerRead;
         private boolean headerProblemReported;
         /** The last row read, as Excel shows it (the header is row 1) */
@@ -95,23 +147,36 @@ final class VehicleSheetReader {
         public void invokeHead(Map<Integer, ReadCellData<?>> cells, AnalysisContext context) {
             headerRead = true;
             cells.forEach((index, cell) -> header.put(index, text(cell)));
+            readColumns.putAll(columnsTheLibraryReads(context));
+            // The library ignores every column that it does not read, with its values. A case error
+            // ("reminded"), a typo ("Detials"), a space that trim() keeps ("Details" + U+3000) or a second
+            // column with the same name would lose them without a word.
             Set<String> misspelled = new LinkedHashSet<>();
-            for (String name : header.values()) {
-                if (name.isEmpty() || SheetCells.COLUMNS.contains(name)) {
+            Set<String> duplicated = new HashSet<>();
+            Set<String> reported = new HashSet<>();
+            for (Map.Entry<Integer, ReadCellData<?>> cell : new TreeMap<>(cells).entrySet()) {
+                String name = nameForLibrary(cell.getValue());
+                String visible = visiblePart(name);
+                // A header cell that looks empty is not a problem; a name that came before has its problem
+                if (visible.isEmpty() || readColumns.containsKey(cell.getKey()) || !reported.add(name)) {
                     continue;
                 }
-                // The library reads only the exact names and ignores every other column with its values:
-                // a case error ("reminded") or a typo ("Detials") would lose them without a word
-                Optional<String> otherCase = SheetCells.COLUMNS.stream().filter(column -> column.equalsIgnoreCase(name)).findFirst();
-                if (otherCase.isPresent()) {
-                    misspelled.add(otherCase.get());
-                    problems.add(ImportProblem.ofFile("import.problem.misspelledColumn", name, otherCase.get()));
+                Optional<String> spelling = SheetCells.COLUMNS.stream().filter(column -> column.equalsIgnoreCase(visible)).findFirst();
+                if (spelling.isPresent() && readColumns.containsValue(spelling.get())) {
+                    // "Tag", "tag" or "Tag" + U+3000 next to the Tag column that is read: a second Tag
+                    // column, also after the user corrects the spelling
+                    if (duplicated.add(spelling.get())) {
+                        problems.add(ImportProblem.ofFile("import.problem.duplicateColumn", spelling.get()));
+                    }
+                } else if (spelling.isPresent()) {
+                    misspelled.add(spelling.get());
+                    problems.add(ImportProblem.ofFile("import.problem.misspelledColumn", shownName(name), spelling.get()));
                 } else {
-                    problems.add(ImportProblem.ofFile("import.problem.unknownColumn", name, String.join(", ", SheetCells.COLUMNS)));
+                    problems.add(ImportProblem.ofFile("import.problem.unknownColumn", shownName(name), String.join(", ", SheetCells.COLUMNS)));
                 }
             }
             for (String column : REQUIRED_COLUMNS) {
-                if (!header.containsValue(column)) {
+                if (!readColumns.containsValue(column)) {
                     // A misspelled column is not read either, but it has its own problem already
                     missingColumns.add(column);
                     if (!misspelled.contains(column)) {
@@ -151,9 +216,23 @@ final class VehicleSheetReader {
 
         /** The row with the bad cell is not converted, so its plate comes from the raw cells. */
         private Optional<String> plateInCurrentRow(AnalysisContext context) {
-            return header.entrySet().stream().filter(column -> column.getValue().equals(PLATE_COLUMN)).findFirst()
+            return readColumns.entrySet().stream().filter(column -> column.getValue().equals(PLATE_COLUMN)).findFirst()
                     .map(column -> context.readRowHolder().getCellMap().get(column.getKey()))
                     .filter(CellData.class::isInstance).map(cell -> text((CellData<?>) cell)).filter(plate -> !plate.isEmpty());
+        }
+
+        /**
+         * The columns that the library matched with a field of SheetCells, by its own rules: the name after
+         * trim(), and the first of two columns with the same name. It matches them just before invokeHead.
+         */
+        private static Map<Integer, String> columnsTheLibraryReads(AnalysisContext context) {
+            Map<Integer, String> columns = new HashMap<>();
+            Map<Integer, Head> matched = context.readSheetHolder().excelReadHeadProperty().getHeadMap();
+            matched.forEach((index, head) -> {
+                List<String> names = head.getHeadNameList();
+                columns.put(index, names.get(names.size() - 1));
+            });
+            return columns;
         }
 
         @Override

@@ -125,6 +125,23 @@ class ErrorPagesIT extends IntegrationTest {
     }
 
     @Test
+    void theWebPagesKeepTheirHtmlErrorPagesNextToTheJsonErrorsOfTheApi() throws Exception {
+        String session = logIn(TestData.ADMIN, TestData.ADMIN_PASSWORD);
+
+        // A path that only starts with "/api" is not the API of the phone app
+        HttpResponse<String> notFound = open("/apiary", session);
+        // A GET of a POST-only page
+        HttpResponse<String> wrongMethod = open("/entries/import", session);
+
+        assertThat(notFound.statusCode()).isEqualTo(404);
+        assertThat(notFound.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type).startsWith("text/html"));
+        assertThat(notFound.body()).contains("Page Not Found");
+        assertThat(wrongMethod.statusCode()).isEqualTo(405);
+        assertThat(wrongMethod.headers().firstValue("Content-Type")).hasValueSatisfying(type -> assertThat(type).startsWith("text/html"));
+        assertThat(wrongMethod.body()).contains("Something Went Wrong", "(error 405)");
+    }
+
+    @Test
     void aBadRequestShowsTheGeneralErrorPageWithTheStatus() throws Exception {
         HttpResponse<String> response = open("/entries/edit/not-a-number", logIn(TestData.ADMIN, TestData.ADMIN_PASSWORD));
 

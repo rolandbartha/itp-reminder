@@ -11,6 +11,7 @@ import net.rolibrt.itp_reminder.support.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.io.ByteArrayInputStream;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
 
@@ -214,6 +216,62 @@ class VehicleImportIT extends IntegrationTest {
                 "Id, Phone, Tag, Date, Duration, Creator, Reminded, Details");
         assertThat(stored("BH 12 KLM").getPhone()).isEqualTo("+40700000000");
         assertThat(stored("BH 12 KLM").getDetails()).isNull();
+    }
+
+    @Test
+    void twoColumnsWithTheSameNameStopTheImportAndTheColumnIsNamedBeforeTheRowProblems() throws Exception {
+        data.entry("BH 12 KLM", INSPECTED, 12, false);
+        List<String> header = new ArrayList<>(EXPORT_HEADER);
+        header.add("Details");
+        // The library reads one Details column and would lose the values of the other without a word
+        byte[] file = xlsx(header,
+                row(null, "+40711111111", "BH 12 KLM", "2025-12-02", 12, null, false, "Dacia", "Logan"),
+                row(null, null, "CJ 45 DOR", "2026-01-15", 12, null, false, null, null));
+
+        MvcResult result = upload(file).andExpect(status().isOk()).andReturn();
+        String romanian = upload(file, new Cookie("lang", "ro")).andReturn().getResponse().getContentAsString();
+
+        assertThat(problems(result)).extracting(ImportProblem::row, ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple(null, "import.problem.duplicateColumn", List.of("Details")),
+                        tuple(3, "import.problem.phoneEmpty", List.of()));
+        assertThat(result.getResponse().getContentAsString())
+                .contains("The file has more than one column &quot;Details&quot;. Keep only one column with this name.");
+        assertThat(romanian).contains("Fișierul are mai multe coloane „Details”. Păstrează o singură coloană cu acest nume.");
+        assertThat(stored("BH 12 KLM").getPhone()).isEqualTo("+40700000000");
+        assertThat(stored("BH 12 KLM").getDetails()).isNull();
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"'Details\u3000' | Details[U+3000]", "'Details\u200B' | Details[U+200B]"})
+    void aColumnNameWithASpaceThatTheLibraryKeepsStopsTheImportAndShowsTheCharacter(String name, String shown) throws Exception {
+        data.entry("BH 12 KLM", INSPECTED, 12, false);
+
+        // "Details" + U+3000 or U+200B looks right, but the library would ignore the column and lose the details
+        MvcResult result = upload(xlsx(List.of("Phone", "Tag", "Date", "Duration", name),
+                row("+40711111111", "BH 12 KLM", "2025-12-02", 12, "Dacia Logan")))
+                .andExpect(status().isOk()).andReturn();
+
+        assertThat(problems(result)).extracting(ImportProblem::messageKey).containsExactly("import.problem.misspelledColumn");
+        assertThat(result.getResponse().getContentAsString())
+                .contains("The column &quot;" + shown + "&quot; must be written &quot;Details&quot;.");
+        assertThat(stored("BH 12 KLM").getPhone()).isEqualTo("+40700000000");
+        assertThat(stored("BH 12 KLM").getDetails()).isNull();
+    }
+
+    @Test
+    void anotherSpellingOfAColumnThatIsReadIsADuplicateColumn() throws Exception {
+        data.entry("BH 12 KLM", INSPECTED, 12, false);
+
+        // "Must be written Tag" would only lead to a second Tag column on the next upload
+        MvcResult result = upload(xlsx(List.of("Phone", "Tag", "Date", "Duration", "tag"),
+                row("+40711111111", "BH 12 KLM", "2025-12-02", 12, "CJ 45 DOR")))
+                .andExpect(status().isOk()).andReturn();
+
+        assertThat(problems(result)).extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple("import.problem.duplicateColumn", List.of("Tag")));
+        assertThat(result.getResponse().getContentAsString())
+                .contains("The file has more than one column &quot;Tag&quot;. Keep only one column with this name.");
+        assertThat(stored("BH 12 KLM").getPhone()).isEqualTo("+40700000000");
     }
 
     @Test
