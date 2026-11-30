@@ -100,15 +100,68 @@ class TwoFactorIT extends IntegrationTest {
     }
 
     @Test
-    void fiveWrongCodesLockTheAccount() throws Exception {
+    void fiveWrongCodesLockTheAccountAndEndTheSession() throws Exception {
         WebUser maria = userWithTwoFactor();
         MockHttpSession session = logIn(maria);
 
-        for (int attempt = 0; attempt < 5; attempt++) {
+        for (int attempt = 0; attempt < 4; attempt++) {
             enterCode(session, wrongCode(maria.getSecret()), false).andExpect(redirectedUrl("/2fa/enter-code"));
         }
+        enterCode(session, wrongCode(maria.getSecret()), false).andExpect(redirectedUrl("/error/account-locked"));
 
         assertThat(reload(maria).isLocked()).isTrue();
+        assertThat(session.isInvalid()).as("no more tries in this session").isTrue();
+    }
+
+    @Test
+    void aLockedAccountGetsNoCodeCheckedNotEvenAValidOne() throws Exception {
+        // Guessing must stop at the lock: a session that passed the password step could go on trying
+        WebUser maria = userWithTwoFactor();
+        MockHttpSession session = logIn(maria);
+        WebUser locked = reload(maria);
+        locked.setLocked(true);
+        locked.setLockTime(java.time.Instant.now());
+        users.save(locked);
+
+        Cookie trustedDevice = enterCode(session, code(maria.getSecret(), 0), true)
+                .andExpect(redirectedUrl("/error/account-locked"))
+                .andReturn().getResponse().getCookie("trusted_device");
+
+        assertThat(trustedDevice).as("no trusted device for a guessed code").isNull();
+        assertThat(devices.findAllByUserId(maria.getId())).isEmpty();
+        assertThat(session.isInvalid()).isTrue();
+        assertThat(reload(maria).isLocked()).isTrue();
+    }
+
+    @Test
+    void aLockWhoseTimeIsOverLetsAValidCodeIn() throws Exception {
+        WebUser maria = userWithTwoFactor();
+        MockHttpSession session = logIn(maria);
+        WebUser locked = reload(maria);
+        locked.setLocked(true);
+        locked.setLockTime(java.time.Instant.now().minus(java.time.Duration.ofDays(1)));
+        users.save(locked);
+
+        enterCode(session, code(maria.getSecret(), 0), false).andExpect(redirectedUrl("/home"));
+
+        assertThat(reload(maria).isLocked()).isFalse();
+    }
+
+    @Test
+    void fiveWrongCodesWhenTurningOffTwoFactorEndTheSession() throws Exception {
+        WebUser maria = userWithTwoFactor();
+        MockHttpSession session = logIn(maria);
+        enterCode(session, code(maria.getSecret(), 0), false).andExpect(redirectedUrl("/home"));
+
+        for (int attempt = 0; attempt < 4; attempt++) {
+            mvc.perform(post("/2fa/disable").session(session).with(csrf()).param("code", wrongCode(maria.getSecret())))
+                    .andExpect(redirectedUrl("/profile"));
+        }
+        mvc.perform(post("/2fa/disable").session(session).with(csrf()).param("code", wrongCode(maria.getSecret())))
+                .andExpect(redirectedUrl("/error/account-locked"));
+
+        assertThat(session.isInvalid()).isTrue();
+        assertThat(reload(maria).isTwoFactorEnabled()).as("still on").isTrue();
     }
 
     @Test

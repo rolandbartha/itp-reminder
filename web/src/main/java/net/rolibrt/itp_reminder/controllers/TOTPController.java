@@ -2,6 +2,7 @@ package net.rolibrt.itp_reminder.controllers;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import net.rolibrt.itp_reminder.components.AppVariables;
 import net.rolibrt.itp_reminder.components.TwoFactorCache;
 import net.rolibrt.itp_reminder.models.WebUser;
@@ -14,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -72,6 +74,10 @@ public class TOTPController {
             return "redirect:/2fa/enter-code";
         }
         WebUser user = optionalUser.get();
+        if (isLockedNow(user)) {
+            // Locked by wrong codes or passwords: no code is checked, or the lock would not stop guessing
+            return endLockedSession(request);
+        }
         if (twoFactorCache.isCodeUsed(user.getUsername(), verificationCode)) {
             redirectAttributes.addFlashAttribute("error", "twofa.error.codeUsed");
             return "redirect:/2fa/enter-code";
@@ -103,13 +109,38 @@ public class TOTPController {
             if (fails >= 5) {
                 user.setLocked(true);
                 user.setLockTime(Instant.now());
-                redirectAttributes.addFlashAttribute("error", "twofa.error.locked");
-            } else {
-                redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
+                userRepository.save(user);
+                return endLockedSession(request); // no more tries in this session
             }
+            redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
             userRepository.save(user);
             return "redirect:/2fa/enter-code";
         }
+    }
+
+    /** Whether the account is locked now. A lock whose time is over is opened here and saved. */
+    private boolean isLockedNow(WebUser user) {
+        if (!user.isLocked()) {
+            return false;
+        }
+        if (user.isAccountLocked(settingsService.getAccountLockDuration())) {
+            return true;
+        }
+        userRepository.save(user);
+        return false;
+    }
+
+    /**
+     * A locked account gets no more tries: the session ends and the user sees the locked page, as
+     * TrafficFilter does for the other pages. TrafficFilter lets /2fa through, so this controller checks it.
+     */
+    private static String endLockedSession(HttpServletRequest request) {
+        HttpSession session = request.getSession(false);
+        if (session != null) {
+            session.invalidate();
+        }
+        SecurityContextHolder.clearContext();
+        return "redirect:/error/account-locked";
     }
 
     @PostMapping("/enable")
@@ -134,6 +165,10 @@ public class TOTPController {
             return "redirect:/profile";
         }
         WebUser user = optionalUser.get();
+        if (isLockedNow(user)) {
+            // Locked by wrong codes or passwords: no code is checked, or the lock would not stop guessing
+            return endLockedSession(request);
+        }
         if (twoFactorCache.isCodeUsed(user.getUsername(), verificationCode)) {
             redirectAttributes.addFlashAttribute("error", "twofa.error.codeUsed");
             return "redirect:/profile";
@@ -154,10 +189,10 @@ public class TOTPController {
             if (fails >= 5) {
                 user.setLocked(true);
                 user.setLockTime(Instant.now());
-                redirectAttributes.addFlashAttribute("error", "twofa.error.locked");
-            } else {
-                redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
+                userRepository.save(user);
+                return endLockedSession(request); // no more tries in this session
             }
+            redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
         }
         userRepository.save(user);
         return "redirect:/profile";
@@ -188,6 +223,10 @@ public class TOTPController {
         }
 
         WebUser user = optionalUser.get();
+        if (isLockedNow(user)) {
+            // Locked by wrong codes or passwords: no code is checked, or the lock would not stop guessing
+            return endLockedSession(request);
+        }
         if (twoFactorCache.isCodeUsed(user.getUsername(), verificationCode)) {
             redirectAttributes.addFlashAttribute("error", "twofa.error.codeUsed");
             return "redirect:/profile";
@@ -210,10 +249,10 @@ public class TOTPController {
             if (fails >= 5) {
                 user.setLocked(true);
                 user.setLockTime(Instant.now());
-                redirectAttributes.addFlashAttribute("error", "twofa.error.locked");
-            } else {
-                redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
+                userRepository.save(user);
+                return endLockedSession(request); // no more tries in this session
             }
+            redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
         }
         userRepository.save(user);
         return "redirect:/profile";
