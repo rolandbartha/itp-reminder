@@ -546,7 +546,7 @@ public class MainScreenTest {
         // An SMS permission only made Play Protect warn about each new build.
         String[] requested = context().getPackageManager()
                 .getPackageInfo(context().getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
-        List<String> permissions = requested == null ? List.of() : Arrays.asList(requested);
+        List<String> permissions = requested == null ? Collections.<String>emptyList() : Arrays.asList(requested);
         for (String sms : new String[]{Manifest.permission.SEND_SMS, Manifest.permission.READ_SMS,
                 Manifest.permission.RECEIVE_SMS}) {
             assertFalse(sms, permissions.contains(sms));

@@ -54,7 +54,7 @@ final class RealSendSteps {
      */
     boolean resumed() {
         if (stepScheduled || !(leftForSmsApp || stepOnResume)) {
-            return false; // for example the return from the permission dialog: no second send loop
+            return false; // for example the return from a dialog: no second send loop
         }
         smsAppOpened = false;
         leftForSmsApp = false;
