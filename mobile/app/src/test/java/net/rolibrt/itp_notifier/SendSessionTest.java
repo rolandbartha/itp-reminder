@@ -122,6 +122,53 @@ public class SendSessionTest {
     }
 
     @Test
+    public void theNationalFormOfTheSameNumberIsNoChange() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2)), true, SERVER_A); // +40723555019
+
+        DataEntry national = vehicle(2);
+        national.setPhone("0723 555 019");
+        session.takeOutChangedPhones(Arrays.asList(national));
+
+        assertTrue(session.willSend(2));
+        assertEquals(0, session.skippedCount());
+    }
+
+    @Test
+    public void aVehicleCheckedAgainAfterItsNumberChangedGetsTheNewNumber() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4)), true, SERVER_A);
+        DataEntry changed = vehicle(3);
+        changed.setPhone("+40 700 000 333");
+        session.takeOutChangedPhones(Arrays.asList(vehicle(2), changed, vehicle(4)));
+        assertFalse("taken out by the reload", session.willSend(3));
+
+        session.userSelected(3, true); // the list shows the new number, and the user checks it again
+
+        assertTrue(session.willSend(3));
+        assertEquals(0, session.skippedCount());
+        assertEquals("+40723555019", session.next().getPhone());
+        DataEntry third = session.next();
+        assertEquals(Long.valueOf(3), third.getId());
+        assertEquals("the number the list shows, in its place in the order", "+40 700 000 333", third.getPhone());
+        assertEquals(Long.valueOf(4), session.next().getId());
+    }
+
+    @Test
+    public void aVehicleWhoseNumberIsGoneStaysOutWhenCheckedAgain() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2)), true, SERVER_A);
+        DataEntry noNumber = vehicle(2);
+        noNumber.setPhone("");
+        session.takeOutChangedPhones(Arrays.asList(noNumber));
+
+        session.userSelected(2, true);
+
+        assertFalse("no number to send to", session.willSend(2));
+        assertNull(session.next());
+    }
+
+    @Test
     public void onlyTheVehiclesAReloadTookOutCountAsSkipped() {
         SendSession session = new SendSession();
         session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4), vehicle(5)), true, SERVER_A);

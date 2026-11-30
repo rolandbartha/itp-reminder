@@ -37,6 +37,33 @@ public final class Utils {
     }
 
     /**
+     * Whether two texts are the same phone number. A Romanian number has several common forms, and
+     * they are one number: "0744 123 456", "+40 744 123 456", "0040744123456" and "40744123456".
+     * A missing number is never the same as another one.
+     */
+    public static boolean samePhone(String a, String b) {
+        return hasPhone(a) && hasPhone(b) && internationalNumber(a).equals(internationalNumber(b));
+    }
+
+    /** "+40744123456" for every form of a Romanian number; other numbers as dialNumber() gives them. */
+    static String internationalNumber(String phone) {
+        String number = dialNumber(phone);
+        if (number.startsWith("00")) {
+            return "+" + number.substring(2);
+        }
+        if (number.startsWith("+")) {
+            return number;
+        }
+        if (number.startsWith("0")) {
+            return "+40" + number.substring(1); // a national number: 07xx xxx xxx
+        }
+        if (number.startsWith("40") && number.length() == 11) {
+            return "+" + number; // 40 7xx xxx xxx without the plus
+        }
+        return number;
+    }
+
+    /**
      * Whether a vehicle has a phone number to call or to send an SMS to. No number: null, empty,
      * "null" (a JSON null read as text) or a text without digits.
      */

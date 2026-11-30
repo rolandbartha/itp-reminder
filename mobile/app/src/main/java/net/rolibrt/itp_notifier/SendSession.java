@@ -3,9 +3,11 @@ package net.rolibrt.itp_notifier;
 import androidx.lifecycle.ViewModel;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 
@@ -34,6 +36,13 @@ public class SendSession extends ViewModel {
     private final Set<Long> takenOut = new HashSet<>();
     /** The vehicles of the send that a reload or the filter took out (not the user): "skipped". */
     private final Set<Long> skipped = new HashSet<>();
+    /**
+     * Vehicles of the send whose number a reload changed: a copy with the new number. If the user checks
+     * such a vehicle again, the send uses this copy: the SMS goes to the number the list shows.
+     */
+    private final Map<Long, DataEntry> newNumbers = new HashMap<>();
+    /** Vehicles of the send whose number a reload removed: checked again, they still get no SMS. */
+    private final Set<Long> numberGone = new HashSet<>();
     /** The number of vehicles at the start of the send. */
     int total;
     /** The vehicles handed to an SMS app: the server marks them as reminded after the last vehicle. */
@@ -59,6 +68,8 @@ public class SendSession extends ViewModel {
         }
         takenOut.clear();
         skipped.clear();
+        newNumbers.clear();
+        numberGone.clear();
         total = vehicles.size();
         handedIds.clear();
         realRun = real;
@@ -92,8 +103,15 @@ public class SendSession extends ViewModel {
             return;
         }
         if (selected) {
+            if (numberGone.contains(id)) {
+                return; // no number to send to (the list does not let the user check it either)
+            }
             takenOut.remove(id);
             skipped.remove(id);
+            DataEntry withNewNumber = newNumbers.remove(id);
+            if (withNewNumber != null) {
+                replaceCopy(withNewNumber);
+            }
         } else {
             takenOut.add(id);
         }
@@ -117,7 +135,8 @@ public class SendSession extends ViewModel {
 
     /**
      * The list of the send's server loaded again: a vehicle of the send whose phone number is gone or
-     * changed there is taken out. The send would otherwise use the old number of its copy.
+     * changed there is taken out. The send would otherwise use the old number of its copy. The same
+     * number in another form ("0744 ..." and "+40 744 ...") is no change.
      */
     void takeOutChangedPhones(List<DataEntry> listed) {
         if (!sending) {
@@ -125,11 +144,27 @@ public class SendSession extends ViewModel {
         }
         for (DataEntry copy : queue) {
             for (DataEntry entry : listed) {
-                if (entry.getId().equals(copy.getId()) && (!Utils.hasPhone(entry.getPhone())
-                        || !Utils.dialNumber(entry.getPhone()).equals(Utils.dialNumber(copy.getPhone())))) {
-                    if (takenOut.add(copy.getId())) skipped.add(copy.getId());
+                if (!entry.getId().equals(copy.getId()) || Utils.samePhone(entry.getPhone(), copy.getPhone())) {
+                    continue;
+                }
+                if (takenOut.add(copy.getId())) skipped.add(copy.getId());
+                if (Utils.hasPhone(entry.getPhone())) {
+                    newNumbers.put(copy.getId(), copy(entry));
+                    numberGone.remove(copy.getId());
+                } else {
+                    numberGone.add(copy.getId());
+                    newNumbers.remove(copy.getId());
                 }
             }
+        }
+    }
+
+    /** The send's copy of this vehicle is replaced, in its place in the order. */
+    private void replaceCopy(DataEntry replacement) {
+        List<DataEntry> copies = new ArrayList<>(queue);
+        queue.clear();
+        for (DataEntry copy : copies) {
+            queue.add(copy.getId().equals(replacement.getId()) ? replacement : copy);
         }
     }
 
@@ -177,6 +212,8 @@ public class SendSession extends ViewModel {
         queue.clear();
         takenOut.clear();
         skipped.clear();
+        newNumbers.clear();
+        numberGone.clear();
         steps.reset();
         sending = false;
     }
