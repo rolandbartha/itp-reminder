@@ -1,14 +1,22 @@
 package net.rolibrt.itp_reminder.controllers;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.models.Setting;
 import net.rolibrt.itp_reminder.repositories.DataEntryRepository;
 import net.rolibrt.itp_reminder.repositories.SettingsRepository;
 import net.rolibrt.itp_reminder.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 
+import java.io.IOException;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -20,7 +28,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** The REST API of the phone app: API key check, due entries, marking entries as reminded. */
+/**
+ * The REST API of the phone app: API key check, due entries, marking entries as reminded. The errors are
+ * tested through the real server: MockMvc does not forward errors to /error the way the servlet container does.
+ */
 class ApiIT extends IntegrationTest {
 
     private static final String HEADER = "X-API-KEY";
@@ -32,8 +43,33 @@ class ApiIT extends IntegrationTest {
     @Autowired
     private SettingsRepository settings;
 
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    private final ObjectMapper json = new ObjectMapper();
+
     private DataEntry reload(DataEntry entry) {
         return entries.findById(entry.getId()).orElseThrow();
+    }
+
+    /** A POST of this body to /api/update with the key, through the real server. */
+    private HttpResponse<String> update(String contentType, String body) throws IOException, InterruptedException {
+        HttpRequest.Builder request = request("/api/update").header(HEADER, KEY).POST(HttpRequest.BodyPublishers.ofString(body));
+        if (contentType != null) {
+            request.header("Content-Type", contentType);
+        }
+        return send(request);
+    }
+
+    /** The answer is the small JSON error of the API, never the HTML error page of the web pages. */
+    private void assertJsonError(HttpResponse<String> response, int status, String error) throws IOException {
+        assertThat(response.statusCode()).isEqualTo(status);
+        assertThat(response.headers().firstValue("Content-Type")).hasValueSatisfying(type ->
+                assertThat(MediaType.parseMediaType(type).isCompatibleWith(MediaType.APPLICATION_JSON)).as(type).isTrue());
+        JsonNode body = json.readTree(response.body());
+        assertThat(body.size()).as(response.body()).isEqualTo(2);
+        assertThat(body.path("error").asText()).isEqualTo(error);
+        assertThat(body.path("status").asInt()).isEqualTo(status);
     }
 
     @Test
@@ -114,6 +150,83 @@ class ApiIT extends IntegrationTest {
     @Test
     void anEmptyListOfIdsIsABadRequest() throws Exception {
         mvc.perform(post("/api/update").header(HEADER, KEY).contentType(MediaType.APPLICATION_JSON).content("{\"ids\":[]}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.error").value(ApiController.NO_IDS))
+                .andExpect(jsonPath("$.status").value(400));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{}", "{\"ids\":null}", "{\"ids\":[]}", "{\"id\":[1]}"})
+    void anUpdateWithoutIdsIsABadRequestInJson(String body) throws Exception {
+        assertJsonError(update("application/json", body), 400, ApiController.NO_IDS);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"{\"ids\":[1", "not json", "", "null", "{\"ids\":[\"BH 12 KLM\"]}", "[1, 2]"})
+    void aBodyThatIsNotTheJsonOfAnUpdateIsABadRequestInJson(String body) throws Exception {
+        DataEntry entry = data.entryExpiringIn("DUE", 4, false);
+
+        assertJsonError(update("application/json", body), 400, "Bad Request");
+        assertThat(reload(entry).isReminded()).isFalse();
+    }
+
+    @Test
+    void aBodyThatIsNotJsonIsUnsupportedMediaTypeInJson() throws Exception {
+        String body = "{\"ids\":[1]}";
+
+        assertJsonError(update("text/plain", body), 415, "Unsupported Media Type");
+        assertJsonError(update(null, body), 415, "Unsupported Media Type");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/no-such-path", "/api/entries/1", "/api"})
+    void anUnknownApiPathIsNotFoundInJson(String path) throws Exception {
+        assertJsonError(send(request(path).header(HEADER, KEY)), 404, "Not Found");
+    }
+
+    @Test
+    void aWrongMethodIsMethodNotAllowedInJson() throws Exception {
+        HttpResponse<String> getUpdate = send(request("/api/update").header(HEADER, KEY));
+        HttpResponse<String> postEntries = send(request("/api/entries").header(HEADER, KEY)
+                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString("{}")));
+
+        assertJsonError(getUpdate, 405, "Method Not Allowed");
+        assertThat(getUpdate.headers().firstValue("Allow")).hasValue("POST");
+        assertJsonError(postEntries, 405, "Method Not Allowed");
+        assertThat(postEntries.headers().firstValue("Allow")).hasValue("GET");
+    }
+
+    @Test
+    void aServerErrorIsInJsonWithoutTheDetailsOfTheFailure() throws Exception {
+        DataEntry entry = data.entryExpiringIn("DUE", 4, false);
+        // The database itself refuses the update
+        jdbc.execute("CREATE TRIGGER fail_api_update BEFORE UPDATE ON data_entry FOR EACH ROW "
+                + "SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'test failure'");
+        HttpResponse<String> response;
+        try {
+            response = update("application/json", "{\"ids\":[" + entry.getId() + "]}");
+        } finally {
+            jdbc.execute("DROP TRIGGER fail_api_update");
+        }
+
+        assertJsonError(response, 500, "Internal Server Error");
+        assertThat(response.body()).doesNotContain("test failure");
+        assertThat(reload(entry).isReminded()).isFalse();
+    }
+
+    @Test
+    void theKeyCheckStillAnswersWithPlainTextAndNoJson() throws Exception {
+        // As before the JSON errors: 401, the text "Invalid API Key" and no content type, also for an
+        // unknown path or a bad body
+        for (HttpRequest.Builder request : new HttpRequest.Builder[]{request("/api/entries"),
+                request("/api/entries").header(HEADER, "wrong-key"), request("/api/no-such-path"),
+                request("/api/update").POST(HttpRequest.BodyPublishers.ofString("not json"))}) {
+            HttpResponse<String> response = send(request);
+
+            assertThat(response.statusCode()).isEqualTo(401);
+            assertThat(response.body()).isEqualTo("Invalid API Key");
+            assertThat(response.headers().firstValue("Content-Type")).isEmpty();
+        }
     }
 }
