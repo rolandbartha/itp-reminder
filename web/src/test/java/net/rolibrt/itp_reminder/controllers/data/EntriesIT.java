@@ -244,6 +244,22 @@ class EntriesIT extends IntegrationTest {
         assertThat(entries.count()).isZero();
     }
 
+    @Test
+    void aDurationThatIsNotAWholeNumberShowsTheFormWithAMessageInThePageLanguage() throws Exception {
+        // <input type="number"> lets a browser send "12.0" or "1e1": numbers, but not an Integer for Spring
+        for (String duration : new String[]{"12.0", "1e1"}) {
+            mvc.perform(post("/entries/add").with(loggedInAs(moderator)).with(csrf()).cookie(new Cookie("lang", "ro"))
+                            .param("phone", "+40744123456").param("tag", "BH 12 KLM")
+                            .param("date", INSPECTED.toString()).param("duration", duration))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("entries/add"))
+                    .andExpect(model().attributeHasFieldErrors("entry", "duration"))
+                    .andExpect(content().string(containsString("Durata trebuie să fie un număr întreg de luni, de la 1 la 36.")))
+                    .andExpect(content().string(not(containsString("Failed to convert"))));
+        }
+        assertThat(entries.count()).isZero();
+    }
+
     /** The opening tag of the element with this id, for example {@code <input ... id="tag" ...>}. */
     private static String openingTag(String html, String element, String id) {
         Matcher tag = Pattern.compile("<" + element + "\\b[^>]*\\bid=\"" + id + "\"[^>]*>").matcher(html);
