@@ -14,8 +14,6 @@ declare namespace bootstrap {
 interface IntlTelInputOptions {
     initialCountry?: string;
     preferredCountries?: string[];
-    /** Country names by iso2 code ({ de: 'Germania' }); a country without a name here keeps the English one. */
-    localizedCountries?: Record<string, string> | null;
     utilsScript?: string;
 }
 
@@ -30,13 +28,17 @@ interface IntlTelInputCountryData {
 interface IntlTelInputCountry {
     /** Lower case: "ro" */
     iso2: string;
-    /** The English name */
+    /** The English name; a page can change it before the first field is made. */
     name: string;
     dialCode: string;
 }
 
 /** The functions of the library that do not belong to one field. */
 interface IntlTelInputGlobals {
+    /**
+     * The library's own list of countries, in the order of the country list. A page can change the names
+     * and the order before the first field is made (the library's documentation says so).
+     */
     getCountryData(): IntlTelInputCountry[];
 }
 
@@ -63,6 +65,8 @@ interface Window {
  * Intl.DisplayNames (ES2020): the names of regions, languages and scripts in a language. tsconfig.json has
  * only the ES2019 library types, so this declares the part that the scripts use. Older browsers (Safari
  * before 14.1) do not have it, so a script must check that it exists.
+ * When "lib" in tsconfig.json is raised to ES2020 or later, remove this block: the library then declares
+ * Intl.DisplayNames itself, and these declarations collide with it (TS2451, TS2717).
  * https://developer.mozilla.org/docs/Web/JavaScript/Reference/Global_Objects/Intl/DisplayNames
  */
 declare namespace Intl {

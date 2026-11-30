@@ -26,10 +26,15 @@ class PhoneScriptTest {
         // The browser names every country of the library's list; English pages keep the library's names
         assertThat(script).contains("const lang = document.documentElement.lang;", "lang === 'en'",
                 "new Intl.DisplayNames([lang], { type: 'region', fallback: 'none' })",
-                "window.intlTelInputGlobals.getCountryData()", "localizedCountries: localizedCountries",
+                "window.intlTelInputGlobals.getCountryData()",
                 // Old browsers without Intl.DisplayNames keep the English names instead of an error
                 "!Intl.DisplayNames",
-                // The library sorts by character codes; the script sorts the list in the page language
-                "localeCompare(nameOf(b), lang)");
+                // In the order of the page language; the localizedCountries option sorts by character codes
+                "countries.sort((a, b) => a.name.localeCompare(b.name, lang))")
+                .doesNotContain("localizedCountries:", "iti__country-list");
+        // The library reads its country data when the field is made, so the names change before that,
+        // also on phones (where the list is in a box at the end of <body>, outside the field's box)
+        assertThat(script.indexOf("translateCountries();")).isPositive()
+                .isLessThan(script.indexOf("window.intlTelInput(input, {"));
     }
 }
