@@ -15,6 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -105,6 +107,20 @@ class ProfileIT extends IntegrationTest {
 
         assertThat(html).contains("/profile/remove-device/" + device.getId())
                 .doesNotContain("id=\"no-devices\"", "You have no trusted devices");
+    }
+
+    @Test
+    void theClassicDeviceTableWritesEnglishDatesDayFirst() throws Exception {
+        TrustedDevice device = device(maria, "token-maria");
+        device.setCreatedAt(LocalDateTime.of(2025, 9, 30, 14, 5).atZone(ZoneId.systemDefault()).toInstant());
+        // In the future: the nightly cleanup deletes expired devices
+        device.setExpiresAt(LocalDateTime.of(2099, 10, 7, 14, 5).atZone(ZoneId.systemDefault()).toInstant());
+        devices.save(device);
+
+        String html = profileWithTwoFactor("classic");
+
+        // Not "September 30, 2025 14:05"
+        assertThat(html).contains("<td>30 September 2025, 14:05</td>", "<td>7 October 2099, 14:05</td>");
     }
 
     @Test

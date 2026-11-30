@@ -8,6 +8,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.autoconfigure.context.MessageSourceProperties;
 import org.springframework.context.MessageSource;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -87,6 +89,22 @@ class MessageFormatsTest {
                 .isEqualTo("duminică, 29 noiembrie 2026 · fereastra de reamintire: până la 10 dec. 2026");
         assertThat(text("hu", "home.subtitle", "2026. november 29., vasárnap", "2026. dec. 10."))
                 .isEqualTo("2026. november 29., vasárnap · emlékeztetési időszak vége: 2026. dec. 10.");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // English is day first, as the date fields (dd/mm/yyyy) and the new design: not "September 30, 2025"
+            "en | format.dateLong | 30 September 2025",
+            "en | format.dateTime | 30 September 2025, 14:05",
+            "ro | format.dateLong | 30 septembrie 2025",
+            "ro | format.dateTime | 30 septembrie 2025, 14:05",
+            "hu | format.dateLong | 2025. szeptember 30.",
+            "hu | format.dateTime | 2025. szeptember 30. 14:05"})
+    void theClassicDatesUseTheDateOrderOfThePageLanguage(String language, String key, String expected) {
+        Locale locale = SupportedLocales.parse(language).orElseThrow();
+        DateTimeFormatter format = DateTimeFormatter.ofPattern(MESSAGES.getMessage(key, null, locale), locale);
+
+        assertThat(format.format(LocalDateTime.of(2025, 9, 30, 14, 5))).isEqualTo(expected);
     }
 
     @ParameterizedTest
