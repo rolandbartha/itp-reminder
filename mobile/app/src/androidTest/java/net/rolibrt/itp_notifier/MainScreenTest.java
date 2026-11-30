@@ -76,6 +76,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
@@ -103,6 +104,8 @@ public class MainScreenTest {
     private volatile int updateCode = 200;
     /** How long the answers of GET /api/entries and POST /api/update take. */
     private volatile long entriesDelayMillis, updateDelayMillis;
+    /** When set, POST /api/update answers only after this opens (at most 20 s). */
+    private volatile CountDownLatch updateAnswer;
     /** The texts of the toasts since recordToasts(). */
     private final List<String> toasts = new CopyOnWriteArrayList<>();
 
@@ -132,6 +135,9 @@ public class MainScreenTest {
         MainActivity.returnDelayMillis = MainActivity.RETURN_DELAY_MILLIS;
         MainActivity.smsUriScheme = MainActivity.SMS_URI_SCHEME;
         Intents.release();
+        if (updateAnswer != null) {
+            updateAnswer.countDown(); // a failed test can leave an update waiting
+        }
         server.shutdown();
         prefs.edit().clear().commit();
         pendingMarks().edit().clear().commit();
@@ -152,6 +158,14 @@ public class MainScreenTest {
                                     .setHeadersDelay(entriesDelayMillis, TimeUnit.MILLISECONDS);
                 }
                 if ("POST".equals(request.getMethod()) && "/api/update".equals(request.getPath())) {
+                    CountDownLatch answer = updateAnswer;
+                    if (answer != null) {
+                        try {
+                            answer.await(20, TimeUnit.SECONDS);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
                     return new MockResponse().setResponseCode(updateCode).setBody("{}")
                             .setHeadersDelay(updateDelayMillis, TimeUnit.MILLISECONDS);
                 }
@@ -415,29 +429,51 @@ public class MainScreenTest {
         }
     }
 
-    @Test
-    public void anUpdateThatEndsAfterADesignChangeSavesTheMarksAndDoesNotReachTheOldScreen() {
+    /**
+     * Vehicle 2 (BH 12 KLM) waits for its mark, so the start of the screen sends POST /update. Its
+     * answer waits until the screen is rebuilt in the classic look (design switch, Save), and the
+     * list answers of the rebuilt screen come only after that update has ended: the list was read
+     * before the mark, so it still has vehicle 2.
+     */
+    private ActivityScenario<MainActivity> rebuildTheScreenWhileTheMarkUpdateRuns() {
         useRealSms();
-        // An earlier send handed vehicle 2 (BH 12 KLM) to the SMS app: the start of the screen marks it
         new PendingMarks(context()).add(apiServer(), 2);
-        updateDelayMillis = 4000;
+        updateAnswer = new CountDownLatch(1);
+        ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class);
+        eventually(() -> assertEquals("the update is on its way", 1, postCount()));
+        entriesDelayMillis = 5000;
+        onView(withId(R.id.button_settings)).perform(click());
+        onView(withId(R.id.designSwitch)).perform(scrollTo(), click());
+        onView(withId(R.id.btnSaveSettings)).perform(click());
+        eventually(() -> scenario.onActivity(activity ->
+                assertNull("rebuilt in the classic look", activity.findViewById(R.id.titleText))));
+        updateAnswer.countDown(); // the update ends on the old, destroyed screen
+        return scenario;
+    }
 
-        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
-            eventually(() -> assertEquals("the update is on its way", 1, postCount()));
-            onView(withId(R.id.button_settings)).perform(click());
-            onView(withId(R.id.designSwitch)).perform(scrollTo(), click());
-            onView(withId(R.id.btnSaveSettings)).perform(click());
-
-            waitForText("BH 07 RTX"); // the rebuilt classic screen loads its own list
+    @Test
+    public void anUpdateThatEndsAfterADesignChangeSavesTheMarkAndTheRebuiltScreenStillHidesTheVehicle() {
+        try (ActivityScenario<MainActivity> scenario = rebuildTheScreenWhileTheMarkUpdateRuns()) {
             eventually(() -> assertTrue("the old screen saved the mark as done",
                     new PendingMarks(context()).ids(apiServer()).isEmpty()));
-            SystemClock.sleep(2000); // a list load that the old screen started would have answered
-            scenario.onActivity(activity -> {
-                assertNull("the classic layout has no title", activity.findViewById(R.id.titleText));
-                assertEquals(Lifecycle.State.RESUMED, activity.getLifecycle().getCurrentState());
-            });
+            // A list load of the old screen would take the newest place, and the rebuilt screen would stay empty
+            waitForText("BH 07 RTX");
+            // Its list was read before the mark: the update of the old screen must still hide vehicle 2 here
+            onView(withText("BH 12 KLM")).check(doesNotExist());
             assertEquals("no second update", 1, postCount());
-            onView(withText("BH 12 KLM")).check(doesNotExist()); // marked: not offered again
+            scenario.onActivity(activity -> assertEquals(Lifecycle.State.RESUMED, activity.getLifecycle().getCurrentState()));
+        }
+    }
+
+    @Test
+    public void aFailedUpdateThatEndsAfterADesignChangeStillSaysSoAndKeepsTheMark() {
+        updateCode = 500;
+        recordToasts();
+        try (ActivityScenario<MainActivity> ignored = rebuildTheScreenWhileTheMarkUpdateRuns()) {
+            assertAToastShows(str(R.string.update_failed));
+            assertTrue("the mark still waits", new PendingMarks(context()).ids(apiServer()).contains(2L));
+            waitForText("BH 07 RTX");
+            onView(withText("BH 12 KLM")).check(doesNotExist()); // handed to the SMS app: never offered again
         }
     }
 

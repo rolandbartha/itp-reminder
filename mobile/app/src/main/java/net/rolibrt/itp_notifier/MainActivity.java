@@ -752,14 +752,16 @@ public class MainActivity extends AppCompatActivity {
         if (marked) {
             pendingMarks.remove(server, ids);
             loads.marked(server, ids); // an answer read before this update must not show them again
+        } else if (announceFailure) {
+            // Also from a screen that was rebuilt meanwhile: the new screen does not try again until
+            // its next resume, so the user must hear that the marks still wait
+            Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
         }
         if (isDestroyed()) {
             // Rebuilt meanwhile (see runOnScreen): the marks above are saved, and the new screen,
-            // which loads its own list, hides these vehicles through session.loads
+            // which loads its own list, hides these vehicles through session.loads. A load started
+            // here would take the newest place from the new screen's load, and its list would not show.
             return;
-        }
-        if (!marked && announceFailure) {
-            Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
         }
         fetchData(!endOfSend);
     }
