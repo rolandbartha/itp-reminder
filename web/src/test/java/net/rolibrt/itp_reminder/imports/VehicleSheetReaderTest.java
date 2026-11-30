@@ -1,5 +1,7 @@
 package net.rolibrt.itp_reminder.imports;
 
+import com.alibaba.excel.EasyExcel;
+import net.rolibrt.itp_reminder.dtos.DataEntryCSV;
 import net.rolibrt.itp_reminder.support.Sheets.Error;
 import net.rolibrt.itp_reminder.support.Sheets.Formatted;
 import org.apache.poi.ss.usermodel.FormulaError;
@@ -112,6 +114,118 @@ class VehicleSheetReaderTest {
                         tuple("import.problem.unknownColumn", List.of("Detials", columns)),
                         tuple("import.problem.unknownColumn", List.of("Remindd", columns)),
                         tuple("import.problem.missingColumn", List.of("Tag")));
+    }
+
+    @Test
+    void anExportedFileHasNoProblem() throws IOException {
+        byte[] file;
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            // As EntriesController writes the export
+            EasyExcel.write(out, DataEntryCSV.class).sheet("Entries").doWrite(List.of(
+                    new DataEntryCSV(1L, "+40744123456", "BH 12 KLM", LocalDate.of(2025, 12, 2), 12, "admin", false, "Dacia"),
+                    new DataEntryCSV(2L, "+40755000111", "CJ 45 DOR", LocalDate.of(2026, 1, 15), 24, "", true, null)));
+            file = out.toByteArray();
+        }
+
+        VehicleSheet sheet = read(file);
+
+        assertThat(sheet.problems()).isEmpty();
+        assertThat(sheet.missingColumns()).isEmpty();
+        assertThat(VehicleRowRules.check(sheet.rows(), sheet.missingColumns()).problems()).isEmpty();
+        assertThat(sheet.rows()).extracting(SheetRow::plate, row -> row.cells().getDetails())
+                .containsExactly(tuple("BH 12 KLM", "Dacia"), tuple("CJ 45 DOR", null));
+    }
+
+    /**
+     * The library compares the names after String.trim(), which keeps these characters: such a column
+     * looks right, but the library does not read it. U+3000 ideographic space, U+2003 em space, U+00A0
+     * no-break space, U+200B zero-width space.
+     */
+    @ParameterizedTest
+    @ValueSource(strings = {"Details\u3000", "Details\u2003", "Details\u00A0", "Details\u200B", "\u3000Details", "details\u3000"})
+    void aColumnNameWithASpaceThatTheLibraryKeepsIsAProblemThatShowsTheName(String name) {
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Date", "Duration", name),
+                row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "Dacia Logan")));
+
+        // The name in quotes with the extra character, so the user sees that there is one
+        assertThat(sheet.problems()).extracting(ImportProblem::row, ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple(null, "import.problem.misspelledColumn", List.of(name, "Details")));
+    }
+
+    @Test
+    void aRequiredColumnWithASpaceThatTheLibraryKeepsIsOneProblemNotAnEmptyCellInEveryRow() {
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag\u3000", "Date", "Duration"),
+                row("+40744123456", "BH 12 KLM", "2025-12-02", 12),
+                row("+40755000111", "CJ 45 DOR", "2025-12-02", 12)));
+
+        assertThat(sheet.problems()).extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple("import.problem.misspelledColumn", List.of("Tag\u3000", "Tag")));
+        // Not read, so not checked in the rows (no "The plate is empty." in every row)
+        assertThat(sheet.missingColumns()).containsExactly("Tag");
+        assertThat(VehicleRowRules.check(sheet.rows(), sheet.missingColumns()).problems()).isEmpty();
+    }
+
+    @Test
+    void aSpaceThatTheLibraryRemovesIsNotAProblem() {
+        VehicleSheet sheet = read(xlsx(List.of(" Phone", "Tag ", "Date\t", "Duration", "  Details  "),
+                row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "Dacia Logan")));
+
+        assertThat(sheet.problems()).isEmpty();
+        assertThat(sheet.missingColumns()).isEmpty();
+        assertThat(sheet.rows()).extracting(SheetRow::plate, row -> row.cells().getDetails())
+                .containsExactly(tuple("BH 12 KLM", "Dacia Logan"));
+    }
+
+    @Test
+    void twoColumnsWithTheSameNameAreAProblemThatNamesTheColumn() {
+        // The library reads only one of them: the values of the other would be lost
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Details", "Date", "Duration", "Details", " Tag", "Details"),
+                row("+40744123456", "BH 12 KLM", "Dacia", "2025-12-02", 12, "Logan", "BH 12 KLM", "1.5 dCi")));
+
+        // One problem for each name, in the order of the columns
+        assertThat(sheet.problems()).extracting(ImportProblem::row, ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple(null, "import.problem.duplicateColumn", List.of("Details")),
+                        tuple(null, "import.problem.duplicateColumn", List.of("Tag")));
+        assertThat(sheet.missingColumns()).isEmpty();
+    }
+
+    @Test
+    void aDuplicatedUnknownOrMisspelledColumnIsOneProblem() {
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Detials", "Date", "Duration", "Detials", "reminded", "reminded"),
+                row("+40744123456", "BH 12 KLM", "Dacia", "2025-12-02", 12, "Logan", false, false)));
+
+        String columns = "Id, Phone, Tag, Date, Duration, Creator, Reminded, Details";
+        assertThat(sheet.problems()).extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple("import.problem.unknownColumn", List.of("Detials", columns)),
+                        tuple("import.problem.misspelledColumn", List.of("reminded", "Reminded")));
+    }
+
+    @Test
+    void theHeaderProblemsComeBeforeTheMissingColumns() {
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Phone", "Date", "Detials", "Duration"),
+                row("+40744123456", "+40744123456", "2025-12-02", "Dacia", 12)));
+
+        assertThat(sheet.problems()).extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()).get(0))
+                .containsExactly(tuple("import.problem.duplicateColumn", "Phone"),
+                        tuple("import.problem.unknownColumn", "Detials"),
+                        tuple("import.problem.missingColumn", "Tag"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {" ", "\u3000", "\u00A0", "\u200B"})
+    void aHeaderCellThatLooksEmptyIsNotAProblem(String name) {
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Date", "Duration", name),
+                row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "")));
+
+        assertThat(sheet.problems()).isEmpty();
+        assertThat(sheet.rows()).hasSize(1);
+    }
+
+    @Test
+    void theVisiblePartOfANameHasNoSpacesOrInvisibleCharactersAtItsEnds() {
+        assertThat(VehicleSheetReader.visiblePart("\u3000\u00A0Details\u200B\uFEFF ")).isEqualTo("Details");
+        assertThat(VehicleSheetReader.visiblePart("Due date")).isEqualTo("Due date");
+        assertThat(VehicleSheetReader.visiblePart("\u2003\u200B")).isEmpty();
     }
 
     @Test
