@@ -309,7 +309,8 @@
 <div th:fragment="footer">
     <footer th:class="${display.clarity()} ? 'clarity-footer' : 'bg-light border-top py-3 mt-5'">
         <div class="container text-center">
-            <p class="mb-0 text-muted" th:text="#{footer.copyright}">&copy; 2025 Roland-Mark Bartha. All rights reserved.</p>
+            <!--/* The current year, from the server's clock (as the expiry dates are) */-->
+            <p class="mb-0 text-muted" th:text="#{footer.copyright(${#temporals.year(#temporals.createNow())})}">&copy; 2026 Roland-Mark Bartha. All rights reserved.</p>
         </div>
     </footer>
     <!--/* Texts for the scripts, in the page language. A script reads them from these attributes, so a

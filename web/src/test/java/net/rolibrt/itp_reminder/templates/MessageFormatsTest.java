@@ -89,6 +89,16 @@ class MessageFormatsTest {
                 .isEqualTo("2026. november 29., vasárnap · emlékeztetési időszak vége: 2026. dec. 10.");
     }
 
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "en | © 2026 Roland-Mark Bartha. All rights reserved.",
+            "ro | © 2026 Roland-Mark Bartha. Toate drepturile rezervate.",
+            "hu | © 2026 Roland-Mark Bartha. Minden jog fenntartva."})
+    void theFooterShowsTheYearItIsGivenWithoutAThousandsSeparator(String language, String expected) {
+        // The footer passes the year as a number (#temporals.year); a plain {0} would write 2,026 or 2.026
+        assertThat(text(language, "footer.copyright", 2026)).isEqualTo(expected);
+    }
+
     @Test
     void aTextWithoutATranslationFallsBackToEnglishNotToTheServerLanguage() {
         Locale german = Locale.GERMAN;

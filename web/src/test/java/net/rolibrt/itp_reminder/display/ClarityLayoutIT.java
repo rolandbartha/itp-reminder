@@ -10,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.time.Year;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,6 +51,16 @@ class ClarityLayoutIT extends IntegrationTest {
         assertThat(entries)
                 .contains("images/logo", "Data Entries", "Welcome,", "class=\"bg-light border-top py-3 mt-5\"")
                 .doesNotContain("clarity-header", "clarity-footer");
+    }
+
+    @Test
+    void theFooterShowsTheCurrentYearInBothDesigns() throws Exception {
+        String copyright = "© " + Year.now().getValue() + " Roland-Mark Bartha. All rights reserved.";
+
+        List<String> pages = List.of(page(get("/home").with(admin())), page(get("/home").with(admin()).cookie(CLASSIC)),
+                page(get("/login")), page(get("/login").cookie(CLASSIC)));
+
+        assertThat(pages).allSatisfy(html -> assertThat(html).contains(copyright));
     }
 
     @Test
