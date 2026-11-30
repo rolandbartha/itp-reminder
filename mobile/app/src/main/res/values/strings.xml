@@ -22,7 +22,6 @@
     <string name="error_fetch_failed">Could not load the vehicles: %s</string>
     <string name="error_server">Server error</string>
     <string name="error_parse">The server answer could not be read</string>
-    <string name="sms_permission_denied">SMS permission denied</string>
     <string name="no_sms_sent">No SMS was sent.</string>
     <string name="test_mode_nothing_sent">Test mode: no SMS was sent and nothing was marked as reminded.</string>
     <string name="all_sms_handled">All SMS messages handled.</string>

@@ -45,6 +45,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.SystemClock;
 import android.view.View;
@@ -73,6 +74,7 @@ import org.junit.runner.RunWith;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -296,13 +298,6 @@ public class MainScreenTest {
 
     private void useRealSms() {
         prefs.edit().putBoolean(SettingsActivity.KEY_SMS_SERVICE, true).commit();
-        grantSmsPermission();
-    }
-
-    /** A send asks for the SMS permission first, also in test mode: no system dialog in the tests. */
-    private static void grantSmsPermission() {
-        InstrumentationRegistry.getInstrumentation().getUiAutomation()
-                .grantRuntimePermission(context().getPackageName(), Manifest.permission.SEND_SMS);
     }
 
     /**
@@ -546,8 +541,20 @@ public class MainScreenTest {
     }
 
     @Test
+    public void theAppAsksForNoSmsPermission() throws PackageManager.NameNotFoundException {
+        // It never sends an SMS itself: it opens the SMS app (ACTION_SENDTO), which needs no permission.
+        // An SMS permission only made Play Protect warn about each new build.
+        String[] requested = context().getPackageManager()
+                .getPackageInfo(context().getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
+        List<String> permissions = requested == null ? List.of() : Arrays.asList(requested);
+        for (String sms : new String[]{Manifest.permission.SEND_SMS, Manifest.permission.READ_SMS,
+                Manifest.permission.RECEIVE_SMS}) {
+            assertFalse(sms, permissions.contains(sms));
+        }
+    }
+
+    @Test
     public void aTestSendOpensNoSmsAppAndTellsTheServerNothing() {
-        grantSmsPermission();
         try (ActivityScenario<MainActivity> ignored = openMainScreen("BH 12 KLM")) {
             onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
             onView(withId(R.id.sendAllButton)).perform(click());
@@ -773,7 +780,6 @@ public class MainScreenTest {
             six[i] = entry(i + 1, plate(i + 1), phone(i + 1), 2, null);
         }
         entriesBody = json(six);
-        grantSmsPermission();
 
         try (ActivityScenario<MainActivity> scenario = openMainScreen(plate(1))) {
             onView(withId(R.id.selectAllButton)).perform(click());

@@ -32,7 +32,7 @@ public class RealSendStepsTest {
 
     @Test
     public void aResumeWithoutTheSmsAppSchedulesNothing() {
-        // For example the return from the SMS permission dialog: no second send loop
+        // For example the return from a dialog: no second send loop
         assertFalse(steps.paused());
         assertFalse(steps.resumed());
 
