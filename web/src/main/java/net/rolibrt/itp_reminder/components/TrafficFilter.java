@@ -17,6 +17,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 
@@ -38,11 +39,13 @@ public class TrafficFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain)
             throws ServletException, IOException {
-        String path = request.getRequestURI();
+        // The path as Spring Security and Spring MVC route it: decoded and without ";..." parts. The raw
+        // URI let "/%61pi/entries" skip the API key check, while the request still reached the API.
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         String method = request.getMethod();
         if (!appVariables.isProduction()) {
             String queryString = request.getQueryString();
-            logger.info("Incoming Request: {} {}{}", method, path, (queryString != null ? "?" + queryString : ""));
+            logger.info("Incoming Request: {} {}{}", method, request.getRequestURI(), (queryString != null ? "?" + queryString : ""));
         }
         if (path.startsWith("/api/")) {
             String apiKey = request.getHeader(settingsService.getString("api-header-name", "X-API-KEY"));
