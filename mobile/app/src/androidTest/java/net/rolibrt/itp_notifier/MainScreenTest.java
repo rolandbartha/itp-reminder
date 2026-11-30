@@ -1059,6 +1059,50 @@ public class MainScreenTest {
     }
 
     @Test
+    public void theSendResultClosesWithOkAndStaysAfterATurnOfThePhone() {
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            String result = str(R.string.test_mode_nothing_sent);
+            assertTheSendResultShows(result);
+
+            scenario.recreate(); // a turn of the phone while the result shows
+            assertTheSendResultShows(result);
+
+            onView(withId(com.google.android.material.R.id.snackbar_action)).perform(click());
+            eventually(() -> onView(withId(com.google.android.material.R.id.snackbar_text)).check(doesNotExist()));
+            scenario.recreate();
+            SystemClock.sleep(500);
+            onView(withId(com.google.android.material.R.id.snackbar_text)).check(doesNotExist()); // read: not again
+        }
+    }
+
+    @Test
+    public void aTurnOfThePhoneBeforeTheEndOfSendUpdateKeepsNoCheck() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000; // the next step waits for goOnWithTheSend
+        updateAnswer = new CountDownLatch(1); // the end-of-send update waits for the server
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+            // During the send the user checks a vehicle that is not part of it
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).perform(click());
+
+            goOnWithTheSend(scenario); // the send ends; its update waits
+            eventually(() -> assertEquals("the end-of-send update", 1, postCount()));
+            scenario.recreate(); // a turn of the phone before the update answers
+
+            waitForText("BH 07 RTX");
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).check(matches(not(isChecked())));
+            updateAnswer.countDown();
+        }
+    }
+
+    @Test
     public void aTurnOfThePhoneOutsideASendKeepsTheCheckedVehicles() {
         try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
             onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());

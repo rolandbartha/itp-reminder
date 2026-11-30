@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
@@ -65,6 +66,8 @@ public class MainActivity extends AppCompatActivity {
     private static final int SHEET_MAX_ROWS = 5;
     /** How long the result of a send stays when it says something to act on (nothing sent, vehicles taken out). */
     private static final int SEND_RESULT_MILLIS = 6000;
+    /** How long a plain result stays ("all SMS handed to the SMS app"). */
+    private static final int SHORT_RESULT_MILLIS = 2500;
     /** The checked vehicles and their server, kept when Android rebuilds the screen (a turn of the phone). */
     private static final String STATE_SELECTED = "selected_ids", STATE_SELECTED_SERVER = "selected_server";
 
@@ -219,6 +222,7 @@ public class MainActivity extends AppCompatActivity {
         if (!retryPendingMarks(true)) {
             fetchData();
         }
+        showStoredResult(); // the result of a send that ended just before a turn of the phone
     }
 
     /**
@@ -656,6 +660,14 @@ public class MainActivity extends AppCompatActivity {
         int skipped = session.skippedCount();
         session.end();
         pendingMarks.sendEnded();
+        if (!handed.isEmpty()) {
+            // At the end of a real send no vehicle stays checked. Clear the checks now, not only at the
+            // reload after the update: a turn of the phone before that answer would keep them.
+            for (DataEntry entry : dataEntryList) {
+                entry.setSelected(false);
+            }
+            adapter.notifyDataSetChanged();
+        }
         showSendMode();
         if (showResult) {
             // Nothing was really sent (test mode, or every entry skipped), or the SMS went out; and
@@ -932,10 +944,35 @@ public class MainActivity extends AppCompatActivity {
      * number of vehicles that a reload took out did not fit.
      */
     private void showSendResult(String text, boolean important) {
-        Snackbar.make(findViewById(android.R.id.content), text, important ? SEND_RESULT_MILLIS : Snackbar.LENGTH_SHORT)
+        session.result = text;
+        session.resultUntil = SystemClock.uptimeMillis() + (important ? SEND_RESULT_MILLIS : SHORT_RESULT_MILLIS);
+        showStoredResult();
+    }
+
+    /**
+     * Shows the result of the last send for the rest of its time, also on a screen that Android rebuilt
+     * meanwhile (a turn of the phone). OK closes it: the bar takes the taps on the list below it.
+     */
+    private void showStoredResult() {
+        long left = session.result == null ? 0 : session.resultUntil - SystemClock.uptimeMillis();
+        if (left <= 0) {
+            session.result = null;
+            return;
+        }
+        Snackbar bar = Snackbar.make(findViewById(android.R.id.content), session.result, (int) left)
                 .setAnchorView(sendAllButton)
                 .setTextMaxLines(8)
-                .show();
+                .setAction(R.string.ok, v -> { }); // the action closes the bar
+        bar.addCallback(new Snackbar.Callback() {
+            @Override
+            public void onDismissed(Snackbar dismissed, int event) {
+                // Read or timed out: gone. A rebuilt screen (no callback, or MANUAL) shows it again.
+                if (event == DISMISS_EVENT_ACTION || event == DISMISS_EVENT_TIMEOUT || event == DISMISS_EVENT_SWIPE) {
+                    session.result = null;
+                }
+            }
+        });
+        bar.show();
     }
 
     /** A turn of the phone rebuilds the screen with an empty list: the first list of the same server keeps these checks. */
