@@ -118,6 +118,12 @@ class MessageFormatsTest {
     }
 
     @Test
+    void theHungarianDateProblemOfTheImportUsesTheInformalYou() {
+        assertThat(text("hu", "import.problem.badDate", "31.02.2025"))
+                .isEqualTo("A(z) „31.02.2025” nem dátum. Használd az év-hónap-nap formátumot, például 2025-12-02.");
+    }
+
+    @Test
     void aTextWithoutATranslationFallsBackToEnglishNotToTheServerLanguage() {
         Locale german = Locale.GERMAN;
 

@@ -101,6 +101,32 @@ class MessagesTest {
                 assertThat(romanian.getProperty(key)).as(key).doesNotContainPattern(FORMAL_ROMANIAN));
     }
 
+    /**
+     * The formal "you" of Hungarian: the polite imperative at the start of a sentence (Használja, Adja
+     * meg, Válassza) and the pronoun Ön. A lower-case "használja" after its subject is the third person
+     * ("a kinézet ... a világos témát használja"), so the check looks only at a capitalized verb.
+     */
+    private static final Pattern FORMAL_HUNGARIAN = Pattern.compile("(?U)(?:^|[.!?:]\\s+)(?:Használja|Adja|Válassza"
+            + "|Próbálja|Írja|Ellenőrizze|Töltse|Javítsa|Olvassa|Kattintson|Kérjük)\\b|\\b(?:Ön|Önnek|Önt)\\b");
+
+    @Test
+    void theFormalHungarianPatternFindsThePoliteImperativeButNotTheThirdPerson() {
+        assertThat(List.of("Nem dátum. Használja az év-hónap-nap formátumot", "Adja meg a kódot", "Ön kijelentkezett"))
+                .allSatisfy(text -> assertThat(text).containsPattern(FORMAL_HUNGARIAN));
+        assertThat(List.of("Nem dátum. Használd az év-hónap-nap formátumot", "Add meg a kódot",
+                "A klasszikus kinézet mindig a világos témát használja.", "Önkéntes"))
+                .allSatisfy(text -> assertThat(text).doesNotContainPattern(FORMAL_HUNGARIAN));
+    }
+
+    @Test
+    void hungarianTextsUseTheInformalYouAsTheRestOfTheSite() {
+        Properties hungarian = LANGUAGES.get("messages_hu.properties");
+
+        // "Add meg a kódot", "Használd ...": a formal text in between reads as another author
+        assertThat(hungarian.stringPropertyNames()).allSatisfy(key ->
+                assertThat(hungarian.getProperty(key)).as(key).doesNotContainPattern(FORMAL_HUNGARIAN));
+    }
+
     @Test
     void everyKeyInTheTemplatesHasAText() throws IOException {
         Set<String> keys = new TreeSet<>();
