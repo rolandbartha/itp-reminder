@@ -23,6 +23,19 @@ public class SendSessionTest {
     }
 
     @Test
+    public void theListLoadsBelongToTheSessionSoARebuiltScreenOutranksTheOldOne() {
+        SendSession session = new SendSession();
+        int oldScreen = session.loads.start(); // Save in Settings loads the list, then the screen is rebuilt
+        int newScreen = session.loads.start(); // the rebuilt screen loads its own list
+
+        assertFalse("the old screen's answer does not count", session.loads.isNewest(oldScreen));
+        assertTrue(session.loads.isNewest(newScreen));
+        // An update of the old screen ends after the new screen's load started: it stays hidden there
+        session.loads.marked(SERVER_A.server, Arrays.asList(5L));
+        assertEquals(new HashSet<>(Arrays.asList(5L)), session.loads.hiddenFor(newScreen, SERVER_A.server));
+    }
+
+    @Test
     public void overlappingUpdatesCountUntilTheLastAnswer() {
         SendSession session = new SendSession();
         assertFalse(session.updateRunning());

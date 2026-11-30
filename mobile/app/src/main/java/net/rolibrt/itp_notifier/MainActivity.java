@@ -99,8 +99,8 @@ public class MainActivity extends AppCompatActivity {
     // The server, address, header name and key of the load that produced dataEntryList; null: no list.
     // A send from the list goes to this server, and only while Settings still names it.
     private UpdateTarget listTarget;
-    private final ListLoads loads = new ListLoads(); // only the answer of the newest load counts
     private SendSession session;      // the running send; it outlives a recreate of this screen
+    private ListLoads loads;          // session.loads: only the answer of the newest load counts
     private PendingMarks pendingMarks; // handed to an SMS app, not marked on the server yet
     // Every delayed step of a send; onDestroy cancels them, so none runs on a closed screen
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -116,6 +116,7 @@ public class MainActivity extends AppCompatActivity {
         newDesign = DisplaySettings.applyDesign(this);
         super.onCreate(savedInstanceState);
         session = new ViewModelProvider(this).get(SendSession.class);
+        loads = session.loads;
         pendingMarks = new PendingMarks(this);
         pendingMarks.migrate(currentTarget().server); // marks saved by earlier builds of release 1.2
         layoutLocales = ConfigurationCompat.getLocales(getResources().getConfiguration());
@@ -453,6 +454,20 @@ public class MainActivity extends AppCompatActivity {
         return ContextCompat.getColor(this, colorRes);
     }
 
+    /**
+     * Runs the screen part of a network answer on the UI thread, unless this screen object is gone.
+     * After recreate() (a design or language change in Settings) Android gives the window to the new
+     * screen: findViewById here would search the new layout, which can lack this screen's views (the
+     * classic one has no title), and the app crashed. The new screen loads its own list.
+     */
+    private void runOnScreen(Runnable work) {
+        runOnUiThread(() -> {
+            if (!isDestroyed()) {
+                work.run();
+            }
+        });
+    }
+
     /** Loads the list again and keeps the user's selection. */
     private void fetchData() {
         fetchData(true);
@@ -482,7 +497,7 @@ public class MainActivity extends AppCompatActivity {
         } catch (IllegalArgumentException e) {
             // Invalid URL, header name or key in Settings: show it instead of crashing
             Log.e("API_ERROR", "Invalid API settings", e);
-            runOnUiThread(() -> {
+            runOnScreen(() -> {
                 loadFailed(load, server);
                 Toast.makeText(MainActivity.this,
                         getString(R.string.error_invalid_api_settings, e.getMessage()), Toast.LENGTH_LONG).show();
@@ -495,7 +510,7 @@ public class MainActivity extends AppCompatActivity {
             public void onFailure(Call call, IOException e) {
                 // Runs on a background thread
                 Log.e("API_ERROR", "Exception fetching data", e);
-                runOnUiThread(() -> {
+                runOnScreen(() -> {
                     loadFailed(load, server);
                     Toast.makeText(MainActivity.this, getString(R.string.error_fetch_failed, e.getMessage()),
                             Toast.LENGTH_LONG).show();
@@ -505,7 +520,7 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onResponse(Call call, Response response) throws IOException {
                 if (!response.isSuccessful()) {
-                    runOnUiThread(() -> {
+                    runOnScreen(() -> {
                         loadFailed(load, server);
                         Toast.makeText(MainActivity.this, R.string.error_server, Toast.LENGTH_SHORT).show();
                     });
@@ -534,7 +549,7 @@ public class MainActivity extends AppCompatActivity {
                         fetched.add(subscription);
                     }
                     // Change the adapter's list only on the UI thread
-                    runOnUiThread(() -> {
+                    runOnScreen(() -> {
                         // A newer load started after this one (for example the reload after an
                         // update): this answer may be older than the update, so it does not count
                         if (!loads.isNewest(load)) return;
@@ -574,7 +589,7 @@ public class MainActivity extends AppCompatActivity {
                     });
                 } catch (JSONException e) {
                     Log.e("TEST", "Parse error", e);
-                    runOnUiThread(() ->
+                    runOnScreen(() ->
                             Toast.makeText(MainActivity.this, R.string.error_parse, Toast.LENGTH_SHORT).show()
                     );
                 }
@@ -737,7 +752,13 @@ public class MainActivity extends AppCompatActivity {
         if (marked) {
             pendingMarks.remove(server, ids);
             loads.marked(server, ids); // an answer read before this update must not show them again
-        } else if (announceFailure) {
+        }
+        if (isDestroyed()) {
+            // Rebuilt meanwhile (see runOnScreen): the marks above are saved, and the new screen,
+            // which loads its own list, hides these vehicles through session.loads
+            return;
+        }
+        if (!marked && announceFailure) {
             Toast.makeText(this, R.string.update_failed, Toast.LENGTH_LONG).show();
         }
         fetchData(!endOfSend);

@@ -394,6 +394,54 @@ public class MainScreenTest {
     }
 
     @Test
+    public void aListAnswerThatArrivesAfterADesignChangeDoesNotReachTheOldScreen() {
+        // Save in Settings loads the list, then onResume rebuilds the screen in the other design.
+        // Android gives the window to the new screen, so the old screen's slow answer found no
+        // title (the classic layout has none) and crashed the app (release e2e, 2026-11-30).
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            entriesDelayMillis = 1500;
+            onView(withId(R.id.button_settings)).perform(click());
+            onView(withId(R.id.designSwitch)).perform(scrollTo(), click());
+            onView(withId(R.id.btnSaveSettings)).perform(click());
+
+            // The rebuilt screen is classic and loads its own list
+            waitForText("BH 12 KLM");
+            SystemClock.sleep(2 * entriesDelayMillis); // every answer of the old screen has arrived
+            scenario.onActivity(activity -> {
+                assertNull("the classic layout has no title", activity.findViewById(R.id.titleText));
+                assertEquals(Lifecycle.State.RESUMED, activity.getLifecycle().getCurrentState());
+            });
+            onView(withText("BH 12 KLM")).check(matches(isDisplayed()));
+        }
+    }
+
+    @Test
+    public void anUpdateThatEndsAfterADesignChangeSavesTheMarksAndDoesNotReachTheOldScreen() {
+        useRealSms();
+        // An earlier send handed vehicle 2 (BH 12 KLM) to the SMS app: the start of the screen marks it
+        new PendingMarks(context()).add(apiServer(), 2);
+        updateDelayMillis = 4000;
+
+        try (ActivityScenario<MainActivity> scenario = ActivityScenario.launch(MainActivity.class)) {
+            eventually(() -> assertEquals("the update is on its way", 1, postCount()));
+            onView(withId(R.id.button_settings)).perform(click());
+            onView(withId(R.id.designSwitch)).perform(scrollTo(), click());
+            onView(withId(R.id.btnSaveSettings)).perform(click());
+
+            waitForText("BH 07 RTX"); // the rebuilt classic screen loads its own list
+            eventually(() -> assertTrue("the old screen saved the mark as done",
+                    new PendingMarks(context()).ids(apiServer()).isEmpty()));
+            SystemClock.sleep(2000); // a list load that the old screen started would have answered
+            scenario.onActivity(activity -> {
+                assertNull("the classic layout has no title", activity.findViewById(R.id.titleText));
+                assertEquals(Lifecycle.State.RESUMED, activity.getLifecycle().getCurrentState());
+            });
+            assertEquals("no second update", 1, postCount());
+            onView(withText("BH 12 KLM")).check(doesNotExist()); // marked: not offered again
+        }
+    }
+
+    @Test
     public void aVehicleWithoutAPhoneNumberCannotBeSelectedOrMarkedInTheClassicLook() {
         useRealSms();
         prefs.edit().putBoolean(DisplaySettings.KEY_NEW_DESIGN, false).commit();
