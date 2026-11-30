@@ -101,20 +101,35 @@ class MessagesTest {
                 assertThat(romanian.getProperty(key)).as(key).doesNotContainPattern(FORMAL_ROMANIAN));
     }
 
+    /** Polite imperatives without an object (Jelentkezzen be, Válasszon, Lépjen be): formal wherever they are. */
+    private static final String POLITE_IMPERATIVE = "(?:Jelentkezz|Lépj|Válassz|Kattints|Próbálj|Írj|Adj|Várj|Használj"
+            + "|Ellenőrizz|Javíts|Olvass|Kérj|Nyomj)(?:on|en)|Töltsön";
     /**
-     * The formal "you" of Hungarian: the polite imperative at the start of a sentence (Használja, Adja
-     * meg, Válassza) and the pronoun Ön. A lower-case "használja" after its subject is the third person
-     * ("a kinézet ... a világos témát használja"), so the check looks only at a capitalized verb.
+     * Polite imperatives with an object (Használja, Adja meg, Válassza ki). Elsewhere than at the start of a
+     * sentence or after a comma, the same word is the third person ("a kinézet ... a világos témát használja").
      */
-    private static final Pattern FORMAL_HUNGARIAN = Pattern.compile("(?U)(?:^|[.!?:]\\s+)(?:Használja|Adja|Válassza"
-            + "|Próbálja|Írja|Ellenőrizze|Töltse|Javítsa|Olvassa|Kattintson|Kérjük)\\b|\\b(?:Ön|Önnek|Önt)\\b");
+    private static final String POLITE_IMPERATIVE_WITH_OBJECT = "(?:Használj|Adj|Válassz|Próbálj|Írj|Javíts|Olvass"
+            + "|Kapcsolj|Nyomj)a|(?:Ellenőrizz|Tölts|Kérj|Engedélyezz)e";
+
+    /**
+     * The formal "you" of Hungarian: the pronoun Ön in any form (ön, Önök, Önnel, Önnek, Önt, Öné), "Kérem"
+     * (the formal "please"; the informal one is "Kérlek", and "Kérjük" goes with both), and the polite
+     * imperatives of the two lists above. The lists name the verbs that a text of the site would use; a text
+     * with another formal verb is not found. (?iU): case folding and \b for ö, é, í.
+     */
+    private static final Pattern FORMAL_HUNGARIAN = Pattern.compile("(?iU)\\bön(?:ök)?(?:t|et|nek|nel|kel|é|ké|re|ről"
+            + "|től|höz|nél)?\\b|\\bkérem\\b|\\b(?:" + POLITE_IMPERATIVE + ")\\b"
+            + "|(?:^|[.!?:;,]\\s*)(?:" + POLITE_IMPERATIVE_WITH_OBJECT + ")\\b");
 
     @Test
-    void theFormalHungarianPatternFindsThePoliteImperativeButNotTheThirdPerson() {
-        assertThat(List.of("Nem dátum. Használja az év-hónap-nap formátumot", "Adja meg a kódot", "Ön kijelentkezett"))
+    void theFormalHungarianPatternFindsTheFormalYouButNotTheInformalYouOrTheThirdPerson() {
+        assertThat(List.of("Nem dátum. Használja az év-hónap-nap formátumot", "Adja meg a kódot",
+                "Kérem, adja meg a kódot.", "Jelentkezzen be újra.", "Kérjük, válasszon egy fájlt.", "Lépjen be.",
+                "Ön kijelentkezett.", "ön kijelentkezett", "Önök", "Önnel", "Önnek", "Önt", "Öné a döntés"))
                 .allSatisfy(text -> assertThat(text).containsPattern(FORMAL_HUNGARIAN));
-        assertThat(List.of("Nem dátum. Használd az év-hónap-nap formátumot", "Add meg a kódot",
-                "A klasszikus kinézet mindig a világos témát használja.", "Önkéntes"))
+        assertThat(List.of("Nem dátum. Használd az év-hónap-nap formátumot", "Add meg a kódot", "Kérlek, add meg a kódot.",
+                "Kérjük, próbáld újra.", "Jelentkezz be újra.", "Válassz egy fájlt.", "Lépj be.",
+                "A klasszikus kinézet mindig a világos témát használja.", "Önkéntes", "önálló"))
                 .allSatisfy(text -> assertThat(text).doesNotContainPattern(FORMAL_HUNGARIAN));
     }
 
