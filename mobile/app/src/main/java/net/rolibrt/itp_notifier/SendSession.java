@@ -40,6 +40,13 @@ public class SendSession extends ViewModel {
     final List<Long> handedIds = new ArrayList<>();
     /** When a real send goes on with the next vehicle. */
     final RealSendSteps steps = new RealSendSteps();
+    /**
+     * The order of the list loads and the vehicles of the last update. Here and not in the screen:
+     * after a rebuild (a design or language change in Settings) a load that the old screen started is
+     * no longer the newest, and the new screen still hides the vehicles that an update of the old
+     * screen marked.
+     */
+    final ListLoads loads = new ListLoads();
     /** The POST /update requests that wait for their answer (the update of a send can overlap with
      *  a retry of older marks). */
     private int updatesRunning;
