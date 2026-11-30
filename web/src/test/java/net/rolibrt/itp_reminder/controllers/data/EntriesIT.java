@@ -14,6 +14,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.LocalDate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -167,6 +169,102 @@ class EntriesIT extends IntegrationTest {
                 .andExpect(view().name("entries/add"))
                 .andExpect(model().attributeHasFieldErrors("entry", "details"));
         assertThat(entries.findByTag("BH 12 KLM")).isEmpty();
+    }
+
+    @Test
+    void theFormFieldsHaveTheSameLimitsAsTheServer() throws Exception {
+        String form = mvc.perform(get("/entries/add").with(loggedInAs(moderator)))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(openingTag(form, "input", "phone")).contains("maxlength=\"255\"");
+        assertThat(openingTag(form, "input", "tag")).contains("maxlength=\"255\"");
+        assertThat(openingTag(form, "input", "duration")).contains("min=\"1\"", "max=\"36\"");
+        assertThat(openingTag(form, "textarea", "details")).contains("maxlength=\"2000\"");
+    }
+
+    @Test
+    void aPlateOrPhoneLongerThan255CharactersShowsTheAddFormWithMessages() throws Exception {
+        mvc.perform(post("/entries/add").with(loggedInAs(moderator)).with(csrf())
+                        .param("phone", "+40744123456" + "1".repeat(244))
+                        .param("tag", "B".repeat(256))
+                        .param("date", INSPECTED.toString())
+                        .param("duration", "12"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("entries/add"))
+                .andExpect(model().attributeHasFieldErrors("entry", "phone", "tag"))
+                .andExpect(content().string(containsString("The plate can have at most 255 characters.")))
+                .andExpect(content().string(containsString("The phone number can have at most 255 characters.")));
+        assertThat(entries.count()).isZero();
+    }
+
+    @Test
+    void aPlateOf255CharactersIsSaved() throws Exception {
+        add("B".repeat(255), INSPECTED, 12, "").andExpect(redirectedUrl("/entries"));
+
+        assertThat(entries.findByTag("B".repeat(255))).isPresent();
+    }
+
+    @Test
+    void aPlateLongerThan255CharactersShowsTheEditFormAndKeepsTheVehicle() throws Exception {
+        DataEntry entry = data.entry("BH 12 KLM", INSPECTED, 12, false);
+
+        edit(entry, "B".repeat(256), false)
+                .andExpect(status().isOk())
+                .andExpect(view().name("entries/edit"))
+                .andExpect(model().attributeHasFieldErrors("entry", "tag"));
+        assertThat(stored("BH 12 KLM").getDuration()).isEqualTo(12);
+    }
+
+    @Test
+    void aVehicleWithAOneMonthDurationCanBeEditedAndKeepsIt() throws Exception {
+        // The import accepts 1 to 36 months; the edit form refused less than 6
+        DataEntry entry = data.entry("BH 12 KLM", INSPECTED, 1, false);
+
+        String form = mvc.perform(get("/entries/edit/" + entry.getId()).with(loggedInAs(moderator)))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(openingTag(form, "input", "duration")).contains("min=\"1\"", "value=\"1\"");
+
+        mvc.perform(post("/entries/edit/" + entry.getId()).with(loggedInAs(moderator)).with(csrf())
+                        .param("phone", "+40755000111").param("tag", "BH 12 KLM").param("date", INSPECTED.toString())
+                        .param("duration", "1").param("details", "Changed"))
+                .andExpect(redirectedUrl("/entries"));
+        assertThat(stored("BH 12 KLM").getDuration()).isEqualTo(1);
+        assertThat(stored("BH 12 KLM").getDetails()).isEqualTo("Changed");
+    }
+
+    @Test
+    void anEmptyDurationShowsTheFormWithAMessage() throws Exception {
+        mvc.perform(post("/entries/add").with(loggedInAs(moderator)).with(csrf())
+                        .param("phone", "+40744123456").param("tag", "BH 12 KLM")
+                        .param("date", INSPECTED.toString()).param("duration", ""))
+                .andExpect(status().isOk())
+                .andExpect(view().name("entries/add"))
+                .andExpect(model().attributeHasFieldErrors("entry", "duration"))
+                .andExpect(content().string(containsString("A duration is required!")));
+        assertThat(entries.count()).isZero();
+    }
+
+    @Test
+    void aDurationThatIsNotAWholeNumberShowsTheFormWithAMessageInThePageLanguage() throws Exception {
+        // <input type="number"> lets a browser send "12.0" or "1e1": numbers, but not an Integer for Spring
+        for (String duration : new String[]{"12.0", "1e1"}) {
+            mvc.perform(post("/entries/add").with(loggedInAs(moderator)).with(csrf()).cookie(new Cookie("lang", "ro"))
+                            .param("phone", "+40744123456").param("tag", "BH 12 KLM")
+                            .param("date", INSPECTED.toString()).param("duration", duration))
+                    .andExpect(status().isOk())
+                    .andExpect(view().name("entries/add"))
+                    .andExpect(model().attributeHasFieldErrors("entry", "duration"))
+                    .andExpect(content().string(containsString("Durata trebuie să fie un număr întreg de luni, de la 1 la 36.")))
+                    .andExpect(content().string(not(containsString("Failed to convert"))));
+        }
+        assertThat(entries.count()).isZero();
+    }
+
+    /** The opening tag of the element with this id, for example {@code <input ... id="tag" ...>}. */
+    private static String openingTag(String html, String element, String id) {
+        Matcher tag = Pattern.compile("<" + element + "\\b[^>]*\\bid=\"" + id + "\"[^>]*>").matcher(html);
+        assertThat(tag.find()).as("<%s id=\"%s\">", element, id).isTrue();
+        return tag.group();
     }
 
     @Test
