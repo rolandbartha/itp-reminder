@@ -3,6 +3,7 @@ package net.rolibrt.itp_reminder.controllers;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletRequestWrapper;
 import jakarta.servlet.http.HttpServletResponse;
 import net.rolibrt.itp_reminder.dtos.ApiError;
 import org.springframework.http.HttpHeaders;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.ModelAndView;
 import org.springframework.web.servlet.View;
+import org.springframework.web.util.UrlPathHelper;
 
 @Controller
 @RequestMapping("/error")
@@ -34,7 +36,8 @@ public class CustomErrorController implements ErrorController {
         Object status = request.getAttribute(RequestDispatcher.ERROR_STATUS_CODE);
         int code = status instanceof Integer value ? value : 500;
         // The phone app reads JSON, not a page. The status stays the status of the error.
-        if (request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI) instanceof String failedPath && isApiPath(failedPath)) {
+        String failedPath = failedPath(request);
+        if (failedPath != null && isApiPath(failedPath)) {
             return new ModelAndView(json(ApiError.of(code)));
         }
         if (code == 404) {
@@ -44,6 +47,24 @@ public class CustomErrorController implements ErrorController {
             return new ModelAndView("error/403");
         }
         return new ModelAndView("error/error", "status", code);
+    }
+
+    /**
+     * The path of the request that failed, decoded and without the context path, as TrafficFilter and the
+     * handler mappings read it: "/%61pi/entries" is /api/entries. Null when the request is no error dispatch.
+     */
+    static String failedPath(HttpServletRequest request) {
+        if (!(request.getAttribute(RequestDispatcher.ERROR_REQUEST_URI) instanceof String failedUri)) {
+            return null;
+        }
+        // The attribute has the raw URI. UrlPathHelper decodes it as it decodes the URI of a request.
+        HttpServletRequest failed = new HttpServletRequestWrapper(request) {
+            @Override
+            public String getRequestURI() {
+                return failedUri;
+            }
+        };
+        return UrlPathHelper.defaultInstance.getPathWithinApplication(failed);
     }
 
     /** The REST API of the phone app, as SecurityConfig names it: /api/** (/api itself too). */

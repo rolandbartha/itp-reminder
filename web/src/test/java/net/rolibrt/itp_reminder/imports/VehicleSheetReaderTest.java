@@ -10,6 +10,7 @@ import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.ByteArrayInputStream;
@@ -139,17 +140,58 @@ class VehicleSheetReaderTest {
     /**
      * The library compares the names after String.trim(), which keeps these characters: such a column
      * looks right, but the library does not read it. U+3000 ideographic space, U+2003 em space, U+00A0
-     * no-break space, U+200B zero-width space.
+     * no-break space, U+200B zero-width space, U+FEFF zero-width no-break space.
      */
     @ParameterizedTest
-    @ValueSource(strings = {"Details\u3000", "Details\u2003", "Details\u00A0", "Details\u200B", "\u3000Details", "details\u3000"})
-    void aColumnNameWithASpaceThatTheLibraryKeepsIsAProblemThatShowsTheName(String name) {
+    @CsvSource(delimiter = '|', value = {
+            "'Details\u3000' | 'Details[U+3000]'",
+            "'Details\u2003' | 'Details[U+2003]'",
+            "'Details\u00A0' | 'Details[U+00A0]'",
+            "'Details\u200B' | 'Details[U+200B]'",
+            "'\uFEFFDetails' | '[U+FEFF]Details'",
+            "'\u3000Details' | '[U+3000]Details'",
+            "'details\u3000' | 'details[U+3000]'"})
+    void aColumnNameWithASpaceThatTheLibraryKeepsIsAProblemThatShowsTheCharacter(String name, String shown) {
         VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Date", "Duration", name),
                 row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "Dacia Logan")));
 
-        // The name in quotes with the extra character, so the user sees that there is one
+        // In quotes, "Details" + U+200B would look like "Details": the code shows the extra character
         assertThat(sheet.problems()).extracting(ImportProblem::row, ImportProblem::messageKey, problem -> List.of(problem.arguments()))
-                .containsExactly(tuple(null, "import.problem.misspelledColumn", List.of(name, "Details")));
+                .containsExactly(tuple(null, "import.problem.misspelledColumn", List.of(shown, "Details")));
+    }
+
+    @Test
+    void anUnknownColumnShowsItsInvisibleCharactersToo() {
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Date", "Duration", "Det\u200Bails", "Due date"),
+                row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "Dacia Logan", "2026-12-02")));
+
+        String columns = "Id, Phone, Tag, Date, Duration, Creator, Reminded, Details";
+        assertThat(sheet.problems()).extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple("import.problem.unknownColumn", List.of("Det[U+200B]ails", columns)),
+                        tuple("import.problem.unknownColumn", List.of("Due date", columns)));
+    }
+
+    @Test
+    void theShownNameHasTheCodeOfEveryCharacterThatCannotBeSeen() {
+        assertThat(VehicleSheetReader.shownName("Details\u200B")).isEqualTo("Details[U+200B]");
+        assertThat(VehicleSheetReader.shownName("Due\u00A0date\u2060")).isEqualTo("Due[U+00A0]date[U+2060]");
+        // A character outside the Basic Multilingual Plane: U+E0001 language tag
+        assertThat(VehicleSheetReader.shownName("Tag\uDB40\uDC01")).isEqualTo("Tag[U+E0001]");
+        // The normal space and the visible characters stay as they are
+        assertThat(VehicleSheetReader.shownName("Due date, \u0103\u00EE\u0219\u021B")).isEqualTo("Due date, \u0103\u00EE\u0219\u021B");
+    }
+
+    @Test
+    void anotherSpellingOfAColumnThatIsReadIsADuplicateNotAMisspelling() {
+        // Written "Tag" as the problem would ask, each of these columns would be a second Tag column
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Date", "Duration", "Details", "tag", "Tag\u3000", "DETAILS", "Tag "),
+                row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "Dacia", "x", "y", "Logan", "z")));
+
+        // One problem for each column, with the name of the column
+        assertThat(sheet.problems()).extracting(ImportProblem::row, ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple(null, "import.problem.duplicateColumn", List.of("Tag")),
+                        tuple(null, "import.problem.duplicateColumn", List.of("Details")));
+        assertThat(sheet.missingColumns()).isEmpty();
     }
 
     @Test
@@ -159,7 +201,7 @@ class VehicleSheetReaderTest {
                 row("+40755000111", "CJ 45 DOR", "2025-12-02", 12)));
 
         assertThat(sheet.problems()).extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()))
-                .containsExactly(tuple("import.problem.misspelledColumn", List.of("Tag\u3000", "Tag")));
+                .containsExactly(tuple("import.problem.misspelledColumn", List.of("Tag[U+3000]", "Tag")));
         // Not read, so not checked in the rows (no "The plate is empty." in every row)
         assertThat(sheet.missingColumns()).containsExactly("Tag");
         assertThat(VehicleRowRules.check(sheet.rows(), sheet.missingColumns()).problems()).isEmpty();
@@ -226,6 +268,7 @@ class VehicleSheetReaderTest {
         assertThat(VehicleSheetReader.visiblePart("\u3000\u00A0Details\u200B\uFEFF ")).isEqualTo("Details");
         assertThat(VehicleSheetReader.visiblePart("Due date")).isEqualTo("Due date");
         assertThat(VehicleSheetReader.visiblePart("\u2003\u200B")).isEmpty();
+        assertThat(VehicleSheetReader.visiblePart("Tag\uDB40\uDC01")).isEqualTo("Tag");
     }
 
     @Test

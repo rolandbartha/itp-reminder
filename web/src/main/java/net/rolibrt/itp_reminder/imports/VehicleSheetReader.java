@@ -99,16 +99,33 @@ final class VehicleSheetReader {
     static String visiblePart(String name) {
         int start = 0;
         int end = name.length();
-        while (start < end && invisible(name.charAt(start))) {
-            start++;
+        while (start < end && invisible(name.codePointAt(start))) {
+            start += Character.charCount(name.codePointAt(start));
         }
-        while (end > start && invisible(name.charAt(end - 1))) {
-            end--;
+        while (end > start && invisible(name.codePointBefore(end))) {
+            end -= Character.charCount(name.codePointBefore(end));
         }
         return name.substring(start, end);
     }
 
-    private static boolean invisible(char character) {
+    /**
+     * The name for a message: every space other than the normal one and every invisible character as its
+     * code, for example "Details[U+200B]". In quotes, a zero-width character cannot be seen at all, and a
+     * no-break space looks like a normal space.
+     */
+    static String shownName(String name) {
+        StringBuilder shown = new StringBuilder();
+        name.codePoints().forEach(character -> {
+            if (character != ' ' && invisible(character)) {
+                shown.append(String.format("[U+%04X]", character));
+            } else {
+                shown.appendCodePoint(character);
+            }
+        });
+        return shown.toString();
+    }
+
+    private static boolean invisible(int character) {
         return Character.isWhitespace(character) || Character.isSpaceChar(character)
                 || Character.getType(character) == Character.FORMAT || Character.isISOControl(character);
     }
@@ -135,6 +152,7 @@ final class VehicleSheetReader {
             // ("reminded"), a typo ("Detials"), a space that trim() keeps ("Details" + U+3000) or a second
             // column with the same name would lose them without a word.
             Set<String> misspelled = new LinkedHashSet<>();
+            Set<String> duplicated = new HashSet<>();
             Set<String> reported = new HashSet<>();
             for (Map.Entry<Integer, ReadCellData<?>> cell : new TreeMap<>(cells).entrySet()) {
                 String name = nameForLibrary(cell.getValue());
@@ -143,16 +161,18 @@ final class VehicleSheetReader {
                 if (visible.isEmpty() || readColumns.containsKey(cell.getKey()) || !reported.add(name)) {
                     continue;
                 }
-                if (readColumns.containsValue(name)) {
-                    problems.add(ImportProblem.ofFile("import.problem.duplicateColumn", name));
-                    continue;
-                }
                 Optional<String> spelling = SheetCells.COLUMNS.stream().filter(column -> column.equalsIgnoreCase(visible)).findFirst();
-                if (spelling.isPresent()) {
+                if (spelling.isPresent() && readColumns.containsValue(spelling.get())) {
+                    // "Tag", "tag" or "Tag" + U+3000 next to the Tag column that is read: a second Tag
+                    // column, also after the user corrects the spelling
+                    if (duplicated.add(spelling.get())) {
+                        problems.add(ImportProblem.ofFile("import.problem.duplicateColumn", spelling.get()));
+                    }
+                } else if (spelling.isPresent()) {
                     misspelled.add(spelling.get());
-                    problems.add(ImportProblem.ofFile("import.problem.misspelledColumn", name, spelling.get()));
+                    problems.add(ImportProblem.ofFile("import.problem.misspelledColumn", shownName(name), spelling.get()));
                 } else {
-                    problems.add(ImportProblem.ofFile("import.problem.unknownColumn", name, String.join(", ", SheetCells.COLUMNS)));
+                    problems.add(ImportProblem.ofFile("import.problem.unknownColumn", shownName(name), String.join(", ", SheetCells.COLUMNS)));
                 }
             }
             for (String column : REQUIRED_COLUMNS) {

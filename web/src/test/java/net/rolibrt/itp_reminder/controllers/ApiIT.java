@@ -186,6 +186,17 @@ class ApiIT extends IntegrationTest {
     }
 
     @Test
+    void anEncodedApiPathGetsTheJsonErrorsToo() throws Exception {
+        // "%61" is "a": the handler mappings, TrafficFilter and the error page read the decoded path
+        HttpResponse<String> notFound = send(request("/%61pi/no-such-path").header(HEADER, KEY));
+        HttpResponse<String> wrongMethod = send(request("/%61pi/update").header(HEADER, KEY));
+
+        assertJsonError(notFound, 404, "Not Found");
+        assertJsonError(wrongMethod, 405, "Method Not Allowed");
+        assertThat(wrongMethod.headers().firstValue("Allow")).hasValue("POST");
+    }
+
+    @Test
     void aWrongMethodIsMethodNotAllowedInJson() throws Exception {
         HttpResponse<String> getUpdate = send(request("/api/update").header(HEADER, KEY));
         HttpResponse<String> postEntries = send(request("/api/entries").header(HEADER, KEY)
