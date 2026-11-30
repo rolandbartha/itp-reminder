@@ -20,6 +20,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -31,6 +32,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -226,6 +228,26 @@ class VehicleImportIT extends IntegrationTest {
         // text-truncate with .import-plate's max-width: the Problem column stays on screen
         assertThat(page).containsPattern("<span class=\"import-plate d-inline-block text-truncate[^\"]*\"\\s+title=\""
                 + plate + "\">" + plate + "</span>");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"clarity", "classic"})
+    void theFileFieldOfTheProblemsPageCanShrinkToThePhoneWidth(String design) throws Exception {
+        String page = upload("not an Excel file".getBytes(StandardCharsets.UTF_8), new Cookie("design", design))
+                .andExpect(status().isOk()).andExpect(view().name("entries/import-problems"))
+                .andReturn().getResponse().getContentAsString();
+
+        // .import-file (style.css): without min-width 0 the field stuck out of its card at 375 px
+        assertThat(page).containsPattern("<input id=\"import-file\" type=\"file\"[^>]* class=\"form-control import-file [^\"]*\"");
+    }
+
+    @Test
+    void theFileFieldOfTheImportPanelOnTheVehicleListCanShrinkToThePhoneWidth() throws Exception {
+        String list = mvc.perform(get("/entries").with(loggedInAs(moderator)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        assertThat(list).containsPattern("<div class=\"collapse mb-3\" id=\"import-panel\">[\\s\\S]*?"
+                + "<input id=\"import-file\" type=\"file\"[^>]* class=\"form-control import-file [^\"]*\"");
     }
 
     @Test

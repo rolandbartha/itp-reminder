@@ -165,3 +165,10 @@ header, footer {
 .import-plate {
     max-width: 12rem;
 }
+
+/* The file field of the import forms (import-problems.html, the vehicle list's import panel). A flex item is
+   never narrower than its content by default, and a file field's content (its button and "No file chosen")
+   is wider than the form on a phone, so the field stuck out of its box. With 0 it fits the row. */
+.import-file {
+    min-width: 0;
+}
