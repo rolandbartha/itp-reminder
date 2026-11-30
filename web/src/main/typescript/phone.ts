@@ -9,14 +9,52 @@
     // There is no lookup of the visitor's country by IP address: it sent every visitor's address to a
     // third party (ipapi.co), and that service often refused (an error in the console on every form).
     const COUNTRY = 'ro';
+    const lang = document.documentElement.lang;
+
+    // The country names in the page language. The library has only English names, but the browser
+    // knows the names of the regions in many languages. English pages keep the library's names, and so
+    // do browsers without Intl.DisplayNames (Safari before 14.1).
+    const countryNames = (): Record<string, string> | null => {
+        if (!lang || lang === 'en' || !Intl.DisplayNames || !window.intlTelInputGlobals) {
+            return null;
+        }
+        try {
+            // fallback 'none': no name (undefined) for a code that the browser does not know
+            const regions = new Intl.DisplayNames([lang], { type: 'region', fallback: 'none' });
+            const names: Record<string, string> = {};
+            window.intlTelInputGlobals.getCountryData().forEach((country) => {
+                const name = regions.of(country.iso2.toUpperCase());
+                if (name) {
+                    names[country.iso2] = name;
+                }
+            });
+            return names;
+        } catch (error) {
+            // A language that the browser does not accept (RangeError): keep the library's names
+            return null;
+        }
+    };
+    const localizedCountries = countryNames();
 
     // A stored number with a known code (+49...) takes the country of that code; any other number
     // starts with Romania. A number with an unknown code (+999...) fails the check below.
     const iti = window.intlTelInput(input, {
         initialCountry: COUNTRY,
         preferredCountries: [COUNTRY],
+        localizedCountries: localizedCountries,
         utilsScript: 'https://cdn.jsdelivr.net/npm/intl-tel-input@18.1.1/build/js/utils.js'
     });
+
+    // The library sorts the names by their character codes, so a name that starts with an accented letter
+    // (Észtország, Țările de Jos) comes after Z. Sort the list in the order of the page language. Romania
+    // stays at the top: the preferred countries and the line under them are not in this sort.
+    const countryList = input.closest('.iti')?.querySelector('.iti__country-list');
+    if (localizedCountries && countryList) {
+        const nameOf = (item: Element) => item.querySelector('.iti__country-name')?.textContent || '';
+        Array.from(countryList.querySelectorAll('.iti__standard'))
+            .sort((a, b) => nameOf(a).localeCompare(nameOf(b), lang))
+            .forEach((item) => countryList.appendChild(item));
+    }
 
     // Typing a code the list does not know ("+999") clears the country; a national number typed over it
     // is then Romanian again, so the check below can test it.
