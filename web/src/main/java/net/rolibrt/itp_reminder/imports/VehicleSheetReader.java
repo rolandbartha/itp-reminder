@@ -97,12 +97,18 @@ final class VehicleSheetReader {
             cells.forEach((index, cell) -> header.put(index, text(cell)));
             Set<String> misspelled = new LinkedHashSet<>();
             for (String name : header.values()) {
-                // The library matches names exactly: "reminded" would be ignored, and its rows would lose the value
-                SheetCells.COLUMNS.stream().filter(column -> column.equalsIgnoreCase(name) && !column.equals(name))
-                        .findFirst().ifPresent(column -> {
-                            misspelled.add(column);
-                            problems.add(ImportProblem.ofFile("import.problem.misspelledColumn", name, column));
-                        });
+                if (name.isEmpty() || SheetCells.COLUMNS.contains(name)) {
+                    continue;
+                }
+                // The library reads only the exact names and ignores every other column with its values:
+                // a case error ("reminded") or a typo ("Detials") would lose them without a word
+                Optional<String> otherCase = SheetCells.COLUMNS.stream().filter(column -> column.equalsIgnoreCase(name)).findFirst();
+                if (otherCase.isPresent()) {
+                    misspelled.add(otherCase.get());
+                    problems.add(ImportProblem.ofFile("import.problem.misspelledColumn", name, otherCase.get()));
+                } else {
+                    problems.add(ImportProblem.ofFile("import.problem.unknownColumn", name, String.join(", ", SheetCells.COLUMNS)));
+                }
             }
             for (String column : REQUIRED_COLUMNS) {
                 if (!header.containsValue(column)) {

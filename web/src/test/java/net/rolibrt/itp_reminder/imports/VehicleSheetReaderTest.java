@@ -102,6 +102,28 @@ class VehicleSheetReaderTest {
     }
 
     @Test
+    void aColumnThatIsNotInTheExportIsAProblemNotAColumnThatIsQuietlyIgnored() {
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Tagg", "Date", "Duration", "Detials", "Remindd"),
+                row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "Dacia Logan", true)));
+
+        String columns = "Id, Phone, Tag, Date, Duration, Creator, Reminded, Details";
+        assertThat(sheet.problems()).extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple("import.problem.unknownColumn", List.of("Tagg", columns)),
+                        tuple("import.problem.unknownColumn", List.of("Detials", columns)),
+                        tuple("import.problem.unknownColumn", List.of("Remindd", columns)),
+                        tuple("import.problem.missingColumn", List.of("Tag")));
+    }
+
+    @Test
+    void aHeaderCellWithoutANameIsNotAProblem() {
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Date", "Duration", " "),
+                row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "")));
+
+        assertThat(sheet.problems()).isEmpty();
+        assertThat(sheet.rows()).hasSize(1);
+    }
+
+    @Test
     void optionalColumnsMayBeMissing() {
         VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Date", "Duration"),
                 row("+40744123456", "BH 12 KLM", "2025-12-02", 12)));

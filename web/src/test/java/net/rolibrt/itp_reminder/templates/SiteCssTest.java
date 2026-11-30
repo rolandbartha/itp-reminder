@@ -17,4 +17,12 @@ class SiteCssTest {
 
         assertThat(css).containsPattern("html \\{\\s*scrollbar-gutter: stable;");
     }
+
+    @Test
+    void aLongPlateOnTheImportProblemsPageHasAMaximumWidth() throws IOException {
+        String css = new ClassPathResource("static/css/style.css").getContentAsString(StandardCharsets.UTF_8);
+
+        // With text-truncate on the span, a longer plate ends with "…" (import-problems.html)
+        assertThat(css).containsPattern("\\.import-plate \\{\\s*max-width: \\d+rem;");
+    }
 }

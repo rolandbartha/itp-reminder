@@ -201,6 +201,34 @@ class VehicleImportIT extends IntegrationTest {
     }
 
     @Test
+    void aColumnThatIsNotInTheExportStopsTheImportAndIsNamed() throws Exception {
+        data.entry("BH 12 KLM", INSPECTED, 12, false);
+
+        // "Detials": the library would ignore the column, and the details would be lost without a word
+        MvcResult result = upload(xlsx(List.of("Phone", "Tag", "Date", "Duration", "Detials"),
+                row("+40711111111", "BH 12 KLM", "2025-12-02", 12, "Dacia Logan")))
+                .andExpect(status().isOk()).andReturn();
+
+        assertThat(problems(result)).extracting(ImportProblem::messageKey).containsExactly("import.problem.unknownColumn");
+        assertThat(result.getResponse().getContentAsString()).contains("The column &quot;Detials&quot; is not a column of the export.",
+                "Id, Phone, Tag, Date, Duration, Creator, Reminded, Details");
+        assertThat(stored("BH 12 KLM").getPhone()).isEqualTo("+40700000000");
+        assertThat(stored("BH 12 KLM").getDetails()).isNull();
+    }
+
+    @Test
+    void aVeryLongPlateOnTheProblemsPageEndsWithAnEllipsisAndKeepsTheFullPlateInItsTitle() throws Exception {
+        String plate = "B".repeat(256);
+
+        String page = upload(xlsx(List.of("Phone", "Tag", "Date", "Duration"), row("+40711111111", plate, "2025-12-02", 12)))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+
+        // text-truncate with .import-plate's max-width: the Problem column stays on screen
+        assertThat(page).containsPattern("<span class=\"import-plate d-inline-block text-truncate[^\"]*\"\\s+title=\""
+                + plate + "\">" + plate + "</span>");
+    }
+
+    @Test
     void aNewInspectionDateStartsANewReminderCycleAsOnTheAddForm() throws Exception {
         DataEntry known = data.entry("BH 12 KLM", LocalDate.of(2024, 12, 2), 12, true);
 
