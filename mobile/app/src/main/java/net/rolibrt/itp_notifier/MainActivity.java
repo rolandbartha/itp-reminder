@@ -1,11 +1,9 @@
 package net.rolibrt.itp_notifier;
 
-import android.Manifest;
 
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.net.Uri;
@@ -25,7 +23,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.content.res.ResourcesCompat;
 import androidx.core.graphics.ColorUtils;
@@ -63,7 +60,6 @@ import okhttp3.RequestBody;
 import okhttp3.Response;
 
 public class MainActivity extends AppCompatActivity {
-    private static final int SMS_PERMISSION_CODE = 1001;
 
     private static final int SHEET_MAX_ROWS = 5;
 
@@ -396,15 +392,12 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    /** Asks for the SMS permission if needed, then sends to the selected vehicles. */
+    /**
+     * Sends to the selected vehicles. No permission is needed: the app never sends an SMS itself, it
+     * opens the SMS app with the number and the text (ACTION_SENDTO), and the user sends it there.
+     */
     private void confirmSend() {
-        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS)
-                != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this,
-                    new String[]{Manifest.permission.SEND_SMS}, SMS_PERMISSION_CODE);
-        } else {
-            sendSelectedSms();
-        }
+        sendSelectedSms();
     }
 
     /** New design: a bottom sheet with the selected vehicles and what will happen. */
@@ -610,20 +603,6 @@ public class MainActivity extends AppCompatActivity {
             showSelectionState();
         } else {
             clearList();
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode,
-                                           @NonNull String[] permissions,
-                                           @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == SMS_PERMISSION_CODE) {
-            if (grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                sendSelectedSms();
-            } else {
-                Toast.makeText(this, R.string.sms_permission_denied, Toast.LENGTH_SHORT).show();
-            }
         }
     }
 
@@ -916,7 +895,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Back from the SMS app during a real send (or back on the screen after it was left during the
         // delay, also on a recreated screen): go on with the next entry after a short delay. Only then:
-        // a test send drives itself, and other resumes (for example after the permission dialog) must
+        // a test send drives itself, and other resumes (for example after a dialog) must
         // not start a second send loop.
         if (session.sending && session.realRun && session.steps.resumed()) {
             handler.postDelayed(realSendStep, returnDelayMillis);
