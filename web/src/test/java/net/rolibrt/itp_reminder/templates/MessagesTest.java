@@ -11,6 +11,7 @@ import java.io.InputStreamReader;
 import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
@@ -72,9 +73,24 @@ class MessagesTest {
         });
     }
 
-    /** The formal "you" of Romanian: verbs such as Alegeți, Introduceți, importați-l, and dumneavoastră, vă. */
-    private static final Pattern FORMAL_ROMANIAN =
-            Pattern.compile("(?iU)\\b\\p{L}+(?:eți|ați|iți|îți)\\b|\\bdumneavoastră\\b|\\bvă\\b|\\bv-");
+    /**
+     * The formal "you" of Romanian: verbs such as Alegeți, Introduceți, importați-l, the auxiliary
+     * "Ați" ("Ați introdus"), and dumneavoastră, dvs., vă. A plural noun with the same ending (băieți,
+     * frați) is not a verb; a plural participle ("utilizatori blocați") must be reworded. (?U): \b and
+     * case folding for ă, ț, ș.
+     */
+    private static final Pattern FORMAL_ROMANIAN = Pattern.compile(
+            "(?iU)\\b(?!(?:băieți|bărbați|frați|pereți)\\b)(?:\\p{L}*(?:eți|ați|iți)|dumneavoastră|dvs|vă)\\b|\\bv-");
+
+    @Test
+    void theFormalRomanianPatternFindsTheFormalYouButNotPluralNouns() {
+        assertThat(List.of("Alegeți o dată", "Ați introdus un cod greșit", "Salvați, apoi importați-l",
+                "contul dvs.", "Vă rugăm", "dumneavoastră", "V-am trimis"))
+                .allSatisfy(text -> assertThat(text).containsPattern(FORMAL_ROMANIAN));
+        assertThat(List.of("Alege o dată", "Introdu codul", "importă-l", "Contul tău", "câți", "clienți",
+                "băieți", "frați", "Ai introdus"))
+                .allSatisfy(text -> assertThat(text).doesNotContainPattern(FORMAL_ROMANIAN));
+    }
 
     @Test
     void romanianTextsUseTheInformalYouAsTheRestOfTheSite() {
