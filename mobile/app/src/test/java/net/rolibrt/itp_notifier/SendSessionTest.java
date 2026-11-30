@@ -122,6 +122,102 @@ public class SendSessionTest {
     }
 
     @Test
+    public void theNationalFormOfTheSameNumberIsNoChange() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2)), true, SERVER_A); // +40723555019
+
+        DataEntry national = vehicle(2);
+        national.setPhone("0723 555 019");
+        session.takeOutChangedPhones(Arrays.asList(national));
+
+        assertTrue(session.willSend(2));
+        assertEquals(0, session.skippedCount());
+    }
+
+    @Test
+    public void aVehicleCheckedAgainAfterItsNumberChangedGetsTheNewNumber() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4)), true, SERVER_A);
+        DataEntry changed = vehicle(3);
+        changed.setPhone("+40 700 000 333");
+        session.takeOutChangedPhones(Arrays.asList(vehicle(2), changed, vehicle(4)));
+        assertFalse("taken out by the reload", session.willSend(3));
+
+        session.userSelected(3, true); // the list shows the new number, and the user checks it again
+
+        assertTrue(session.willSend(3));
+        assertEquals(0, session.skippedCount());
+        assertEquals("+40723555019", session.next().getPhone());
+        DataEntry third = session.next();
+        assertEquals(Long.valueOf(3), third.getId());
+        assertEquals("the number the list shows, in its place in the order", "+40 700 000 333", third.getPhone());
+        assertEquals(Long.valueOf(4), session.next().getId());
+    }
+
+    @Test
+    public void aNumberThatChangesBackIsSentToTheNumberTheListShows() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2)), true, SERVER_A); // +40723555019
+        DataEntry typo = vehicle(2);
+        typo.setPhone("+40 700 000 333");
+        session.takeOutChangedPhones(Arrays.asList(typo));
+        DataEntry fixed = vehicle(2);
+        fixed.setPhone("0723 555 019"); // the typo fixed on the web, in another form
+        session.takeOutChangedPhones(Arrays.asList(fixed));
+
+        session.userSelected(2, true);
+
+        assertTrue(session.willSend(2));
+        assertEquals("never the number in between", "+40723555019", session.next().getPhone());
+    }
+
+    @Test
+    public void aNumberThatComesBackAfterItWasGoneCanBeCheckedAgain() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2)), true, SERVER_A);
+        DataEntry noNumber = vehicle(2);
+        noNumber.setPhone("");
+        session.takeOutChangedPhones(Arrays.asList(noNumber));
+        session.takeOutChangedPhones(Arrays.asList(vehicle(2))); // the number is back
+
+        session.userSelected(2, true);
+
+        assertTrue(session.willSend(2));
+        assertEquals(0, session.skippedCount());
+        assertEquals("+40723555019", session.next().getPhone());
+    }
+
+    @Test
+    public void aNumberThatChangesTwiceUsesTheLastOne() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2)), true, SERVER_A);
+        DataEntry first = vehicle(2);
+        first.setPhone("+40 700 000 111");
+        session.takeOutChangedPhones(Arrays.asList(first));
+        DataEntry second = vehicle(2);
+        second.setPhone("+40 700 000 222");
+        session.takeOutChangedPhones(Arrays.asList(second));
+
+        session.userSelected(2, true);
+
+        assertEquals("+40 700 000 222", session.next().getPhone());
+    }
+
+    @Test
+    public void aVehicleWhoseNumberIsGoneStaysOutWhenCheckedAgain() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2)), true, SERVER_A);
+        DataEntry noNumber = vehicle(2);
+        noNumber.setPhone("");
+        session.takeOutChangedPhones(Arrays.asList(noNumber));
+
+        session.userSelected(2, true);
+
+        assertFalse("no number to send to", session.willSend(2));
+        assertNull(session.next());
+    }
+
+    @Test
     public void onlyTheVehiclesAReloadTookOutCountAsSkipped() {
         SendSession session = new SendSession();
         session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4), vehicle(5)), true, SERVER_A);

@@ -35,6 +35,20 @@ public class UtilsTest {
     }
 
     @Test
+    public void theFormsOfOneRomanianNumberAreTheSameNumber() {
+        for (String form : new String[]{"0744 123 456", "+40 744 123 456", "0040744123456", "40744123456",
+                "(+40) 744.123.456", "+40744123456"}) {
+            assertTrue(form, Utils.samePhone(form, "+40744123456"));
+            assertTrue(form, Utils.samePhone("0744123456", form));
+        }
+        assertFalse("another number", Utils.samePhone("0744 123 456", "0744 123 457"));
+        assertFalse("another country", Utils.samePhone("+36 30 123 4567", "+40 30 123 4567"));
+        assertTrue("a foreign number in two forms", Utils.samePhone("+36301234567", "0036 30 123 4567"));
+        assertFalse("no number is never the same", Utils.samePhone("", ""));
+        assertFalse(Utils.samePhone(null, "0744123456"));
+    }
+
+    @Test
     public void noPhoneNumberGivesNothingToDial() {
         assertEquals("", Utils.dialNumber(null));
         assertEquals("", Utils.dialNumber(""));
