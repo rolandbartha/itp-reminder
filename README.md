@@ -50,7 +50,7 @@ A full-featured Spring Boot web application to manage expiring periodic technica
   - The API header and key come from the web app's Settings (administrators only)
 - 🛎 **Reminders**
   - *Custom SMS text* with the placeholders `{TAG}` (plate) and `{DATE}` (expiry date)
-  - Sends one SMS for each selected vehicle through the phone's SMS app, and never twice; then the web app marks them as reminded
+  - Opens the phone's SMS app with the text filled in, one selected vehicle at a time; you send each message there. A vehicle is never offered twice, and after the last one the web app marks the vehicles as reminded
   - If the web app cannot be reached, the marks wait and go to the same server later
   - *Test mode*: no SMS is sent and nothing is marked
 - 🎨 **UI**
@@ -126,11 +126,22 @@ The build compiles them with `tsc` (no bundler) into `static/js/NAME.js`, and th
 
 ### Prerequisites
 
-- Java 17+ (the Gradle wrapper is included, so you do not need to install Gradle)
-- MariaDB (the default connection is `jdbc:mariadb://localhost:3306/itp_reminder` with the user `web_user`; see `web/src/main/resources/application.properties`)
+- JDK 17 (the web build uses a Java 17 toolchain; the Gradle wrapper is included, so you do not need to install Gradle)
+- MariaDB, with the database and its user created before the first start (see below)
 - Docker, only for the integration tests
+- For the phone app: the Android SDK with API 35, found through `ANDROID_HOME` or `sdk.dir` in `mobile/local.properties` (Android Studio writes it)
 
 ### Clone & Run
+
+Create the database and the user that `web/src/main/resources/application.properties` names (`itp_reminder` and `web_user`; use the password from that file, or your own and give it on the command line):
+
+```sql
+CREATE DATABASE itp_reminder;
+CREATE USER 'web_user'@'localhost' IDENTIFIED BY '...';
+GRANT ALL ON itp_reminder.* TO 'web_user'@'localhost';
+```
+
+Then:
 
 ```bash
 git clone https://github.com/rolandbartha/itp-reminder.git
@@ -147,6 +158,8 @@ To use another database, give the connection on the command line, for example:
 ```
 
 The app creates the tables at the first start.
+
+In the phone app's Settings, the server address is the web app's address followed by `/api`, for example `http://192.168.1.10:8000/api`; the app adds `/entries` and `/update` to it. The header and the key must be the same as on the web app's Settings page.
 
 ### 📲 Mobile release build
 
@@ -213,16 +226,16 @@ project-root/
 │       └── main/
 │           ├── java/
 │           │   └── net.rolibrt.itp_reminder/
-│           │       ├── auth/                      # Login, 2FA, trusted devices
-│           │       ├── components/                # Start-up data (admin user, default settings)
+│           │       ├── auth/                      # Login events and failed-login handling
+│           │       ├── components/                # Request filter (API key, lock, 2FA), start-up data, 2FA cache
 │           │       ├── config/                    # Security, web and locale configuration
-│           │       ├── controllers/               # Web pages and the REST API
+│           │       ├── controllers/               # Web pages, 2FA and the REST API
 │           │       ├── display/                   # Design, theme and language preferences
 │           │       ├── dtos/                      # DTOs for lists, filters and forms
 │           │       ├── imports/                   # XLSX import: reading and checking the rows
 │           │       ├── models/                    # JPA entities (WebUser, DataEntry, ...)
 │           │       ├── repositories/              # Spring Data JPA interfaces
-│           │       ├── services/                  # Application services
+│           │       ├── services/                  # Application services (vehicles, users, trusted devices, ...)
 │           │       └── utils/                     # Helpers (TOTP, list links, sorting, ...)
 │           ├── typescript/                        # Page scripts, compiled to static/js
 │           └── resources/
