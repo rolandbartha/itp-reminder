@@ -17,8 +17,10 @@ import java.util.Set;
  * The new screen goes on with the same send, and POST /update runs once for all its vehicles.
  *
  * <p>The send uses only its own copies of the vehicles, made when it started. A list that loads
- * again during the send (from the same or from another server) only shows checkboxes; it never
- * gives the send a phone number, a plate or a date.
+ * again during the send (from the same or from another server) only shows checkboxes. The one
+ * exception: a vehicle whose number changed in a list of the send's own server, and that the user
+ * checks again, gets a copy from that list, so the SMS goes to the number the list shows
+ * (takeOutChangedPhones runs only for the send's server).
  */
 public class SendSession extends ViewModel {
 
@@ -144,7 +146,14 @@ public class SendSession extends ViewModel {
         }
         for (DataEntry copy : queue) {
             for (DataEntry entry : listed) {
-                if (!entry.getId().equals(copy.getId()) || Utils.samePhone(entry.getPhone(), copy.getPhone())) {
+                if (!entry.getId().equals(copy.getId())) {
+                    continue;
+                }
+                if (Utils.samePhone(entry.getPhone(), copy.getPhone())) {
+                    // The number of the copy again (for example a typo fixed on the web): an earlier new
+                    // number or "gone" no longer counts, so a re-check sends to the number the list shows
+                    newNumbers.remove(copy.getId());
+                    numberGone.remove(copy.getId());
                     continue;
                 }
                 if (takenOut.add(copy.getId())) skipped.add(copy.getId());

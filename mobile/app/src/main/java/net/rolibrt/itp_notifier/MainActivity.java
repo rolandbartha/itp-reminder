@@ -768,8 +768,9 @@ public class MainActivity extends AppCompatActivity {
 
     private void sendNextSms() {
         // The copy made when the send started; the vehicles that the user took out are skipped. The
-        // list on screen never gives the send a phone number, a plate or a date: after a change of
-        // server in Settings the same id there is another customer.
+        // list on screen gives the send nothing, except a vehicle whose number changed in a list of the
+        // send's own server and that the user checked again (SendSession): after a change of server in
+        // Settings the same id there is another customer.
         DataEntry entry = session.next();
         if (entry == null) {
             finishSend(true);
