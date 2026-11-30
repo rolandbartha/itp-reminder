@@ -39,6 +39,7 @@ import com.google.android.material.button.MaterialButton;
 import com.google.android.material.chip.Chip;
 import com.google.android.material.chip.ChipGroup;
 import com.google.android.material.color.MaterialColors;
+import com.google.android.material.snackbar.Snackbar;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -62,6 +63,10 @@ import okhttp3.Response;
 public class MainActivity extends AppCompatActivity {
 
     private static final int SHEET_MAX_ROWS = 5;
+    /** How long the result of a send stays when it says something to act on (nothing sent, vehicles taken out). */
+    private static final int SEND_RESULT_MILLIS = 6000;
+    /** The checked vehicles and their server, kept when Android rebuilds the screen (a turn of the phone). */
+    private static final String STATE_SELECTED = "selected_ids", STATE_SELECTED_SERVER = "selected_server";
 
     /** The wait between the return from the SMS app and the next vehicle, to not race with the resume. */
     static final long RETURN_DELAY_MILLIS = 500;
@@ -97,6 +102,9 @@ public class MainActivity extends AppCompatActivity {
     private UpdateTarget listTarget;
     private SendSession session;      // the running send; it outlives a recreate of this screen
     private ListLoads loads;          // session.loads: only the answer of the newest load counts
+    // The checks of the screen before a rebuild, for the first list of the same server; null: none
+    private Set<Long> restoredSelection;
+    private String restoredServer;
     private PendingMarks pendingMarks; // handed to an SMS app, not marked on the server yet
     // Every delayed step of a send; onDestroy cancels them, so none runs on a closed screen
     private final Handler handler = new Handler(Looper.getMainLooper());
@@ -113,6 +121,7 @@ public class MainActivity extends AppCompatActivity {
         super.onCreate(savedInstanceState);
         session = new ViewModelProvider(this).get(SendSession.class);
         loads = session.loads;
+        restoreSelection(savedInstanceState);
         pendingMarks = new PendingMarks(this);
         pendingMarks.migrate(currentTarget().server); // marks saved by earlier builds of release 1.2
         layoutLocales = ConfigurationCompat.getLocales(getResources().getConfiguration());
@@ -560,7 +569,10 @@ public class MainActivity extends AppCompatActivity {
                             for (DataEntry entry : dataEntryList) {
                                 if (entry.isSelected()) kept.add(entry.getId());
                             }
+                        } else if (keepSelection && restoredSelection != null && server.equals(restoredServer)) {
+                            kept.addAll(restoredSelection); // the first list after a turn of the phone
                         }
+                        restoredSelection = null;
                         dataEntryList.clear();
                         dataEntryList.addAll(fetched);
                         listTarget = target;
@@ -654,7 +666,7 @@ public class MainActivity extends AppCompatActivity {
             if (skipped > 0) {
                 result += " " + getResources().getQuantityString(R.plurals.send_skipped, skipped, skipped);
             }
-            Toast.makeText(this, result, handed.isEmpty() || skipped > 0 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+            showSendResult(result, handed.isEmpty() || skipped > 0);
         }
         if (handed.isEmpty()) {
             return; // tell the server nothing
@@ -913,6 +925,45 @@ public class MainActivity extends AppCompatActivity {
         if (session.steps.paused()) {
             handler.removeCallbacks(realSendStep);
         }
+    }
+
+    /**
+     * The result of a send, in a bar above the send button. A toast shows at most two lines, and the
+     * number of vehicles that a reload took out did not fit.
+     */
+    private void showSendResult(String text, boolean important) {
+        Snackbar.make(findViewById(android.R.id.content), text, important ? SEND_RESULT_MILLIS : Snackbar.LENGTH_SHORT)
+                .setAnchorView(sendAllButton)
+                .setTextMaxLines(8)
+                .show();
+    }
+
+    /** A turn of the phone rebuilds the screen with an empty list: the first list of the same server keeps these checks. */
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        if (listServer() != null) {
+            outState.putLongArray(STATE_SELECTED,
+                    dataEntryList.stream().filter(DataEntry::isSelected).mapToLong(DataEntry::getId).toArray());
+            outState.putString(STATE_SELECTED_SERVER, listServer());
+        } else if (restoredSelection != null) {
+            // Turned again before the list came: keep the checks of the first screen
+            outState.putLongArray(STATE_SELECTED, restoredSelection.stream().mapToLong(Long::longValue).toArray());
+            outState.putString(STATE_SELECTED_SERVER, restoredServer);
+        }
+    }
+
+    private void restoreSelection(Bundle savedInstanceState) {
+        long[] ids = savedInstanceState == null ? null : savedInstanceState.getLongArray(STATE_SELECTED);
+        String server = savedInstanceState == null ? null : savedInstanceState.getString(STATE_SELECTED_SERVER);
+        if (ids == null || server == null) {
+            return;
+        }
+        restoredSelection = new HashSet<>();
+        for (long id : ids) {
+            restoredSelection.add(id);
+        }
+        restoredServer = server;
     }
 
     @Override
