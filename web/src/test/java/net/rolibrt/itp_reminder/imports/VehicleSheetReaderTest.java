@@ -160,6 +160,29 @@ class VehicleSheetReaderTest {
                 .containsExactly(tuple(null, "import.problem.misspelledColumn", List.of(shown, "Details")));
     }
 
+    /**
+     * Characters that are not spaces or format characters for Java but show nothing: variation selectors
+     * (U+FE0F, U+E0100), the combining grapheme joiner U+034F, the Hangul fillers U+115F, U+1160, U+3164 and
+     * U+FFA0, the blank Braille pattern U+2800.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "'Details️' | 'Details[U+FE0F]'",
+            "'Details󠄀' | 'Details[U+E0100]'",
+            "'Details͏' | 'Details[U+034F]'",
+            "'Detailsᅟ' | 'Details[U+115F]'",
+            "'Detailsᅠ' | 'Details[U+1160]'",
+            "'ㅤDetails' | '[U+3164]Details'",
+            "'Detailsﾠ' | 'Details[U+FFA0]'",
+            "'Details⠀' | 'Details[U+2800]'"})
+    void aColumnNameWithACharacterThatShowsNothingIsAProblemThatShowsTheCharacter(String name, String shown) {
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Date", "Duration", name),
+                row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "Dacia Logan")));
+
+        assertThat(sheet.problems()).extracting(ImportProblem::row, ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple(null, "import.problem.misspelledColumn", List.of(shown, "Details")));
+    }
+
     @Test
     void anUnknownColumnShowsItsInvisibleCharactersToo() {
         VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Date", "Duration", "Det\u200Bails", "Due date"),
@@ -177,6 +200,8 @@ class VehicleSheetReaderTest {
         assertThat(VehicleSheetReader.shownName("Due\u00A0date\u2060")).isEqualTo("Due[U+00A0]date[U+2060]");
         // A character outside the Basic Multilingual Plane: U+E0001 language tag
         assertThat(VehicleSheetReader.shownName("Tag\uDB40\uDC01")).isEqualTo("Tag[U+E0001]");
+        // A variation selector, a Hangul filler, the blank Braille pattern, the combining grapheme joiner
+        assertThat(VehicleSheetReader.shownName("Ta\uFE00g\u3164\u2800\u034F")).isEqualTo("Ta[U+FE00]g[U+3164][U+2800][U+034F]");
         // The normal space and the visible characters stay as they are
         assertThat(VehicleSheetReader.shownName("Due date, \u0103\u00EE\u0219\u021B")).isEqualTo("Due date, \u0103\u00EE\u0219\u021B");
     }
@@ -192,6 +217,22 @@ class VehicleSheetReaderTest {
                 .containsExactly(tuple(null, "import.problem.duplicateColumn", List.of("Tag")),
                         tuple(null, "import.problem.duplicateColumn", List.of("Details")));
         assertThat(sheet.missingColumns()).isEmpty();
+    }
+
+    @Test
+    void anotherSpellingOfAMisspelledColumnIsADuplicateNotASecondMisspelling() {
+        // Written "Tag" and "Reminded" as two "must be written" problems would ask, the next upload would
+        // have two Tag and two Reminded columns
+        VehicleSheet sheet = read(xlsx(List.of("Phone", "tag", "Date", "Duration", "TAG", "Tag　", "reminded", "Reminded​"),
+                row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "x", "y", false, true)));
+
+        assertThat(sheet.problems()).extracting(ImportProblem::row, ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple(null, "import.problem.misspelledColumn", List.of("tag", "Tag")),
+                        tuple(null, "import.problem.duplicateColumn", List.of("Tag")),
+                        tuple(null, "import.problem.misspelledColumn", List.of("reminded", "Reminded")),
+                        tuple(null, "import.problem.duplicateColumn", List.of("Reminded")));
+        // Not read, but reported as misspelled: not also as missing
+        assertThat(sheet.missingColumns()).containsExactly("Tag");
     }
 
     @Test
@@ -232,14 +273,16 @@ class VehicleSheetReaderTest {
     }
 
     @Test
-    void aDuplicatedUnknownOrMisspelledColumnIsOneProblem() {
+    void aDuplicatedUnknownColumnIsOneProblemAndADuplicatedMisspelledColumnIsADuplicate() {
         VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Detials", "Date", "Duration", "Detials", "reminded", "reminded"),
                 row("+40744123456", "BH 12 KLM", "Dacia", "2025-12-02", 12, "Logan", false, false)));
 
+        // Both "reminded" columns written "Reminded" would be two Reminded columns
         String columns = "Id, Phone, Tag, Date, Duration, Creator, Reminded, Details";
         assertThat(sheet.problems()).extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()))
                 .containsExactly(tuple("import.problem.unknownColumn", List.of("Detials", columns)),
-                        tuple("import.problem.misspelledColumn", List.of("reminded", "Reminded")));
+                        tuple("import.problem.misspelledColumn", List.of("reminded", "Reminded")),
+                        tuple("import.problem.duplicateColumn", List.of("Reminded")));
     }
 
     @Test
@@ -254,7 +297,7 @@ class VehicleSheetReaderTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {" ", "\u3000", "\u00A0", "\u200B"})
+    @ValueSource(strings = {" ", "\u3000", "\u00A0", "\u200B", "\u3164", "\u2800", "\uFE0F"})
     void aHeaderCellThatLooksEmptyIsNotAProblem(String name) {
         VehicleSheet sheet = read(xlsx(List.of("Phone", "Tag", "Date", "Duration", name),
                 row("+40744123456", "BH 12 KLM", "2025-12-02", 12, "")));
@@ -269,6 +312,7 @@ class VehicleSheetReaderTest {
         assertThat(VehicleSheetReader.visiblePart("Due date")).isEqualTo("Due date");
         assertThat(VehicleSheetReader.visiblePart("\u2003\u200B")).isEmpty();
         assertThat(VehicleSheetReader.visiblePart("Tag\uDB40\uDC01")).isEqualTo("Tag");
+        assertThat(VehicleSheetReader.visiblePart("\u3164\u115F\u1160Tag\uFFA0\u2800\u034F\uFE0F\uDB40\uDD00")).isEqualTo("Tag");
     }
 
     @Test

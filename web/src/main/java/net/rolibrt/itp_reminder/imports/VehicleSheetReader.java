@@ -127,7 +127,22 @@ final class VehicleSheetReader {
 
     private static boolean invisible(int character) {
         return Character.isWhitespace(character) || Character.isSpaceChar(character)
-                || Character.getType(character) == Character.FORMAT || Character.isISOControl(character);
+                || Character.getType(character) == Character.FORMAT || Character.isISOControl(character)
+                || blankLetterOrMark(character);
+    }
+
+    /**
+     * Characters that are not spaces or format characters for Java, but that show nothing: the variation
+     * selectors (U+FE00 to U+FE0F, U+E0100 to U+E01EF, and the Mongolian ones U+180B to U+180F), the
+     * combining grapheme joiner U+034F, the Hangul fillers U+115F, U+1160, U+3164 and U+FFA0, the blank
+     * Braille pattern U+2800, the Khmer vowels U+17B4 and U+17B5, and the musical null notehead U+1D159.
+     */
+    private static boolean blankLetterOrMark(int character) {
+        return (character >= 0xFE00 && character <= 0xFE0F) || (character >= 0xE0100 && character <= 0xE01EF)
+                || (character >= 0x180B && character <= 0x180F)
+                || character == 0x034F || character == 0x115F || character == 0x1160 || character == 0x3164
+                || character == 0xFFA0 || character == 0x2800 || character == 0x17B4 || character == 0x17B5
+                || character == 0x1D159;
     }
 
     private static final class Listener implements ReadListener<SheetCells> {
@@ -157,21 +172,22 @@ final class VehicleSheetReader {
             for (Map.Entry<Integer, ReadCellData<?>> cell : new TreeMap<>(cells).entrySet()) {
                 String name = nameForLibrary(cell.getValue());
                 String visible = visiblePart(name);
-                // A header cell that looks empty is not a problem; a name that came before has its problem
-                if (visible.isEmpty() || readColumns.containsKey(cell.getKey()) || !reported.add(name)) {
+                // A header cell that looks empty is not a problem
+                if (visible.isEmpty() || readColumns.containsKey(cell.getKey())) {
                     continue;
                 }
                 Optional<String> spelling = SheetCells.COLUMNS.stream().filter(column -> column.equalsIgnoreCase(visible)).findFirst();
-                if (spelling.isPresent() && readColumns.containsValue(spelling.get())) {
-                    // "Tag", "tag" or "Tag" + U+3000 next to the Tag column that is read: a second Tag
-                    // column, also after the user corrects the spelling
+                if (spelling.isPresent() && (readColumns.containsValue(spelling.get()) || misspelled.contains(spelling.get()))) {
+                    // "Tag", "tag" or "Tag" + U+3000 next to the Tag column that is read, or "TAG" after a
+                    // misspelled "tag": a second Tag column, also after the user corrects the spelling
                     if (duplicated.add(spelling.get())) {
                         problems.add(ImportProblem.ofFile("import.problem.duplicateColumn", spelling.get()));
                     }
                 } else if (spelling.isPresent()) {
                     misspelled.add(spelling.get());
                     problems.add(ImportProblem.ofFile("import.problem.misspelledColumn", shownName(name), spelling.get()));
-                } else {
+                } else if (reported.add(name)) {
+                    // An unknown name that came before has its problem
                     problems.add(ImportProblem.ofFile("import.problem.unknownColumn", shownName(name), String.join(", ", SheetCells.COLUMNS)));
                 }
             }

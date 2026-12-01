@@ -244,11 +244,14 @@ class VehicleImportIT extends IntegrationTest {
     }
 
     @ParameterizedTest
-    @CsvSource(delimiter = '|', value = {"'Details\u3000' | Details[U+3000]", "'Details\u200B' | Details[U+200B]"})
-    void aColumnNameWithASpaceThatTheLibraryKeepsStopsTheImportAndShowsTheCharacter(String name, String shown) throws Exception {
+    @CsvSource(delimiter = '|', value = {"'Details\u3000' | Details[U+3000]", "'Details\u200B' | Details[U+200B]",
+            "'Details\uFE0F' | Details[U+FE0F]", "'\u3164Details' | [U+3164]Details"})
+    void aColumnNameWithAnInvisibleCharacterThatTheLibraryKeepsStopsTheImportAndShowsTheCharacter(String name, String shown)
+            throws Exception {
         data.entry("BH 12 KLM", INSPECTED, 12, false);
 
-        // "Details" + U+3000 or U+200B looks right, but the library would ignore the column and lose the details
+        // "Details" + U+3000, U+200B, a variation selector or a Hangul filler looks right, but the library
+        // would ignore the column and lose the details
         MvcResult result = upload(xlsx(List.of("Phone", "Tag", "Date", "Duration", name),
                 row("+40711111111", "BH 12 KLM", "2025-12-02", 12, "Dacia Logan")))
                 .andExpect(status().isOk()).andReturn();
@@ -274,6 +277,29 @@ class VehicleImportIT extends IntegrationTest {
         assertThat(result.getResponse().getContentAsString())
                 .contains("The file has more than one column &quot;Tag&quot;. Keep only one column with this name.");
         assertThat(stored("BH 12 KLM").getPhone()).isEqualTo("+40700000000");
+    }
+
+    @Test
+    void twoMisspellingsOfTheSameColumnAreAMisspellingAndADuplicateAndTheCorrectedFileIsImported() throws Exception {
+        data.entry("BH 12 KLM", INSPECTED, 12, false);
+
+        // Two "must be written Tag" problems would lead to two Tag columns on the next upload
+        MvcResult result = upload(xlsx(List.of("Phone", "tag", "Date", "Duration", "TAG"),
+                row("+40711111111", "BH 12 KLM", "2025-12-02", 12, "BH 12 KLM")))
+                .andExpect(status().isOk()).andReturn();
+
+        assertThat(problems(result)).extracting(ImportProblem::messageKey, problem -> List.of(problem.arguments()))
+                .containsExactly(tuple("import.problem.misspelledColumn", List.of("tag", "Tag")),
+                        tuple("import.problem.duplicateColumn", List.of("Tag")));
+        assertThat(result.getResponse().getContentAsString()).contains(
+                "The column &quot;tag&quot; must be written &quot;Tag&quot;.",
+                "The file has more than one column &quot;Tag&quot;. Keep only one column with this name.");
+        assertThat(stored("BH 12 KLM").getPhone()).isEqualTo("+40700000000");
+
+        // Both problems followed: "tag" written "Tag", the "TAG" column deleted
+        upload(xlsx(List.of("Phone", "Tag", "Date", "Duration"), row("+40711111111", "BH 12 KLM", "2025-12-02", 12)))
+                .andExpect(redirectedUrl("/entries"));
+        assertThat(stored("BH 12 KLM").getPhone()).isEqualTo("+40711111111");
     }
 
     @Test
