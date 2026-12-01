@@ -1079,6 +1079,51 @@ public class MainScreenTest {
     }
 
     @Test
+    public void aTurnOfThePhoneRightAfterOkDoesNotShowTheResultAgain() {
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            assertTheSendResultShows(str(R.string.test_mode_nothing_sent));
+
+            scenario.onActivity(activity -> {
+                activity.findViewById(com.google.android.material.R.id.snackbar_action).performClick();
+                activity.recreate(); // a turn of the phone before the exit animation of the bar ends
+            });
+
+            waitForText("BH 12 KLM");
+            SystemClock.sleep(500);
+            onView(withId(com.google.android.material.R.id.snackbar_text)).check(doesNotExist());
+        }
+    }
+
+    @Test
+    public void aNewSendHidesTheResultOfTheLastOne() {
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            assertTheSendResultShows(str(R.string.test_mode_nothing_sent)); // for 6 s; test mode keeps the check
+
+            // The next send, a real one that waits for the return from the SMS app: the result of the
+            // last send goes at once, and it does not come back after a turn of the phone
+            useRealSms();
+            MainActivity.returnDelayMillis = 60_000; // the send waits for goOnWithTheSend
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+            onView(withId(R.id.sendAllButton)).check(matches(not(isEnabled()))); // the send runs
+            eventually(() -> onView(withId(com.google.android.material.R.id.snackbar_text)).check(doesNotExist()), 2000);
+            scenario.recreate();
+            onView(withId(R.id.sendAllButton)).check(matches(not(isEnabled()))); // still the same send
+            onView(withId(com.google.android.material.R.id.snackbar_text)).check(doesNotExist());
+
+            goOnWithTheSend(scenario);
+            assertTheSendResultShows(str(R.string.all_sms_handled)); // the result of the new send
+        }
+    }
+
+    @Test
     public void aTurnOfThePhoneBeforeTheEndOfSendUpdateKeepsNoCheck() {
         useRealSms();
         MainActivity.returnDelayMillis = 60_000; // the next step waits for goOnWithTheSend
@@ -1098,6 +1143,32 @@ public class MainScreenTest {
 
             waitForText("BH 07 RTX");
             onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).check(matches(not(isChecked())));
+            updateAnswer.countDown();
+        }
+    }
+
+    @Test
+    public void aSendThatEndsBeforeTheFirstListAfterATurnOfThePhoneKeepsNoOldCheck() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000; // the next step waits for goOnWithTheSend
+        updateAnswer = new CountDownLatch(1); // the end-of-send update waits for the server: no reload
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+            // During the send the user checks a vehicle that is not part of it
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).perform(click());
+
+            // A turn of the phone: the rebuilt screen keeps that check for its first list, which is slow
+            entriesDelayMillis = 3000;
+            scenario.recreate();
+            goOnWithTheSend(scenario); // the send ends before that list arrives; its update waits
+
+            waitForText("BH 07 RTX");
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).check(matches(not(isChecked())));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.send_sms_count, 0))));
             updateAnswer.countDown();
         }
     }

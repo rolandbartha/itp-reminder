@@ -164,11 +164,166 @@ public class SendSessionTest {
         DataEntry fixed = vehicle(2);
         fixed.setPhone("0723 555 019"); // the typo fixed on the web, in another form
         session.takeOutChangedPhones(Arrays.asList(fixed));
+        assertFalse("still out until the user checks it again", session.willSend(2));
+        assertEquals(1, session.skippedCount());
 
         session.userSelected(2, true);
 
         assertTrue(session.willSend(2));
         assertEquals("never the number in between", "+40723555019", session.next().getPhone());
+    }
+
+    @Test
+    public void aVehicleCheckedAgainAfterTheSendWentPastItStillGetsItsSms() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4)), true, SERVER_A);
+        session.userSelected(3, false);
+        assertEquals(Long.valueOf(2), session.next().getId());
+        assertEquals("3 is passed", Long.valueOf(4), session.next().getId());
+
+        session.userSelected(3, true); // the list shows it checked again
+        session.userSelected(2, true); // handed out already: never a second SMS
+
+        assertTrue(session.willSend(3));
+        assertFalse(session.willSend(2));
+        assertEquals(Long.valueOf(3), session.next().getId());
+        assertNull(session.next());
+    }
+
+    @Test
+    public void aVehicleWithANewNumberCheckedAgainAfterTheSendWentPastItGetsTheNewNumber() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3), vehicle(4)), true, SERVER_A);
+        assertEquals(Long.valueOf(2), session.next().getId());
+        DataEntry changed = vehicle(3);
+        changed.setPhone("+40 700 000 333");
+        session.takeOutChangedPhones(Arrays.asList(changed, vehicle(4))); // 2 got its SMS: no longer listed
+        assertEquals("3 is passed", Long.valueOf(4), session.next().getId());
+
+        session.userSelected(3, true);
+
+        DataEntry third = session.next();
+        assertEquals(Long.valueOf(3), third.getId());
+        assertEquals("the number the list shows", "+40 700 000 333", third.getPhone());
+        assertNull(session.next());
+    }
+
+    @Test
+    public void theSendEndsWhenOnlyVehiclesTakenOutAreLeft() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3)), true, SERVER_A);
+        session.userSelected(3, false);
+
+        assertEquals(Long.valueOf(2), session.next().getId());
+        assertNull("only 3 is left, and it is taken out", session.next());
+        assertNull(session.next());
+        assertEquals("3 waits for a check until the end", new HashSet<>(Arrays.asList(3L)), session.queuedIds());
+        assertFalse(session.willSend(3));
+
+        session.end();
+        assertTrue(session.queuedIds().isEmpty());
+    }
+
+    @Test
+    public void aVehicleThatLeavesTheListAndComesBackWithTheSameNumberCanBeCheckedAgain() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3)), true, SERVER_A);
+        session.takeOutAllBut(new HashSet<>(Arrays.asList(3L))); // 2 is no longer in the list
+        assertEquals("2 is passed", Long.valueOf(3), session.next().getId());
+
+        // 2 is in the list again, with the same number: it stays out until the user checks it
+        session.takeOutAllBut(new HashSet<>(Arrays.asList(2L, 3L)));
+        session.takeOutChangedPhones(Arrays.asList(vehicle(2), vehicle(3)));
+        assertFalse(session.willSend(2));
+        assertEquals(1, session.skippedCount());
+
+        session.userSelected(2, true);
+
+        assertTrue(session.willSend(2));
+        assertEquals(0, session.skippedCount());
+        assertEquals("+40723555019", session.next().getPhone());
+        assertNull(session.next());
+    }
+
+    @Test
+    public void aVehicleThatLeavesTheListAndComesBackWithAnotherNumberGetsTheNewNumber() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3)), true, SERVER_A);
+        session.takeOutAllBut(new HashSet<>(Arrays.asList(3L))); // 2 is no longer in the list
+        assertEquals("2 is passed", Long.valueOf(3), session.next().getId());
+
+        DataEntry otherNumber = vehicle(2);
+        otherNumber.setPhone("+40 700 000 222");
+        session.takeOutAllBut(new HashSet<>(Arrays.asList(2L, 3L)));
+        session.takeOutChangedPhones(Arrays.asList(otherNumber, vehicle(3)));
+        assertFalse(session.willSend(2));
+        assertEquals(1, session.skippedCount());
+
+        session.userSelected(2, true);
+
+        DataEntry second = session.next();
+        assertEquals(Long.valueOf(2), second.getId());
+        assertEquals("the number the list shows", "+40 700 000 222", second.getPhone());
+        assertNull(session.next());
+    }
+
+    @Test
+    public void aNumberThatChangesBackAfterARecheckTakesTheVehicleOutAgain() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3)), true, SERVER_A); // 2: +40723555019 (A)
+        DataEntry numberB = vehicle(2);
+        numberB.setPhone("+40 700 000 222");
+        session.takeOutChangedPhones(Arrays.asList(numberB, vehicle(3)));
+        session.userSelected(2, true); // the copy gets number B
+        assertTrue(session.willSend(2));
+
+        session.takeOutChangedPhones(Arrays.asList(vehicle(2), vehicle(3))); // the list shows A again
+        assertFalse("the copy has B: out again", session.willSend(2));
+        assertEquals(1, session.skippedCount());
+        assertEquals("2 is passed", Long.valueOf(3), session.next().getId());
+
+        session.userSelected(2, true);
+
+        assertEquals("the number the list shows", "+40723555019", session.next().getPhone());
+        assertNull(session.next());
+    }
+
+    @Test
+    public void aNumberThatWasGoneAndComesBackChangedGetsTheNewNumber() {
+        SendSession session = new SendSession();
+        session.start(Arrays.asList(vehicle(2), vehicle(3)), true, SERVER_A);
+        DataEntry noNumber = vehicle(2);
+        noNumber.setPhone("");
+        session.takeOutChangedPhones(Arrays.asList(noNumber, vehicle(3)));
+        DataEntry numberB = vehicle(2);
+        numberB.setPhone("+40 700 000 222");
+        session.takeOutChangedPhones(Arrays.asList(numberB, vehicle(3)));
+        assertFalse(session.willSend(2));
+        assertEquals("2 is passed", Long.valueOf(3), session.next().getId());
+
+        session.userSelected(2, true);
+
+        assertTrue(session.willSend(2));
+        assertEquals("+40 700 000 222", session.next().getPhone());
+        assertNull(session.next());
+    }
+
+    @Test
+    public void aClosedResultIsForgottenButNotANewerOne() {
+        SendSession session = new SendSession();
+        String text = "Test mode: no SMS was sent.";
+        session.result = text;
+        session.resultUntil = 1_000;
+        session.result = text; // a newer send with the same result
+        session.resultUntil = 9_000;
+
+        session.resultClosed(text, 1_000); // the older bar's exit animation ends late
+        assertEquals("the newer result stays", text, session.result);
+        session.resultClosed("Another result.", 9_000);
+        assertEquals(text, session.result);
+
+        session.resultClosed(text, 9_000); // its own bar: OK, a swipe or the time is over
+        assertNull(session.result);
     }
 
     @Test
