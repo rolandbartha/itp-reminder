@@ -198,6 +198,7 @@ cd mobile
 
 - `setup` makes `ITP_Test` from the system image of your emulator: audio, cameras, GPS, sensors and the phone line are off, the apps that the tests never use (Play Store, YouTube, Chrome, Maps, ...) are disabled, the animations are off, and Play Protect does not scan the test installs.
 - `run` starts read-only copies of it without a window, splits the tests between them, prints one summary and stops the copies again. The logs are in `mobile/app/build/outputs/device-tests`.
+- A test that fails runs once more, alone on one emulator. If it passes then, the summary says so: it depends on the order or the load of a split run, not on the app.
 - It stops when a real phone is connected. Each copy uses about 2 CPU cores and 2 GB of memory.
 
 ---
