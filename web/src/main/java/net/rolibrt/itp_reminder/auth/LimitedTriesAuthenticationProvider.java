@@ -13,7 +13,8 @@ import org.springframework.security.core.userdetails.UserDetailsService;
  * takes a try under the user's row lock ({@link AccountLocks#reserveLoginTry}). A try that is not available
  * (the account is locked now) ends the login as locked, without a password check. Parallel logins thus get
  * no more passwords checked than the limit allows, also when they all read the user before the lock. The
- * right password clears the tries ({@link AccountLocks#loginSucceeded}).
+ * right password clears the tries ({@link AccountLocks#loginSucceeded}), unless an admin or wrong 2FA codes
+ * locked the account during the password check: then the login ends as locked too.
  */
 public class LimitedTriesAuthenticationProvider extends DaoAuthenticationProvider {
 
@@ -29,11 +30,18 @@ public class LimitedTriesAuthenticationProvider extends DaoAuthenticationProvide
     protected void additionalAuthenticationChecks(UserDetails user, UsernamePasswordAuthenticationToken authentication)
             throws AuthenticationException {
         if (!accountLocks.reserveLoginTry(user.getUsername())) {
-            // The same exception as for an account that was locked when it was read, so the same answer
-            throw new LockedException(messages.getMessage("AbstractUserDetailsAuthenticationProvider.locked",
-                    "User account is locked"));
+            throw locked();
         }
         super.additionalAuthenticationChecks(user, authentication); // the password check
-        accountLocks.loginSucceeded(user.getUsername());
+        if (!accountLocks.loginSucceeded(user.getUsername())) {
+            // An admin or wrong 2FA codes locked the account during the password check
+            throw locked();
+        }
+    }
+
+    /** The same exception as for an account that was locked when it was read, so the same answer. */
+    private LockedException locked() {
+        return new LockedException(messages.getMessage("AbstractUserDetailsAuthenticationProvider.locked",
+                "User account is locked"));
     }
 }

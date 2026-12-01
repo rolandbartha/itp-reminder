@@ -159,6 +159,40 @@ class UsersIT extends IntegrationTest {
     }
 
     @Test
+    void aFormWithoutTheShownSwitchStillLocks() throws Exception {
+        WebUser ion = data.user("ion", Role.MODERATOR);
+
+        // An edit page from before the hidden field: the lock must not get lost
+        mvc.perform(post("/users/edit/" + ion.getId()).with(loggedInAs(data.admin())).with(csrf())
+                        .param("username", "ion")
+                        .param("email", "ion@example.test")
+                        .param("roles", "MODERATOR")
+                        .param("locked", "true"))
+                .andExpect(redirectedUrl("/users"));
+
+        WebUser after = users.findById(ion.getId()).orElseThrow();
+        assertThat(after.isLocked()).isTrue();
+        assertThat(after.getLockTime()).as("an admin lock").isNull();
+    }
+
+    @Test
+    void aFormWithoutTheShownSwitchDoesNotUnlock() throws Exception {
+        WebUser ion = data.user("ion", Role.MODERATOR);
+        lockByWrongPasswords(ion);
+
+        mvc.perform(post("/users/edit/" + ion.getId()).with(loggedInAs(data.admin())).with(csrf())
+                        .param("username", "ion")
+                        .param("email", "ion@example.test")
+                        .param("roles", "MODERATOR"))
+                .andExpect(redirectedUrl("/users"));
+
+        WebUser after = users.findById(ion.getId()).orElseThrow();
+        assertThat(after.isLocked()).isTrue();
+        assertThat(after.getLockTime()).isNotNull();
+        assertThat(after.getFailedLoginAttempts()).isEqualTo(MAX_FAILED_TRIES);
+    }
+
+    @Test
     void aPageAfterTheEndShowsTheLastPageInBothDesigns() throws Exception {
         data.user("maria", Role.MODERATOR);
         data.user("zoltan", Role.MODERATOR);

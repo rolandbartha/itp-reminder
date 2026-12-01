@@ -97,22 +97,26 @@ public class AccountLocks {
      * After the right password: the tries before it do not count any more. The try of this login was taken
      * while the account was not locked (see {@link #reserveLoginTry}), so a lock that password tries set since
      * then (this try or a parallel one) is opened too. A lock from wrong 2FA codes, or from an admin (no
-     * lockTime), stays, and the account keeps its count.
+     * lockTime), that came during the password check stays, and the account keeps its count.
+     *
+     * @return whether the account is open now. When it is not (or the user is gone), the caller must refuse
+     * the login as locked.
      */
     @Transactional
-    public void loginSucceeded(String username) {
-        userRepository.findByUsername(username).flatMap(user -> lockRow(user.getId())).ifPresent(user -> {
+    public boolean loginSucceeded(String username) {
+        return userRepository.findByUsername(username).flatMap(user -> lockRow(user.getId())).map(user -> {
             if (user.isLocked()) {
                 boolean lockedByPasswords = user.getLockTime() != null
                         && user.getFailed2FAAttempts() < MAX_FAILED_TRIES;
                 if (!lockedByPasswords) {
-                    return;
+                    return false;
                 }
                 user.setLocked(false);
                 user.setLockTime(null);
                 logger.info("Unlocked {}'s account: the right password came in a try before the lock", user.getUsername());
             }
             user.setFailedLoginAttempts(0);
-        });
+            return true;
+        }).orElse(false);
     }
 }

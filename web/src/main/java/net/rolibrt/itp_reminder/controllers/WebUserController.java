@@ -186,11 +186,13 @@ public class WebUserController {
         webUser.setRoles(user.getRoles());
         // Only a switch that the admin moved changes the lock. The form can be older than the lock: the
         // account can lock (wrong passwords or codes) while the admin edits, for example, the email.
-        boolean switchMoved = user.getWasLocked() != null && user.getWasLocked() != user.isLocked();
-        if (switchMoved && user.isLocked()) {
+        // A form without wasLocked (loaded before that field) fails closed: it can lock, but not unlock.
+        boolean lock = user.isLocked() && !Boolean.TRUE.equals(user.getWasLocked());
+        boolean unlock = !user.isLocked() && Boolean.TRUE.equals(user.getWasLocked());
+        if (lock) {
             webUser.setLocked(true);
             webUser.setLockTime(null); // an admin lock does not run out
-        } else if (switchMoved) {
+        } else if (unlock) {
             webUser.setLocked(false);
             webUser.setFailedLoginAttempts(0);
             webUser.setFailed2FAAttempts(0);

@@ -75,7 +75,7 @@ class AccountLocksIT extends IntegrationTest {
             assertThat(accountLocks.reserveLoginTry("maria")).isTrue(); // the last one locks
         }
 
-        accountLocks.loginSucceeded("maria");
+        assertThat(accountLocks.loginSucceeded("maria")).as("open").isTrue();
 
         WebUser after = reload(maria);
         assertThat(after.isLocked()).isFalse();
@@ -87,7 +87,7 @@ class AccountLocksIT extends IntegrationTest {
     void theRightPasswordKeepsALockFromWrongCodes() {
         WebUser maria = lockedBy(1, MAX_FAILED_TRIES, Instant.now());
 
-        accountLocks.loginSucceeded("maria");
+        assertThat(accountLocks.loginSucceeded("maria")).as("open").isFalse();
 
         WebUser after = reload(maria);
         assertThat(after.isLocked()).isTrue();
@@ -98,7 +98,7 @@ class AccountLocksIT extends IntegrationTest {
     void theRightPasswordKeepsAnAdminLock() {
         WebUser maria = lockedBy(1, 0, null);
 
-        accountLocks.loginSucceeded("maria");
+        assertThat(accountLocks.loginSucceeded("maria")).as("open").isFalse();
 
         WebUser after = reload(maria);
         assertThat(after.isLocked()).isTrue();

@@ -27,7 +27,7 @@ public class WebUserDto {
     /**
      * The Locked switch as the edit form showed it. The lock changes only when the admin moved the switch:
      * the account can lock while the form is open, and a save of other fields must not open that lock.
-     * Null (not sent): the lock stays as it is.
+     * Null (not sent, a form from before this field): locked=true locks, locked=false keeps the lock as it is.
      */
     private Boolean wasLocked;
 
