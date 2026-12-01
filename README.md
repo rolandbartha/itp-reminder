@@ -136,10 +136,14 @@ The build compiles them with `tsc` (no bundler) into `static/js/NAME.js`, and th
 Create the database and the user that `web/src/main/resources/application.properties` names (`itp_reminder` and `web_user`; use the password from that file, or your own and give it on the command line):
 
 ```sql
-CREATE DATABASE itp_reminder;
+CREATE DATABASE itp_reminder CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 CREATE USER 'web_user'@'localhost' IDENTIFIED BY '...';
 GRANT ALL ON itp_reminder.* TO 'web_user'@'localhost';
 ```
+
+Give the character set. On older MariaDB versions the default is `latin1`, and then details with "ț", "ș" or "ő" fail with "Incorrect string value".
+
+If MariaDB runs in Docker, create the user as `'web_user'@'%'` (in both lines). A connection through a published port does not come from `localhost`.
 
 Then:
 
