@@ -123,6 +123,12 @@ ready() { # serial: "booted" comes before the package manager answers, most of a
   sleep 3
 }
 
+in_background() { # command...: runs it in the background and waits, so a TERM to this script runs the trap
+  # at once (bash runs a trap only after a foreground command ends; `wait` returns on a signal)
+  "$@" &
+  wait "$!"
+}
+
 with_timeout() { # runs the command with SHARD_TIMEOUT when `timeout` exists (stock macOS has none)
   limit "$SHARD_TIMEOUT" "$@"
 }
@@ -134,13 +140,13 @@ run_shard() { # index, serial, args...: the shard's output goes to shard-<index>
 
 only_emulators() { # a real phone must never get the test app
   local real
-  real=$("$ADB" devices | awk '{sub(/$/, "")} NR>1 && $2=="device" && $1 !~ /^emulator-/ {print $1}')
+  real=$("$ADB" devices | awk '{sub(/\r$/, "")} NR>1 && $2=="device" && $1 !~ /^emulator-/ {print $1}')
   [ -z "$real" ] || { echo "A real device is connected ($real). Disconnect it first: the tests clear the app's settings."; exit 1; }
 }
 
 running_test_avd() { # prints the serial of a running ITP_Test copy, if any
   local s
-  for s in $("$ADB" devices | awk '{sub(/$/, "")} NR>1 && $1 ~ /^emulator-/ {print $1}'); do
+  for s in $("$ADB" devices | awk '{sub(/\r$/, "")} NR>1 && $1 ~ /^emulator-/ {print $1}'); do
     [ "$("$ADB" -s "$s" emu avd name 2>/dev/null | head -1 | tr -d '\r')" = "$TEST_AVD" ] && { echo "$s"; return; }
   done
   return 0
@@ -217,8 +223,10 @@ EOF
   "$ADB" -s "$serial" shell settings put secure anr_show_background 0
   "$ADB" -s "$serial" emu avd snapshot save default_boot >/dev/null
   limit 10 "$ADB" -s "$serial" emu kill >/dev/null || true
-  for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done # gone before the next run starts
+  local ended=false # gone before the next run starts, and the saved state complete
+  for _ in $(seq 1 60); do kill -0 "$pid" 2>/dev/null || { ended=true; break; }; sleep 1; done
   cleanup
+  $ended || { echo "The emulator did not end by itself after saving its state. Run setup again."; exit 1; }
   touch "$dir/itp-ready" # run uses ITP_Test only when setup ended here
   echo "$TEST_AVD is ready. Run: ./scripts/device-tests.sh run"
 }
@@ -243,8 +251,8 @@ run() {
   done
   only_emulators
   for s in "${SERIALS[@]}"; do
-    "$ADB" -s "$s" install -r -t "$(native_path "$APK")" >/dev/null
-    "$ADB" -s "$s" install -r -t "$(native_path "$TEST_APK")" >/dev/null
+    in_background "$ADB" -s "$s" install -r -t "$(native_path "$APK")" >/dev/null
+    in_background "$ADB" -s "$s" install -r -t "$(native_path "$TEST_APK")" >/dev/null
   done
   local args=(-e numShards "$shards")
   [ -n "$class" ] && args+=(-e class "'$class'")
@@ -260,7 +268,7 @@ run() {
       "$ADB" -s "${SERIALS[$i]}" logcat -d -b crash > "$LOGS/crash-$i.txt" 2>&1 || true
       echo "shard $i crashed before its first test (crash-$i.txt); trying it once more"
       sleep 5
-      run_shard "$i" "${SERIALS[$i]}" "${args[@]}" || true
+      in_background run_shard "$i" "${SERIALS[$i]}" "${args[@]}" || true
     fi
   done
 
@@ -294,7 +302,7 @@ run() {
   local flaky=0 t
   for t in ${retry[@]+"${retry[@]}"}; do
     # In quotes for the emulator's shell, which would expand the $ of a nested class
-    if with_timeout "$ADB" -s "${SERIALS[0]}" shell am instrument -w -e class "'$t'" "$RUNNER" > "$LOGS/retry.txt" 2>&1 \
+    if in_background with_timeout "$ADB" -s "${SERIALS[0]}" shell am instrument -w -e class "'$t'" "$RUNNER" > "$LOGS/retry.txt" 2>&1 \
         && grep -qE '^OK \(1 test\)' "$LOGS/retry.txt"; then
       echo "  flaky, passed alone: $t"; flaky=$((flaky + 1)); total=$((total + 1))
     else
