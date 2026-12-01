@@ -260,6 +260,40 @@ class EntriesIT extends IntegrationTest {
         assertThat(entries.count()).isZero();
     }
 
+    @Test
+    void aDateThatIsNotADateShowsTheAddAndEditFormWithAMessageInThePageLanguage() throws Exception {
+        DataEntry entry = data.entry("BH 12 KLM", INSPECTED, 12, false);
+        // The date field of the browser sends only real dates; a hand-made request can send any text
+        for (String date : new String[]{"2026-02-30", "abc"}) {
+            // The language, the message, the message for an empty date
+            for (String[] language : new String[][]{{"en", "Enter a valid date.", "A date is required!"},
+                    {"ro", "Introdu o dată validă.", "Data este obligatorie!"}, {"hu", "Adj meg egy érvényes dátumot.", "A dátum kötelező!"}}) {
+                mvc.perform(post("/entries/add").with(loggedInAs(moderator)).with(csrf()).cookie(new Cookie("lang", language[0]))
+                                .param("phone", "+40744123456").param("tag", "CJ 45 DOR")
+                                .param("date", date).param("duration", "12"))
+                        .andExpect(status().isOk())
+                        .andExpect(view().name("entries/add"))
+                        .andExpect(model().attributeHasFieldErrorCode("entry", "date", "typeMismatch"))
+                        .andExpect(content().string(containsString(language[1])))
+                        // Not also "A date is required!": the date is there, but it is not a date
+                        .andExpect(content().string(not(containsString(language[2]))))
+                        .andExpect(content().string(not(containsString("Failed to convert"))));
+                mvc.perform(post("/entries/edit/" + entry.getId()).with(loggedInAs(moderator)).with(csrf())
+                                .cookie(new Cookie("lang", language[0]))
+                                .param("phone", "+40755000111").param("tag", "BH 12 KLM")
+                                .param("date", date).param("duration", "24"))
+                        .andExpect(status().isOk())
+                        .andExpect(view().name("entries/edit"))
+                        .andExpect(model().attributeHasFieldErrorCode("entry", "date", "typeMismatch"))
+                        .andExpect(content().string(containsString(language[1])))
+                        .andExpect(content().string(not(containsString("Failed to convert"))));
+            }
+        }
+        assertThat(entries.findByTag("CJ 45 DOR")).isEmpty();
+        assertThat(stored("BH 12 KLM")).extracting(DataEntry::getPhone, DataEntry::getDate, DataEntry::getDuration)
+                .containsExactly("+40700000000", INSPECTED, 12);
+    }
+
     /** The opening tag of the element with this id, for example {@code <input ... id="tag" ...>}. */
     private static String openingTag(String html, String element, String id) {
         Matcher tag = Pattern.compile("<" + element + "\\b[^>]*\\bid=\"" + id + "\"[^>]*>").matcher(html);
