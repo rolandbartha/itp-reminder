@@ -3,8 +3,10 @@ package net.rolibrt.itp_reminder.config;
 import jakarta.servlet.http.Cookie;
 import net.rolibrt.itp_reminder.components.AppVariables;
 import net.rolibrt.itp_reminder.auth.CustomAuthFailureHandler;
+import net.rolibrt.itp_reminder.auth.LimitedTriesAuthenticationProvider;
 import net.rolibrt.itp_reminder.components.TrafficFilter;
 import net.rolibrt.itp_reminder.models.Role;
+import net.rolibrt.itp_reminder.services.AccountLocks;
 import net.rolibrt.itp_reminder.services.TrustedDeviceService;
 import net.rolibrt.itp_reminder.services.WebUserDetailsService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -100,9 +102,8 @@ public class SecurityConfig {
     }
 
     @Bean
-    public DaoAuthenticationProvider authenticationProvider() {
-        var authProvider = new DaoAuthenticationProvider();
-        authProvider.setUserDetailsService(userDetailsService);
+    public DaoAuthenticationProvider authenticationProvider(AccountLocks accountLocks) {
+        var authProvider = new LimitedTriesAuthenticationProvider(userDetailsService, accountLocks);
         authProvider.setPasswordEncoder(passwordEncoder());
         return authProvider;
     }

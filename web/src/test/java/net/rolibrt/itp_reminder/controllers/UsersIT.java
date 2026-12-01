@@ -12,6 +12,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.Instant;
 
+import static net.rolibrt.itp_reminder.services.AccountLocks.MAX_FAILED_TRIES;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -82,6 +83,14 @@ class UsersIT extends IntegrationTest {
                 .andExpect(content().string(containsString("action=\"/users/edit/" + ion.getId() + "\"")));
     }
 
+    private void lockByWrongPasswords(WebUser user) {
+        WebUser locked = users.findById(user.getId()).orElseThrow();
+        locked.setLocked(true);
+        locked.setLockTime(Instant.now());
+        locked.setFailedLoginAttempts(MAX_FAILED_TRIES);
+        users.save(locked);
+    }
+
     @Test
     void unlockingAUserResetsTheFailedAttempts() throws Exception {
         WebUser ion = data.user("ion", Role.MODERATOR);
@@ -91,10 +100,12 @@ class UsersIT extends IntegrationTest {
         ion.setFailed2FAAttempts(2);
         users.save(ion);
 
+        // The form showed the Locked switch on, and the admin switched it off (an unchecked box sends nothing)
         mvc.perform(post("/users/edit/" + ion.getId()).with(loggedInAs(data.admin())).with(csrf())
                         .param("username", "ion")
                         .param("email", "ion@example.test")
-                        .param("roles", "MODERATOR"))
+                        .param("roles", "MODERATOR")
+                        .param("wasLocked", "true"))
                 .andExpect(redirectedUrl("/users"));
 
         WebUser unlocked = users.findById(ion.getId()).orElseThrow();
@@ -102,6 +113,49 @@ class UsersIT extends IntegrationTest {
         assertThat(unlocked.getLockTime()).isNull();
         assertThat(unlocked.getFailedLoginAttempts()).isZero();
         assertThat(unlocked.getFailed2FAAttempts()).isZero();
+    }
+
+    @Test
+    void aSaveWithAnOldUnlockedSwitchKeepsANewerLock() throws Exception {
+        WebUser ion = data.user("ion", Role.MODERATOR);
+        // The admin opens the form while the account is not locked
+        String form = mvc.perform(get("/users/edit/" + ion.getId()).with(loggedInAs(data.admin())))
+                .andReturn().getResponse().getContentAsString();
+        assertThat(form).containsPattern("<input[^>]*type=\"hidden\"[^>]*name=\"wasLocked\"[^>]*value=\"false\"");
+        // Then wrong passwords lock the account
+        lockByWrongPasswords(ion);
+
+        // The admin changes only the email: the Locked switch is still off, as the form showed it
+        mvc.perform(post("/users/edit/" + ion.getId()).with(loggedInAs(data.admin())).with(csrf())
+                        .param("username", "ion")
+                        .param("email", "ion@example.org")
+                        .param("roles", "MODERATOR")
+                        .param("wasLocked", "false"))
+                .andExpect(redirectedUrl("/users"));
+
+        WebUser after = users.findById(ion.getId()).orElseThrow();
+        assertThat(after.getEmail()).isEqualTo("ion@example.org");
+        assertThat(after.isLocked()).as("the admin did not touch the switch").isTrue();
+        assertThat(after.getLockTime()).isNotNull();
+        assertThat(after.getFailedLoginAttempts()).isEqualTo(MAX_FAILED_TRIES);
+    }
+
+    @Test
+    void anAdminWhoSwitchesTheLockOnLocksUntilAnAdminUnlocks() throws Exception {
+        WebUser ion = data.user("ion", Role.MODERATOR);
+        lockByWrongPasswords(ion); // while the admin's form still shows the switch off
+
+        mvc.perform(post("/users/edit/" + ion.getId()).with(loggedInAs(data.admin())).with(csrf())
+                        .param("username", "ion")
+                        .param("email", "ion@example.test")
+                        .param("roles", "MODERATOR")
+                        .param("locked", "true")
+                        .param("wasLocked", "false"))
+                .andExpect(redirectedUrl("/users"));
+
+        WebUser after = users.findById(ion.getId()).orElseThrow();
+        assertThat(after.isLocked()).isTrue();
+        assertThat(after.getLockTime()).as("an admin lock does not run out").isNull();
     }
 
     @Test

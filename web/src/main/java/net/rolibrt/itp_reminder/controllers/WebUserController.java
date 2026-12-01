@@ -120,6 +120,7 @@ public class WebUserController {
         // Password left empty for security reasons; user can enter new password to update
         user.setRoles(webUser.getRoles());
         user.setLocked(webUser.isLocked());
+        user.setWasLocked(webUser.isLocked());
         user.setClosed(webUser.isClosed());
 
         // Add DTO and roles list to model for the form
@@ -183,12 +184,18 @@ public class WebUserController {
         if (user.getPassword() != null && !user.getPassword().isBlank())
             webUser.setPassword(passwordEncoder.encode(user.getPassword()));
         webUser.setRoles(user.getRoles());
-        if (webUser.isLocked() && !user.isLocked()) {
+        // Only a switch that the admin moved changes the lock. The form can be older than the lock: the
+        // account can lock (wrong passwords or codes) while the admin edits, for example, the email.
+        boolean switchMoved = user.getWasLocked() != null && user.getWasLocked() != user.isLocked();
+        if (switchMoved && user.isLocked()) {
+            webUser.setLocked(true);
+            webUser.setLockTime(null); // an admin lock does not run out
+        } else if (switchMoved) {
+            webUser.setLocked(false);
             webUser.setFailedLoginAttempts(0);
             webUser.setFailed2FAAttempts(0);
             webUser.setLockTime(null);
         }
-        webUser.setLocked(user.isLocked());
         webUser.setClosed(user.isClosed());
         logger.info("{} updated user {} with roles {}", admin.getUsername(), webUser.getUsername(), webUser.getRoleList());
         webUserService.saveUser(webUser);

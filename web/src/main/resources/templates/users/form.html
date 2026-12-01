@@ -71,6 +71,8 @@
                 <div class="form-check form-switch mb-3">
                     <input class="form-check-input" type="checkbox" id="locked" th:field="*{locked}">
                     <label class="form-check-label" for="locked" th:text="#{common.locked}">Locked</label>
+                    <!--/* The switch as it was shown: the lock changes only when the admin moves the switch */-->
+                    <input type="hidden" th:field="*{wasLocked}">
                 </div>
             </th:block>
 

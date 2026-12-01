@@ -67,26 +67,52 @@ public class AccountLocks {
         return lockRow(userId).map(this::isLockedNow).orElse(false);
     }
 
-    /** After a login: the wrong passwords before it do not count any more. A locked account keeps its count. */
+    /**
+     * Takes one password try before the password is checked. The try counts as wrong until
+     * {@link #loginSucceeded} clears it, and the try that reaches the limit locks the account at once. Parallel
+     * logins thus take turns at the row lock: no more passwords are checked than the limit allows, and a
+     * request that comes after the limit gets no password check at all.
+     *
+     * @return false when the account is locked now (an automatic lock whose time is over is opened first), or
+     * when the user is gone. The caller must then refuse the login and not check the password.
+     */
     @Transactional
-    public void clearFailedLogins(long userId) {
-        lockRow(userId).filter(user -> !user.isLocked()).ifPresent(user -> user.setFailedLoginAttempts(0));
-    }
-
-    /** Counts a wrong password, and locks the account at the limit. */
-    @Transactional
-    public void countFailedLogin(String username) {
-        userRepository.findByUsername(username).flatMap(user -> lockRow(user.getId())).ifPresent(user -> {
+    public boolean reserveLoginTry(String username) {
+        return userRepository.findByUsername(username).flatMap(user -> lockRow(user.getId())).map(user -> {
             if (isLockedNow(user)) {
-                return; // tries on a locked account must not move lockTime forward, or the lock never runs out
+                return false; // tries on a locked account must not move lockTime forward, or the lock never runs out
             }
-            int fails = user.getFailedLoginAttempts() + 1;
-            user.setFailedLoginAttempts(fails);
-            if (fails >= MAX_FAILED_TRIES) {
+            int tries = user.getFailedLoginAttempts() + 1;
+            user.setFailedLoginAttempts(tries);
+            if (tries >= MAX_FAILED_TRIES) {
                 user.setLocked(true);
                 user.setLockTime(Instant.now());
                 logger.warn("Locked {}'s account due to too many failed login attempts!", user.getUsername());
             }
+            return true;
+        }).orElse(false);
+    }
+
+    /**
+     * After the right password: the tries before it do not count any more. The try of this login was taken
+     * while the account was not locked (see {@link #reserveLoginTry}), so a lock that password tries set since
+     * then (this try or a parallel one) is opened too. A lock from wrong 2FA codes, or from an admin (no
+     * lockTime), stays, and the account keeps its count.
+     */
+    @Transactional
+    public void loginSucceeded(String username) {
+        userRepository.findByUsername(username).flatMap(user -> lockRow(user.getId())).ifPresent(user -> {
+            if (user.isLocked()) {
+                boolean lockedByPasswords = user.getLockTime() != null
+                        && user.getFailed2FAAttempts() < MAX_FAILED_TRIES;
+                if (!lockedByPasswords) {
+                    return;
+                }
+                user.setLocked(false);
+                user.setLockTime(null);
+                logger.info("Unlocked {}'s account: the right password came in a try before the lock", user.getUsername());
+            }
+            user.setFailedLoginAttempts(0);
         });
     }
 }

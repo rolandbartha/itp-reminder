@@ -79,17 +79,15 @@ public class TrafficFilter extends OncePerRequestFilter {
                     response.sendRedirect("/error/account-closed");
                     return;
                 }
-                // The changes go through AccountLocks: a filter runs outside open-in-view, so a save of this
-                // detached user would write all its columns, also a lock or a 2FA count that is newer
-                if (user.isLocked()) {
-                    if (accountLocks.isLocked(user.getId())) {
-                        request.getSession().invalidate();
-                        SecurityContextHolder.clearContext();
-                        response.sendRedirect("/error/account-locked");
-                        return;
-                    }
-                } else if (user.getFailedLoginAttempts() > 0) {
-                    accountLocks.clearFailedLogins(user.getId());
+                // The change (an expired lock opens) goes through AccountLocks: a filter runs outside
+                // open-in-view, so a save of this detached user would write all its columns, also a lock or a
+                // count that is newer. A page view does not clear the wrong passwords: only the right password
+                // does (LimitedTriesAuthenticationProvider), or tries against an active user would never lock.
+                if (user.isLocked() && accountLocks.isLocked(user.getId())) {
+                    request.getSession().invalidate();
+                    SecurityContextHolder.clearContext();
+                    response.sendRedirect("/error/account-locked");
+                    return;
                 }
                 if (user.isTwoFactorEnabled()) {
                     Boolean verified2FA = (Boolean) request.getSession().getAttribute("TWO_FACTOR_AUTHENTICATED");

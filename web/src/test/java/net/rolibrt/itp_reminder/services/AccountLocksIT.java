@@ -11,12 +11,14 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 
 import static net.rolibrt.itp_reminder.services.AccountLocks.MAX_FAILED_TRIES;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Wrong passwords that arrive at the same time, and saves that must not undo a newer lock. */
+/** Password tries that arrive at the same time, the right password, and saves that must not undo a newer lock. */
 class AccountLocksIT extends IntegrationTest {
 
     @Autowired
@@ -32,15 +34,23 @@ class AccountLocksIT extends IntegrationTest {
         return users.findById(user.getId()).orElseThrow();
     }
 
+    /** The user maria, locked since {@code lockTime} (null: by an admin) with these counts. */
+    private WebUser lockedBy(int wrongPasswords, int wrongCodes, Instant lockTime) {
+        WebUser maria = data.user("maria", Role.MODERATOR);
+        maria.setFailedLoginAttempts(wrongPasswords);
+        maria.setFailed2FAAttempts(wrongCodes);
+        maria.setLocked(true);
+        maria.setLockTime(lockTime);
+        return users.save(maria);
+    }
+
     @Test
-    void parallelWrongPasswordsAreAllCountedUpToTheLock() throws Exception {
+    void parallelLoginsGetTriesOnlyUpToTheLock() throws Exception {
         WebUser maria = data.user("maria", Role.MODERATOR);
 
-        Parallel.run(2 * MAX_FAILED_TRIES, () -> {
-            accountLocks.countFailedLogin("maria");
-            return null;
-        });
+        List<Boolean> tries = Parallel.run(2 * MAX_FAILED_TRIES, () -> accountLocks.reserveLoginTry("maria"));
 
+        assertThat(tries).as("tries given").filteredOn(Boolean::booleanValue).hasSize(MAX_FAILED_TRIES);
         WebUser after = reload(maria);
         assertThat(after.isLocked()).isTrue();
         assertThat(after.getFailedLoginAttempts()).as("tries on the locked account are not counted")
@@ -48,14 +58,47 @@ class AccountLocksIT extends IntegrationTest {
     }
 
     @Test
-    void clearingTheWrongPasswordsKeepsTheLock() {
-        WebUser maria = data.user("maria", Role.MODERATOR);
-        maria.setFailedLoginAttempts(1);
-        maria.setLocked(true);
-        maria.setLockTime(Instant.now());
-        users.save(maria);
+    void anExpiredLockOpensAndGivesATry() {
+        WebUser maria = lockedBy(MAX_FAILED_TRIES, 0, Instant.now().minus(Duration.ofDays(1)));
 
-        accountLocks.clearFailedLogins(maria.getId());
+        assertThat(accountLocks.reserveLoginTry("maria")).isTrue();
+
+        WebUser after = reload(maria);
+        assertThat(after.isLocked()).isFalse();
+        assertThat(after.getFailedLoginAttempts()).isEqualTo(1);
+    }
+
+    @Test
+    void theRightPasswordOpensALockThatPasswordTriesSetAfterItsTry() {
+        WebUser maria = data.user("maria", Role.MODERATOR);
+        for (int attempt = 0; attempt < MAX_FAILED_TRIES; attempt++) {
+            assertThat(accountLocks.reserveLoginTry("maria")).isTrue(); // the last one locks
+        }
+
+        accountLocks.loginSucceeded("maria");
+
+        WebUser after = reload(maria);
+        assertThat(after.isLocked()).isFalse();
+        assertThat(after.getLockTime()).isNull();
+        assertThat(after.getFailedLoginAttempts()).isZero();
+    }
+
+    @Test
+    void theRightPasswordKeepsALockFromWrongCodes() {
+        WebUser maria = lockedBy(1, MAX_FAILED_TRIES, Instant.now());
+
+        accountLocks.loginSucceeded("maria");
+
+        WebUser after = reload(maria);
+        assertThat(after.isLocked()).isTrue();
+        assertThat(after.getFailedLoginAttempts()).isEqualTo(1);
+    }
+
+    @Test
+    void theRightPasswordKeepsAnAdminLock() {
+        WebUser maria = lockedBy(1, 0, null);
+
+        accountLocks.loginSucceeded("maria");
 
         WebUser after = reload(maria);
         assertThat(after.isLocked()).isTrue();
