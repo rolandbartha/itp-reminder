@@ -47,10 +47,12 @@ import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.text.Layout;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.accessibility.AccessibilityEvent;
 import android.widget.Button;
+import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatDelegate;
@@ -896,7 +898,7 @@ public class MainScreenTest {
             assertNotNull("update request at the end of the send", update);
             assertEquals("only the vehicle that got its SMS", "{\"ids\":[2]}", update.getBody().readUtf8());
             intended(hasAction(Intent.ACTION_SENDTO), times(1)); // no SMS to the old or the new number
-            assertAToastShows(context().getResources().getQuantityString(R.plurals.send_skipped, 1, 1));
+            assertTheSendResultShows(context().getResources().getQuantityString(R.plurals.send_skipped, 1, 1));
         }
     }
 
@@ -918,7 +920,7 @@ public class MainScreenTest {
             RecordedRequest update = waitForPost(10_000);
             assertNotNull("update request at the end of the send", update);
             assertEquals("{\"ids\":[2]}", update.getBody().readUtf8());
-            assertAToastShows(context().getString(R.string.all_sms_handled) + " "
+            assertTheSendResultShows(context().getString(R.string.all_sms_handled) + " "
                     + context().getResources().getQuantityString(R.plurals.send_skipped, 1, 1));
             intended(hasAction(Intent.ACTION_SENDTO), times(1));
         }
@@ -1040,6 +1042,80 @@ public class MainScreenTest {
                 toasts.add(String.valueOf(event.getText())); // a toast
             }
         });
+    }
+
+    /**
+     * The result bar at the end of a send shows this text, and its last line is whole: a toast cut the
+     * number of vehicles that a reload took out ("1 ve...").
+     */
+    private static void assertTheSendResultShows(String text) {
+        eventually(() -> onView(withId(com.google.android.material.R.id.snackbar_text))
+                .check(matches(allOf(isDisplayed(), withText(containsString(text)))))
+                .check((view, noView) -> {
+                    Layout layout = ((TextView) view).getLayout();
+                    assertNotNull("laid out", layout);
+                    assertEquals("nothing cut with an ellipsis", 0, layout.getEllipsisCount(layout.getLineCount() - 1));
+                }), 15_000);
+    }
+
+    @Test
+    public void theSendResultClosesWithOkAndStaysAfterATurnOfThePhone() {
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            String result = str(R.string.test_mode_nothing_sent);
+            assertTheSendResultShows(result);
+
+            scenario.recreate(); // a turn of the phone while the result shows
+            assertTheSendResultShows(result);
+
+            onView(withId(com.google.android.material.R.id.snackbar_action)).perform(click());
+            eventually(() -> onView(withId(com.google.android.material.R.id.snackbar_text)).check(doesNotExist()));
+            scenario.recreate();
+            SystemClock.sleep(500);
+            onView(withId(com.google.android.material.R.id.snackbar_text)).check(doesNotExist()); // read: not again
+        }
+    }
+
+    @Test
+    public void aTurnOfThePhoneBeforeTheEndOfSendUpdateKeepsNoCheck() {
+        useRealSms();
+        MainActivity.returnDelayMillis = 60_000; // the next step waits for goOnWithTheSend
+        updateAnswer = new CountDownLatch(1); // the end-of-send update waits for the server
+
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).perform(click());
+            onView(withId(R.id.sheetConfirm)).perform(click());
+            intended(hasAction(Intent.ACTION_SENDTO), times(1));
+            // During the send the user checks a vehicle that is not part of it
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).perform(click());
+
+            goOnWithTheSend(scenario); // the send ends; its update waits
+            eventually(() -> assertEquals("the end-of-send update", 1, postCount()));
+            scenario.recreate(); // a turn of the phone before the update answers
+
+            waitForText("BH 07 RTX");
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 07 RTX"))).check(matches(not(isChecked())));
+            updateAnswer.countDown();
+        }
+    }
+
+    @Test
+    public void aTurnOfThePhoneOutsideASendKeepsTheCheckedVehicles() {
+        try (ActivityScenario<MainActivity> scenario = openMainScreen("BH 12 KLM")) {
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM"))).perform(click());
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send_count, 1))));
+
+            scenario.recreate();
+
+            waitForText("BH 12 KLM");
+            eventually(() -> onView(withContentDescription(str(R.string.select_vehicle, "BH 12 KLM")))
+                    .check(matches(isChecked())));
+            onView(withContentDescription(str(R.string.select_vehicle, "BH 99 TUR"))).check(matches(not(isChecked())));
+            onView(withId(R.id.sendAllButton)).check(matches(withText(str(R.string.test_send_count, 1))));
+        }
     }
 
     /** A recorded toast contains this text. Toasts of earlier tests can still wait in the queue (3.5 s each). */

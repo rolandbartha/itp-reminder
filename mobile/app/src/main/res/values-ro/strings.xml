@@ -15,6 +15,7 @@
     <string name="send_dialog_test_mode">MOD TEST: nu se trimite niciun SMS și nimic nu se marchează ca reamintit.</string>
     <string name="yes">Da</string>
     <string name="cancel">Anulează</string>
+    <string name="ok">OK</string>
     <string name="error_invalid_api_settings">Setări API nevalide: %s</string>
     <string name="error_fetch_failed">Vehiculele nu s-au putut încărca: %s</string>
     <string name="error_server">Eroare de server</string>

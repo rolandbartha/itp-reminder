@@ -18,6 +18,7 @@
     <string name="send_dialog_test_mode">TEST MODE: no SMS will be sent and nothing will be marked as reminded.</string>
     <string name="yes">Yes</string>
     <string name="cancel">Cancel</string>
+    <string name="ok">OK</string>
     <string name="error_invalid_api_settings">Invalid API settings: %s</string>
     <string name="error_fetch_failed">Could not load the vehicles: %s</string>
     <string name="error_server">Server error</string>

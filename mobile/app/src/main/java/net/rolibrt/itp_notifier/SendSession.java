@@ -51,6 +51,10 @@ public class SendSession extends ViewModel {
     final List<Long> handedIds = new ArrayList<>();
     /** When a real send goes on with the next vehicle. */
     final RealSendSteps steps = new RealSendSteps();
+    /** The result of the last send while it is on screen, so a rebuilt screen shows it for the rest of its time. */
+    String result;
+    /** Until when the result shows (SystemClock.uptimeMillis()). */
+    long resultUntil;
     /**
      * The order of the list loads and the vehicles of the last update. Here and not in the screen:
      * after a rebuild (a design or language change in Settings) a load that the old screen started is
