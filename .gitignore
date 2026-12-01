@@ -36,3 +36,15 @@ out/
 ### VS Code ###
 .vscode/
 /web/logs
+
+### Android release signing: never commit the key or its passwords ###
+keystore.properties
+*.jks
+*.keystore
+*.p12
+
+### Node: the TypeScript build of the web app ###
+node_modules/
+# The node-gradle plugin downloads Node and npm here (".gradle" above covers them too)
+/web/.gradle/nodejs/
+/web/.gradle/npm/

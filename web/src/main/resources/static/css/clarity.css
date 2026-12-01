@@ -1,0 +1,945 @@
+/*
+ * Clarity, the new design. Every rule is under .ui-clarity (the <body> class), so the classic
+ * design (.ui-classic) keeps the original Bootstrap look. The colours come from the Clarity design
+ * board; <html data-bs-theme="dark"> switches to the dark values. Most rules only set Bootstrap's
+ * own CSS variables, so its components (tables, buttons, forms, menus) follow the palette.
+ */
+
+/* ---------- Tokens: sizes and colours ---------- */
+
+.ui-clarity {
+    /* Sizes. Every size in this file comes from these tokens, so a change is made in one place.
+       In --c-text-N and --c-space-N, N is the size in px at the default text size (1rem = 16px).
+       These two scales use rem, so text and spacing follow the text size that the user sets in
+       the browser. */
+    --c-radius-xs: 6px;
+    --c-radius-sm: 8px;
+    --c-radius: 10px;
+    --c-radius-lg: 12px;
+    --c-radius-xl: 14px;
+    --c-radius-pill: 999px;
+
+    --c-text-12: 0.75rem;
+    --c-text-13: 0.8125rem;
+    --c-text-14: 0.875rem;
+    --c-text-15: 0.9375rem;
+    --c-text-16: 1rem;
+    --c-text-28: 1.75rem;
+    --c-text-32: 2rem;
+    --c-weight-medium: 500;
+    --c-weight-semibold: 600;
+    --c-weight-bold: 700;
+    --c-leading-tight: 1.15;
+    --c-tracking-tight: -0.01em;
+    --c-tracking-wide: 0.02em;
+    --c-tracking-caps: 0.04em;
+
+    --c-space-2: 0.125rem;
+    --c-space-4: 0.25rem;
+    --c-space-6: 0.375rem;
+    --c-space-8: 0.5rem;
+    --c-space-10: 0.625rem;
+    --c-space-12: 0.75rem;
+    --c-space-14: 0.875rem;
+    --c-space-16: 1rem;
+    --c-space-20: 1.25rem;
+    --c-space-24: 1.5rem;
+    --c-space-32: 2rem;
+    --c-space-48: 3rem;
+
+    --c-control-height: 40px;
+    --c-search-width: 260px;
+    --c-search-min-width: 220px;
+    --c-header-height: 64px;
+    /* The logo box and the user's initials. rem, so the letters in them always fit. */
+    --c-icon-size: 2rem;
+    --c-line-width: 1px;
+    /* --c-line and --c-focus-ring take their colour here, on body. A part of the page that sets its
+       own --c-border or --c-accent-rgb must also set these two again. */
+    --c-line: var(--c-line-width) solid var(--c-border);
+    --c-focus-width: 0.2rem;
+    --c-focus-ring: 0 0 0 var(--c-focus-width) rgba(var(--c-accent-rgb), 0.25);
+    --c-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.08);
+    /* Floating panels (the date picker) */
+    --c-shadow-popup: 0 8px 24px rgba(0, 0, 0, 0.12);
+    /* Inner padding of the segmented controls (status chips, duration buttons) */
+    --c-segment-padding: 3px;
+    --c-chip-padding-y: 0.4rem;
+    --c-preset-padding-y: 0.45rem;
+    --c-badge-padding: 0.3em 0.75em;
+
+    --c-bg: #F5F6F8;
+    --c-surface: #FFFFFF;
+    --c-surface2: #F0F2F5;
+    --c-border: #E2E5EA;
+    --c-text: #14171C;
+    --c-muted: #5A6371;
+    --c-accent: #2457D6;
+    --c-accent-rgb: 36, 87, 214;
+    --c-accent-text: #FFFFFF;
+    --c-accent-soft: #E8EEFC;
+    --c-accent-ink: #1D47B0;
+    --c-accent-ink-rgb: 29, 71, 176;
+    --c-danger: #B42318;
+    --c-danger-soft: #FDECEA;
+    --c-warn: #8A5300;
+    --c-warn-soft: #FFF3D6;
+    --c-ok: #1F7A3F;
+    --c-ok-soft: #E5F4EA;
+    --c-mono: ui-monospace, "JetBrains Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+    --bs-body-bg: var(--c-bg);
+    --bs-body-color: var(--c-text);
+    --bs-body-font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --bs-emphasis-color: var(--c-text);
+    --bs-secondary-color: var(--c-muted);
+    --bs-tertiary-bg: var(--c-surface2);
+    --bs-border-color: var(--c-border);
+    --bs-border-radius: var(--c-radius);
+    --bs-link-color: var(--c-accent);
+    --bs-link-color-rgb: var(--c-accent-rgb);
+    --bs-link-hover-color: var(--c-accent-ink);
+    --bs-link-hover-color-rgb: var(--c-accent-ink-rgb);
+    --bs-primary-rgb: var(--c-accent-rgb);
+    --bs-focus-ring-color: rgba(var(--c-accent-rgb), 0.25);
+    --bs-form-invalid-color: var(--c-danger);
+    --bs-form-invalid-border-color: var(--c-danger);
+}
+
+[data-bs-theme="dark"] .ui-clarity {
+    --c-bg: #0F1216;
+    --c-surface: #171B21;
+    --c-surface2: #1E232A;
+    --c-border: #2B313A;
+    --c-text: #E5E8EC;
+    --c-muted: #9AA3AF;
+    --c-accent: #7BA2FF;
+    --c-accent-rgb: 123, 162, 255;
+    --c-accent-text: #0F1216;
+    --c-accent-soft: #1E2A44;
+    --c-accent-ink: #A9C1FF;
+    --c-accent-ink-rgb: 169, 193, 255;
+    --c-danger: #F2958A;
+    --c-danger-soft: #3A1F1D;
+    --c-warn: #F1C27A;
+    --c-warn-soft: #3A2F1A;
+    --c-ok: #8BD3A2;
+    --c-ok-soft: #1C3326;
+}
+
+/* ---------- Page ---------- */
+
+.ui-clarity main {
+    padding: var(--c-space-20) var(--c-space-4);
+}
+
+/* Breakpoints stay literal: custom properties do not work in media queries. */
+@media (min-width: 768px) {
+    .ui-clarity main {
+        padding: var(--c-space-32) var(--c-space-8);
+    }
+}
+
+.ui-clarity main h2.h4,
+.ui-clarity .page-title {
+    font-size: var(--c-text-28);
+    font-weight: var(--c-weight-bold);
+    letter-spacing: var(--c-tracking-tight);
+}
+
+.ui-clarity .display-4 {
+    font-size: var(--c-text-32);
+    font-weight: var(--c-weight-bold);
+}
+
+.ui-clarity .text-warning { color: var(--c-warn) !important; }
+.ui-clarity .text-danger { color: var(--c-danger) !important; }
+.ui-clarity .text-success { color: var(--c-ok) !important; }
+
+.ui-clarity .plate {
+    font-family: var(--c-mono);
+    font-weight: var(--c-weight-bold);
+    letter-spacing: var(--c-tracking-wide);
+    white-space: nowrap;
+}
+
+/* ---------- Header and footer ---------- */
+
+.ui-clarity .clarity-header {
+    background: var(--c-surface);
+    border-bottom: var(--c-line);
+}
+
+.ui-clarity .clarity-header .navbar {
+    min-height: var(--c-header-height);
+    --bs-navbar-padding-y: var(--c-space-8);
+}
+
+.ui-clarity .clarity-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c-space-10);
+    font-weight: var(--c-weight-bold);
+    font-size: var(--c-text-16);
+    color: var(--c-text);
+    text-decoration: none;
+}
+
+.ui-clarity .clarity-logo {
+    width: var(--c-icon-size);
+    height: var(--c-icon-size);
+    border-radius: var(--c-radius-sm);
+    background: var(--c-accent);
+    color: var(--c-accent-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--c-text-12);
+    font-weight: var(--c-weight-bold);
+}
+
+.ui-clarity .clarity-header .nav-link {
+    color: var(--c-muted);
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-medium);
+    padding: var(--c-space-8) var(--c-space-14);
+    border-radius: var(--c-radius-sm);
+}
+
+.ui-clarity .clarity-header .nav-link:hover,
+.ui-clarity .clarity-header .nav-link:focus-visible {
+    color: var(--c-text);
+    background: var(--c-surface2);
+}
+
+.ui-clarity .clarity-header .nav-link.active {
+    color: var(--c-accent-ink);
+    background: var(--c-accent-soft);
+    font-weight: var(--c-weight-semibold);
+}
+
+.ui-clarity .clarity-user {
+    color: var(--c-text);
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-medium);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c-space-8);
+}
+
+.ui-clarity .clarity-avatar {
+    width: var(--c-icon-size);
+    height: var(--c-icon-size);
+    border-radius: var(--c-radius-pill);
+    background: var(--c-surface2);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--c-text-13);
+    font-weight: var(--c-weight-bold);
+}
+
+/* Phones and tablets: the menu opens below the header. */
+@media (max-width: 991.98px) {
+    .ui-clarity .clarity-header .navbar-collapse {
+        padding: var(--c-space-8) 0 var(--c-space-12);
+    }
+
+    .ui-clarity .clarity-header .clarity-account {
+        border-top: var(--c-line);
+        margin-top: var(--c-space-8);
+        padding-top: var(--c-space-12);
+    }
+}
+
+.ui-clarity .clarity-footer {
+    background: var(--c-surface);
+    border-top: var(--c-line);
+    padding: var(--c-space-16) 0;
+    margin-top: var(--c-space-48);
+    font-size: var(--c-text-14);
+}
+
+/* ---------- Buttons ---------- */
+
+.ui-clarity .btn {
+    --bs-btn-border-radius: var(--c-radius);
+    --bs-btn-font-weight: var(--c-weight-semibold);
+}
+
+.ui-clarity .btn-sm {
+    --bs-btn-border-radius: var(--c-radius-sm);
+    --bs-btn-font-weight: var(--c-weight-medium);
+}
+
+.ui-clarity .btn-primary {
+    --bs-btn-color: var(--c-accent-text);
+    --bs-btn-bg: var(--c-accent);
+    --bs-btn-border-color: var(--c-accent);
+    --bs-btn-hover-color: var(--c-accent-text);
+    --bs-btn-hover-bg: var(--c-accent-ink);
+    --bs-btn-hover-border-color: var(--c-accent-ink);
+    --bs-btn-active-color: var(--c-accent-text);
+    --bs-btn-active-bg: var(--c-accent-ink);
+    --bs-btn-active-border-color: var(--c-accent-ink);
+    --bs-btn-disabled-color: var(--c-accent-text);
+    --bs-btn-disabled-bg: var(--c-accent);
+    --bs-btn-disabled-border-color: var(--c-accent);
+    --bs-btn-focus-shadow-rgb: var(--c-accent-rgb);
+}
+
+/* Secondary actions (Back, Reset, Edit, Import, Logout) are quiet outlined buttons. */
+.ui-clarity .btn-secondary,
+.ui-clarity .btn-outline-secondary,
+.ui-clarity .btn-warning,
+.ui-clarity .btn-success {
+    --bs-btn-color: var(--c-text);
+    --bs-btn-bg: var(--c-surface);
+    --bs-btn-border-color: var(--c-border);
+    --bs-btn-hover-color: var(--c-text);
+    --bs-btn-hover-bg: var(--c-surface2);
+    --bs-btn-hover-border-color: var(--c-border);
+    --bs-btn-active-color: var(--c-text);
+    --bs-btn-active-bg: var(--c-surface2);
+    --bs-btn-active-border-color: var(--c-border);
+    --bs-btn-focus-shadow-rgb: var(--c-accent-rgb);
+}
+
+.ui-clarity .btn-danger,
+.ui-clarity .btn-outline-danger {
+    --bs-btn-color: var(--c-danger);
+    --bs-btn-bg: transparent;
+    --bs-btn-border-color: var(--c-border);
+    --bs-btn-hover-color: var(--c-danger);
+    --bs-btn-hover-bg: var(--c-danger-soft);
+    --bs-btn-hover-border-color: var(--c-danger-soft);
+    --bs-btn-active-color: var(--c-danger);
+    --bs-btn-active-bg: var(--c-danger-soft);
+    --bs-btn-active-border-color: var(--c-danger-soft);
+}
+
+.ui-clarity .btn-link {
+    --bs-btn-color: var(--c-accent);
+    --bs-btn-hover-color: var(--c-accent-ink);
+}
+
+/* The selected option of a button group (for example the theme on the profile page). */
+.ui-clarity .btn-check:checked + .btn-outline-secondary {
+    --bs-btn-active-color: var(--c-accent-ink);
+    --bs-btn-active-bg: var(--c-accent-soft);
+    --bs-btn-active-border-color: var(--c-accent);
+}
+
+/* ---------- Cards, panels, alerts ---------- */
+
+.ui-clarity .card {
+    --bs-card-bg: var(--c-surface);
+    --bs-card-border-color: var(--c-border);
+    --bs-card-border-radius: var(--c-radius-lg);
+    --bs-card-inner-border-radius: calc(var(--c-radius-lg) - var(--c-line-width));
+}
+
+.ui-clarity .shadow,
+.ui-clarity .shadow-sm {
+    box-shadow: none !important;
+}
+
+.ui-clarity .clarity-panel {
+    background: var(--c-surface);
+    border: var(--c-line);
+    border-radius: var(--c-radius-lg);
+    overflow: hidden;
+}
+
+.ui-clarity .clarity-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--c-space-8);
+    padding: var(--c-space-16) var(--c-space-20);
+    border-bottom: var(--c-line);
+}
+
+.ui-clarity .alert {
+    --bs-alert-border-color: transparent;
+    --bs-alert-border-radius: var(--c-radius);
+}
+
+.ui-clarity .alert-danger { --bs-alert-bg: var(--c-danger-soft); --bs-alert-color: var(--c-danger); }
+.ui-clarity .alert-success { --bs-alert-bg: var(--c-ok-soft); --bs-alert-color: var(--c-ok); }
+.ui-clarity .alert-warning { --bs-alert-bg: var(--c-warn-soft); --bs-alert-color: var(--c-warn); }
+
+/* ---------- Tables ---------- */
+
+.ui-clarity .table {
+    --bs-table-bg: var(--c-surface);
+    --bs-table-color: var(--c-text);
+    --bs-table-border-color: var(--c-border);
+    --bs-table-striped-bg: transparent;
+    --bs-table-striped-color: var(--c-text);
+    --bs-table-hover-bg: var(--c-surface2);
+    --bs-table-hover-color: var(--c-text);
+    font-size: var(--c-text-15);
+}
+
+.ui-clarity .table > :not(caption) > * > * {
+    padding: var(--c-space-12);
+    border-width: 0 0 var(--c-line-width);
+}
+
+.ui-clarity .table > tbody > tr:last-child > * {
+    border-bottom-width: 0;
+}
+
+.ui-clarity .table > thead,
+.ui-clarity .table > thead.table-dark {
+    --bs-table-bg: var(--c-surface2);
+    --bs-table-color: var(--c-muted);
+    --bs-table-border-color: var(--c-border);
+}
+
+/* Cells stay on one line; on narrow screens the table scrolls sideways instead. */
+.ui-clarity .table > tbody > tr > * {
+    white-space: nowrap;
+}
+
+.ui-clarity .table > thead th {
+    font-size: var(--c-text-12);
+    font-weight: var(--c-weight-semibold);
+    letter-spacing: var(--c-tracking-caps);
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+.ui-clarity .table > thead a.text-white {
+    color: inherit !important;
+}
+
+/* A table sits in a rounded card; on narrow screens only the table scrolls sideways.
+   position: relative keeps absolutely positioned content (such as a visually-hidden column
+   title) inside the scroll box; without it, that content would widen the whole page. */
+.ui-clarity .table-responsive {
+    position: relative;
+    background: var(--c-surface);
+    border: var(--c-line);
+    border-radius: var(--c-radius-lg);
+    margin-bottom: var(--c-space-16);
+}
+
+.ui-clarity .table-responsive > .table,
+.ui-clarity .clarity-panel .table {
+    margin-bottom: 0;
+}
+
+.ui-clarity .clarity-panel .table-responsive {
+    border: 0;
+    border-radius: 0;
+    margin-bottom: 0;
+}
+
+/* ---------- Badges and the days-left pill ---------- */
+
+.ui-clarity .badge {
+    font-size: var(--c-text-13);
+    font-weight: var(--c-weight-semibold);
+    border-radius: var(--c-radius-pill);
+    padding: var(--c-badge-padding);
+}
+
+.ui-clarity .badge.bg-success { background-color: var(--c-ok-soft) !important; color: var(--c-ok) !important; }
+.ui-clarity .badge.bg-danger { background-color: var(--c-danger-soft) !important; color: var(--c-danger) !important; }
+.ui-clarity .badge.bg-warning { background-color: var(--c-warn-soft) !important; color: var(--c-warn) !important; }
+
+.ui-clarity .badge.bg-primary {
+    background-color: var(--c-accent-soft) !important;
+    color: var(--c-accent-ink) !important;
+    border-radius: var(--c-radius-xs);
+}
+
+.ui-clarity .days-pill {
+    display: inline-block;
+    font-size: var(--c-text-13);
+    font-weight: var(--c-weight-semibold);
+    border-radius: var(--c-radius-pill);
+    padding: var(--c-space-4) var(--c-space-10);
+    white-space: nowrap;
+}
+
+.ui-clarity .tone-danger { color: var(--c-danger); background: var(--c-danger-soft); }
+.ui-clarity .tone-warn { color: var(--c-warn); background: var(--c-warn-soft); }
+.ui-clarity .tone-ok { color: var(--c-ok); background: var(--c-ok-soft); }
+
+.ui-clarity .bi-sticky-fill.text-warning {
+    color: var(--c-warn) !important;
+}
+
+/* ---------- Home cards ---------- */
+
+.ui-clarity .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--c-space-12);
+}
+
+@media (min-width: 992px) {
+    .ui-clarity .kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: var(--c-space-16);
+    }
+}
+
+.ui-clarity .kpi {
+    background: var(--c-surface);
+    border: var(--c-line);
+    border-radius: var(--c-radius-lg);
+    padding: var(--c-space-16) var(--c-space-20);
+    display: flex;
+    flex-direction: column;
+    gap: var(--c-space-4);
+}
+
+.ui-clarity .kpi-label { font-size: var(--c-text-13); font-weight: var(--c-weight-medium); color: var(--c-muted); }
+.ui-clarity .kpi-value { font-size: var(--c-text-32); font-weight: var(--c-weight-bold); line-height: var(--c-leading-tight); }
+.ui-clarity .kpi-hint { font-size: var(--c-text-12); color: var(--c-muted); }
+.ui-clarity .kpi-accent .kpi-value { color: var(--c-accent); }
+.ui-clarity .kpi-warn .kpi-value { color: var(--c-warn); }
+.ui-clarity .kpi-danger .kpi-value { color: var(--c-danger); }
+
+/* ---------- Forms ---------- */
+
+.ui-clarity .form-label,
+.ui-clarity legend.form-label {
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-semibold);
+}
+
+.ui-clarity input.form-control,
+.ui-clarity textarea.form-control,
+.ui-clarity .form-select {
+    background-color: var(--c-surface);
+    border-color: var(--c-border);
+    border-radius: var(--c-radius);
+    color: var(--c-text);
+}
+
+.ui-clarity input.form-control:not(.form-control-sm):not([type="file"]),
+.ui-clarity .form-select {
+    min-height: var(--c-control-height);
+}
+
+.ui-clarity .form-control:focus,
+.ui-clarity .form-select:focus,
+.ui-clarity .form-check-input:focus {
+    border-color: var(--c-accent);
+    box-shadow: var(--c-focus-ring);
+}
+
+/* A field with an error keeps the red border and gets a red focus ring. These rules must beat the
+   Clarity field colours above, which are more specific than Bootstrap's own .is-invalid rules. */
+.ui-clarity .form-control.is-invalid,
+.ui-clarity .form-select.is-invalid {
+    border-color: var(--bs-form-invalid-border-color);
+}
+
+.ui-clarity .form-control.is-invalid:focus,
+.ui-clarity .form-select.is-invalid:focus {
+    border-color: var(--bs-form-invalid-border-color);
+    box-shadow: 0 0 0 var(--c-focus-width) color-mix(in srgb, var(--c-danger) 25%, transparent);
+}
+
+.ui-clarity .form-check-input:checked {
+    background-color: var(--c-accent);
+    border-color: var(--c-accent);
+}
+
+/* The phone field (intl-tel-input) is as wide as the other fields. */
+.ui-clarity .iti {
+    display: block;
+}
+
+/* The country list of the phone field. The library's CSS (from the CDN) gives it a white background
+   and no text colour, so in the dark theme the country names are light text on white. These rules
+   use the theme colours. They are more specific than the library's rules, so the order of the
+   stylesheets does not matter. */
+.ui-clarity .iti__country-list {
+    background-color: var(--c-surface);
+    color: var(--c-text);
+    border: var(--c-line);
+}
+
+/* The country under the pointer or chosen with the arrow keys, as in the menus */
+.ui-clarity .iti__country.iti__highlight {
+    background-color: var(--c-accent-soft);
+}
+
+.ui-clarity .iti__dial-code {
+    color: var(--c-muted);
+}
+
+/* The line under the preferred countries */
+.ui-clarity .iti__divider {
+    border-bottom-color: var(--c-border);
+}
+
+/* The flag button: its arrow and its hover background (the library's are for a white page) */
+.ui-clarity .iti__arrow {
+    border-top-color: var(--c-muted);
+}
+
+.ui-clarity .iti__arrow--up {
+    border-bottom-color: var(--c-muted);
+}
+
+.ui-clarity .iti--allow-dropdown .iti__flag-container:hover .iti__selected-flag {
+    background-color: var(--c-surface2);
+}
+
+/* The import box on the vehicle list is a form styled as a field. */
+.ui-clarity form.form-control {
+    background: var(--c-surface);
+    border-color: var(--c-border);
+    border-radius: var(--c-radius-lg);
+    padding: var(--c-space-8);
+}
+
+/* "6 months / 1 year / 2 years / 3 years" become one segmented control. */
+.ui-clarity .duration-presets {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--c-space-2);
+    padding: var(--c-segment-padding);
+    margin-bottom: var(--c-space-16);
+    background: var(--c-surface2);
+    border-radius: var(--c-radius);
+}
+
+/* !important: the rows have Bootstrap's d-grid and d-md-flex, which use !important too. */
+.ui-clarity .duration-presets > div {
+    display: contents !important;
+}
+
+.ui-clarity .duration-presets .btn {
+    --bs-btn-bg: transparent;
+    --bs-btn-color: var(--c-muted);
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-bg: var(--c-surface);
+    --bs-btn-hover-color: var(--c-text);
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-bg: var(--c-surface);
+    --bs-btn-active-color: var(--c-text);
+    --bs-btn-active-border-color: transparent;
+    --bs-btn-font-size: var(--c-text-13);
+    --bs-btn-padding-y: var(--c-preset-padding-y);
+    --bs-btn-padding-x: var(--c-space-4);
+    width: 100%;
+}
+
+@media (max-width: 399.98px) {
+    .ui-clarity .duration-presets {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* ---------- Menus and pagination ---------- */
+
+.ui-clarity .dropdown-menu {
+    --bs-dropdown-bg: var(--c-surface);
+    --bs-dropdown-border-color: var(--c-border);
+    --bs-dropdown-border-radius: var(--c-radius);
+    --bs-dropdown-link-color: var(--c-text);
+    --bs-dropdown-link-hover-color: var(--c-text);
+    --bs-dropdown-link-hover-bg: var(--c-surface2);
+    --bs-dropdown-link-active-color: var(--c-accent-ink);
+    --bs-dropdown-link-active-bg: var(--c-accent-soft);
+    --bs-dropdown-font-size: var(--c-text-14);
+}
+
+.ui-clarity .pagination {
+    --bs-pagination-color: var(--c-text);
+    --bs-pagination-bg: var(--c-surface);
+    --bs-pagination-border-color: var(--c-border);
+    --bs-pagination-border-radius: var(--c-radius);
+    --bs-pagination-hover-color: var(--c-text);
+    --bs-pagination-hover-bg: var(--c-surface2);
+    --bs-pagination-hover-border-color: var(--c-border);
+    --bs-pagination-active-color: var(--c-accent-text);
+    --bs-pagination-active-bg: var(--c-accent);
+    --bs-pagination-active-border-color: var(--c-accent);
+    --bs-pagination-disabled-color: var(--c-muted);
+    --bs-pagination-disabled-bg: var(--c-surface);
+    --bs-pagination-disabled-border-color: var(--c-border);
+    --bs-pagination-focus-box-shadow: var(--c-focus-ring);
+}
+
+.ui-clarity .pagination-lg {
+    --bs-pagination-padding-x: var(--c-space-14);
+    --bs-pagination-padding-y: var(--c-space-6);
+    --bs-pagination-font-size: var(--c-text-14);
+}
+
+/* ---------- List pages: search box, status chips, selection bar, table footer ---------- */
+
+.ui-clarity .clarity-search {
+    display: flex;
+    align-items: center;
+    gap: var(--c-space-8);
+    flex: 0 1 var(--c-search-width);
+    min-width: min(var(--c-search-min-width), 100%);
+    height: var(--c-control-height);
+    margin: 0;
+    padding: 0 var(--c-space-12);
+    background: var(--c-surface);
+    border: var(--c-line);
+    border-radius: var(--c-radius);
+    color: var(--c-muted);
+}
+
+.ui-clarity .clarity-search:focus-within {
+    border-color: var(--c-accent);
+    box-shadow: var(--c-focus-ring);
+}
+
+.ui-clarity .clarity-search input {
+    width: 100%;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--c-text);
+    font-size: var(--c-text-14);
+}
+
+.ui-clarity .clarity-chips {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: var(--c-space-2);
+    padding: var(--c-segment-padding);
+    background: var(--c-surface2);
+    border-radius: var(--c-radius);
+}
+
+.ui-clarity .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c-space-6);
+    padding: var(--c-chip-padding-y) var(--c-space-12);
+    border-radius: var(--c-radius-sm);
+    color: var(--c-muted);
+    font-size: var(--c-text-13);
+    font-weight: var(--c-weight-medium);
+    text-decoration: none;
+}
+
+.ui-clarity .chip:hover {
+    color: var(--c-text);
+}
+
+.ui-clarity .chip.active {
+    background: var(--c-surface);
+    color: var(--c-text);
+    font-weight: var(--c-weight-semibold);
+    box-shadow: var(--c-shadow-raised);
+}
+
+.ui-clarity .chip-count {
+    color: var(--c-muted);
+    font-weight: var(--c-weight-medium);
+}
+
+.ui-clarity .clarity-bulk {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--c-space-16);
+    padding: var(--c-space-8) var(--c-space-14);
+    border-radius: var(--c-radius);
+    background: var(--c-accent-soft);
+    color: var(--c-accent-ink);
+    font-size: var(--c-text-14);
+}
+
+/* display: flex above would show the bar even with the hidden attribute. */
+.ui-clarity .clarity-bulk[hidden],
+.ui-clarity .clarity-hint[hidden] {
+    display: none;
+}
+
+.ui-clarity .clarity-bulk .btn-link {
+    --bs-btn-color: var(--c-accent-ink);
+    --bs-btn-hover-color: var(--c-accent-ink);
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-semibold);
+}
+
+.ui-clarity .clarity-check {
+    width: 1%;
+}
+
+.ui-clarity .sort-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--c-space-4);
+    color: inherit;
+    text-decoration: none;
+}
+
+.ui-clarity .sort-link:hover {
+    color: var(--c-text);
+}
+
+.ui-clarity .btn-icon {
+    --bs-btn-color: var(--c-muted);
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-color: var(--c-text);
+    --bs-btn-hover-bg: var(--c-surface2);
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-bg: var(--c-surface2);
+    --bs-btn-active-border-color: transparent;
+    --bs-btn-padding-x: var(--c-space-6);
+}
+
+.ui-clarity .clarity-table-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--c-space-8);
+    padding: var(--c-space-12) var(--c-space-16);
+    border-top: var(--c-line);
+    color: var(--c-muted);
+    font-size: var(--c-text-13);
+}
+
+.ui-clarity .badge.bg-secondary {
+    background-color: var(--c-surface2) !important;
+    color: var(--c-muted) !important;
+}
+
+/* ---------- Form pages: card, two columns, expiry hint, sign-in cards ---------- */
+
+.ui-clarity .form-card {
+    background: var(--c-surface);
+    border: var(--c-line);
+    border-radius: var(--c-radius-lg);
+    padding: var(--c-space-24);
+}
+
+@media (min-width: 768px) {
+    .ui-clarity .form-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: var(--c-space-16);
+        align-items: start;
+    }
+
+    .ui-clarity .form-grid > .form-wide {
+        grid-column: 1 / -1;
+    }
+}
+
+.ui-clarity .clarity-hint {
+    display: flex;
+    align-items: center;
+    gap: var(--c-space-10);
+    margin-bottom: var(--c-space-16);
+    padding: var(--c-space-10) var(--c-space-14);
+    border-radius: var(--c-radius);
+    background: var(--c-warn-soft);
+    color: var(--c-warn);
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-medium);
+}
+
+.ui-clarity .duration-presets .btn[aria-pressed="true"] {
+    --bs-btn-bg: var(--c-surface);
+    --bs-btn-color: var(--c-text);
+    font-weight: var(--c-weight-bold);
+    box-shadow: var(--c-shadow-raised);
+}
+
+.ui-clarity .auth-card {
+    margin-top: var(--c-space-16);
+    padding: var(--c-space-32);
+    background: var(--c-surface);
+    border: var(--c-line);
+    border-radius: var(--c-radius-xl);
+}
+
+.ui-clarity .settings-field + .settings-field {
+    margin-top: var(--c-space-16);
+}
+
+.ui-clarity .device-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--c-space-12);
+    padding: var(--c-space-10) var(--c-space-12);
+    border: var(--c-line);
+    border-radius: var(--c-radius);
+}
+
+.ui-clarity .device-row + .device-row {
+    margin-top: var(--c-space-8);
+}
+
+/* ---------- Date fields (date-picker.js; the layout is in style.css) ---------- */
+
+.ui-clarity .date-field-toggle {
+    color: var(--c-muted);
+}
+
+.ui-clarity .date-picker {
+    padding: var(--c-space-12);
+    background: var(--c-surface);
+    border: var(--c-line);
+    border-radius: var(--c-radius-lg);
+    box-shadow: var(--c-shadow-popup);
+}
+
+.ui-clarity .date-picker-title {
+    font-size: var(--c-text-14);
+    font-weight: var(--c-weight-semibold);
+}
+
+.ui-clarity .date-picker-nav,
+.ui-clarity .date-picker-day {
+    border-radius: var(--c-radius-sm);
+}
+
+.ui-clarity .date-picker-nav:hover,
+.ui-clarity .date-picker-day:hover {
+    background: var(--c-surface2);
+}
+
+.ui-clarity .date-picker-grid th {
+    font-size: var(--c-text-12);
+    font-weight: var(--c-weight-medium);
+    color: var(--c-muted);
+}
+
+.ui-clarity .date-picker-day {
+    font-size: var(--c-text-13);
+}
+
+.ui-clarity .date-picker-day.is-other-month {
+    color: var(--c-muted);
+}
+
+.ui-clarity .date-picker-day[aria-current="date"] {
+    color: var(--c-accent);
+    box-shadow: inset 0 0 0 var(--c-line-width) var(--c-accent);
+}
+
+.ui-clarity .date-picker-day.is-selected {
+    background: var(--c-accent);
+    color: var(--c-accent-text);
+}
+
+.ui-clarity .date-field-toggle:focus-visible,
+.ui-clarity .date-picker-nav:focus-visible,
+.ui-clarity .date-picker-day:focus-visible {
+    outline: 0;
+    box-shadow: var(--c-focus-ring);
+}

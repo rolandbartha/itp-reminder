@@ -2,6 +2,14 @@ body, html {
     height: 100%;
     margin: 0;
 }
+/* Keep the space of the vertical scrollbar on every page. Without it, a long page (a list) is
+   narrower than a short one on systems with classic scrollbars (Windows), and the centred content
+   moves to the left. Systems with overlay scrollbars (phones, macOS) reserve nothing.
+   Note: a Bootstrap modal or offcanvas adds its own scrollbar padding to body; with this rule it
+   would move the content when it opens, so such a component needs body.modal-open { padding-right: 0 }. */
+html {
+    scrollbar-gutter: stable;
+}
 body {
     display: flex;
     flex-direction: column;
@@ -19,4 +27,148 @@ header, footer {
 /* Keep line breaks in the vehicle details popover */
 .popover-body {
     white-space: pre-wrap;
+}
+
+/* Date fields (date-picker.js): a calendar button inside the field and a calendar below it. Bootstrap's
+   variables give both designs and both themes their colours; clarity.css adds the new design's tokens. */
+.date-field {
+    position: relative;
+}
+.date-field-inline {
+    display: inline-block;
+}
+.date-field > .form-control {
+    padding-right: 2.5rem;
+}
+/* The calendar button sits where Bootstrap draws the error icon */
+.date-field > .form-control.is-invalid {
+    background-image: none;
+}
+.date-picker:focus {
+    outline: 0;
+}
+.date-field-toggle {
+    position: absolute;
+    top: 0;
+    right: 0;
+    width: 2.5rem;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--bs-secondary-color);
+}
+.date-field-toggle:hover {
+    color: var(--bs-body-color);
+}
+.date-picker {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    left: 0;
+    z-index: 1000; /* the layer of Bootstrap's dropdowns */
+    width: 18rem;
+    max-width: calc(100vw - 2rem);
+    padding: 0.75rem;
+    color: var(--bs-body-color);
+    background: var(--bs-body-bg);
+    border: var(--bs-border-width) solid var(--bs-border-color);
+    border-radius: var(--bs-border-radius-lg);
+    box-shadow: var(--bs-box-shadow);
+}
+/* Near the right edge of the window the calendar opens towards the left */
+.date-picker-end {
+    left: auto;
+    right: 0;
+}
+.date-picker-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-bottom: 0.5rem;
+}
+.date-picker-title {
+    font-weight: 600;
+}
+.date-picker-nav {
+    width: 2rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--bs-border-radius);
+    background: none;
+    color: inherit;
+}
+.date-picker-grid {
+    width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+}
+.date-picker-grid th {
+    padding-bottom: 0.25rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    text-align: center;
+    color: var(--bs-secondary-color);
+}
+.date-picker-grid abbr[title] {
+    text-decoration: none;
+    cursor: default;
+}
+.date-picker-grid td {
+    padding: 1px;
+}
+.date-picker-day {
+    display: block;
+    width: 100%;
+    height: 2.25rem;
+    padding: 0;
+    border: 0;
+    border-radius: var(--bs-border-radius);
+    background: none;
+    color: inherit;
+    font-size: 0.875rem;
+}
+.date-picker-nav:hover,
+.date-picker-day:hover {
+    background: var(--bs-tertiary-bg);
+}
+.date-picker-day.is-other-month {
+    color: var(--bs-secondary-color);
+}
+.date-picker-day[aria-current="date"] {
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px var(--bs-primary);
+}
+.date-picker-day.is-selected {
+    background: var(--bs-primary);
+    color: #fff;
+}
+.date-field-toggle:focus-visible,
+.date-picker-nav:focus-visible,
+.date-picker-day:focus-visible {
+    outline: 2px solid var(--bs-primary);
+    outline-offset: 1px;
+}
+.date-picker-foot {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 0.5rem;
+}
+.date-picker-foot .btn {
+    padding-left: 0;
+    padding-right: 0;
+    text-decoration: none;
+}
+
+/* Import problems: a plate longer than this ends with "…" (import-problems.html), so the Problem column stays on screen */
+.import-plate {
+    max-width: 12rem;
+}
+
+/* The file field of the import forms (import-problems.html, the vehicle list's import panel). A flex item is
+   never narrower than its content by default, and a file field's content (its button and "No file chosen")
+   is wider than the form on a phone, so the field stuck out of its box. With 0 it fits the row. */
+.import-file {
+    min-width: 0;
 }

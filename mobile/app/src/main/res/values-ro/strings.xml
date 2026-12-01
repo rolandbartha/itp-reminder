@@ -1,0 +1,109 @@
+<resources>
+    <!-- Main screen -->
+    <string name="select_all">Selectează tot</string>
+    <string name="deselect_all">Deselectează tot</string>
+    <string name="settings">Setări</string>
+    <string name="send_sms">Trimite SMS</string>
+    <string name="test_send">Trimitere test</string>
+    <string name="select_at_least_one">Selectați cel puțin un vehicul.</string>
+    <string name="send_dialog_title">Trimite SMS</string>
+    <plurals name="send_dialog_message">
+        <item quantity="one">Sigur doriți să trimiteți SMS la %d vehicul?</item>
+        <item quantity="few">Sigur doriți să trimiteți SMS la cele %d vehicule?</item>
+        <item quantity="other">Sigur doriți să trimiteți SMS la cele %d de vehicule?</item>
+    </plurals>
+    <string name="send_dialog_test_mode">MOD TEST: nu se trimite niciun SMS și nimic nu se marchează ca reamintit.</string>
+    <string name="yes">Da</string>
+    <string name="cancel">Anulează</string>
+    <string name="ok">OK</string>
+    <string name="error_invalid_api_settings">Setări API nevalide: %s</string>
+    <string name="error_fetch_failed">Vehiculele nu s-au putut încărca: %s</string>
+    <string name="error_server">Eroare de server</string>
+    <string name="error_parse">Răspunsul serverului nu a putut fi citit</string>
+    <string name="no_sms_sent">Nu s-a trimis niciun SMS.</string>
+    <string name="test_mode_nothing_sent">Mod test: nu s-a trimis niciun SMS și nimic nu s-a marcat ca reamintit.</string>
+    <string name="all_sms_handled">Toate mesajele SMS au fost procesate.</string>
+    <string name="error_json">Conversia în JSON a eșuat!</string>
+    <string name="error_invalid_api_settings_update">Setări API nevalide, serverul nu a fost actualizat: %s</string>
+    <string name="test_mode_not_sent_to">Mod test, nu s-a trimis SMS la %s</string>
+    <string name="no_sms_app">Nu există o aplicație de SMS. Trimiterea s-a oprit.</string>
+    <string name="update_failed">Serverul nu a marcat vehiculele reamintite. Aplicația încearcă din nou la următoarea pornire.</string>
+    <string name="no_phone_no_sms">Acest vehicul nu are număr de telefon, deci nu poate primi SMS.</string>
+    <string name="settings_changed_reload">Setările serverului s-au schimbat. Nu s-a trimis nimic; lista se încarcă din nou.</string>
+    <string name="load_list_first">Încărcați mai întâi lista. Nu s-a trimis nimic; lista se încarcă din nou.</string>
+    <plurals name="send_skipped">
+        <item quantity="one">%d vehicul a fost omis: lista nu îl mai arăta sau numărul lui de telefon s-a schimbat.</item>
+        <item quantity="few">%d vehicule au fost omise: lista nu le mai arăta sau numerele lor de telefon s-au schimbat.</item>
+        <item quantity="other">%d de vehicule au fost omise: lista nu le mai arăta sau numerele lor de telefon s-au schimbat.</item>
+    </plurals>
+    <plurals name="send_stopped">
+        <item quantity="one">Ultima trimitere s-a oprit după %1$d din %2$d vehicul.</item>
+        <item quantity="few">Ultima trimitere s-a oprit după %1$d din %2$d vehicule.</item>
+        <item quantity="other">Ultima trimitere s-a oprit după %1$d din %2$d de vehicule.</item>
+    </plurals>
+
+    <!-- Vehicle row (classic look) -->
+    <string name="entry_id">Id: %s</string>
+    <string name="entry_phone">Telefon: %s</string>
+    <string name="entry_inspected">Data verificării: %s</string>
+    <string name="entry_expires">Data expirării: %s</string>
+    <string name="entry_details">Detalii: %s</string>
+
+    <!-- Settings -->
+    <string name="settings_section_display">Afișare</string>
+    <string name="settings_theme">Temă</string>
+    <string name="theme_system">Sistem</string>
+    <string name="theme_light">Luminos</string>
+    <string name="theme_dark">Întunecat</string>
+    <string name="settings_language">Limbă</string>
+    <string name="language_system">Limba sistemului</string>
+    <string name="settings_section_sms">SMS</string>
+    <string name="settings_sms_service">Trimite SMS real (oprit = mod test: nu se trimite și nu se marchează nimic)</string>
+    <string name="hint_sms_text">Text SMS cu {TAG} și {DATE}</string>
+    <string name="settings_section_connection">Conexiune</string>
+    <string name="settings_connection_title">Server și cheie API</string>
+    <string name="hint_api_url">Adresa API (https://www.example.com/api)</string>
+    <string name="label_api_header">Nume header API</string>
+    <string name="hint_api_header">Nume header API (X-API-KEY)</string>
+    <string name="hint_api_key">Cheie API</string>
+    <string name="save">Salvează</string>
+    <string name="back">Înapoi</string>
+    <string name="fill_all_fields">Completați toate câmpurile</string>
+    <string name="invalid_header_name">Numele header-ului API poate conține doar litere, cifre și - _ . (fără spații)</string>
+    <string name="settings_saved">Setări salvate!</string>
+
+    <!-- New design (Clarity) -->
+    <string name="clarity_title">De reamintit</string>
+    <string name="clarity_empty">Nimic de reamintit acum.</string>
+    <string name="filter_all">Toate %d</string>
+    <string name="filter_today">Azi %d</string>
+    <string name="filter_week">Săptămâna asta %d</string>
+    <string name="days_today">Azi</string>
+    <plurals name="days_left">
+        <item quantity="one">%d zi</item>
+        <item quantity="few">%d zile</item>
+        <item quantity="other">%d de zile</item>
+    </plurals>
+    <plurals name="expired_days_ago">
+        <item quantity="one">Expirat acum %d zi</item>
+        <item quantity="few">Expirat acum %d zile</item>
+        <item quantity="other">Expirat acum %d de zile</item>
+    </plurals>
+    <string name="expires_on">expiră %s</string>
+    <string name="call">Sună</string>
+    <string name="call_vehicle">Sună %s</string>
+    <string name="select_vehicle">Selectează %s</string>
+    <string name="no_dialer">Nu există o aplicație de telefon</string>
+    <string name="send_sms_count">Trimite SMS (%d)</string>
+    <string name="test_send_count">Trimitere test (%d)</string>
+    <plurals name="sheet_title">
+        <item quantity="one">Trimiteți %d reamintire?</item>
+        <item quantity="few">Trimiteți %d reamintiri?</item>
+        <item quantity="other">Trimiteți %d de reamintiri?</item>
+    </plurals>
+    <string name="sheet_more">+ încă %d</string>
+    <string name="sheet_info_real">Se deschide aplicația de SMS pentru fiecare vehicul, pe rând. După ultimul vehicul, toate vehiculele se marchează ca reamintite, chiar dacă anulați un SMS în aplicația de SMS.</string>
+    <string name="sheet_info_test">Mod test: nu se trimite niciun SMS și niciun vehicul nu se marchează ca reamintit.</string>
+    <string name="settings_new_design">Design nou</string>
+    <string name="settings_new_design_hint">Oprit = aspectul vechi al aplicației</string>
+</resources>

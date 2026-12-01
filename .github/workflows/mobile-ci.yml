@@ -1,0 +1,46 @@
+name: Mobile CI
+
+on:
+  push:
+    branches: [development]
+    paths: ['mobile/**', '.github/workflows/mobile-ci.yml']
+  pull_request:
+    paths: ['mobile/**', '.github/workflows/mobile-ci.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: ./mobile
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: gradle
+
+      # Debug builds need no signing key: without mobile/keystore.properties they get the
+      # app id net.rolibrt.itp_notifier.debug. The device tests (androidTest) run locally,
+      # but CI compiles them (build type "instrumented"), so a change cannot break them unseen.
+      # lintVitalRelease: the checks that stop a release build (it needs no signing key)
+      - name: Build, lint and run unit tests
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug lintVitalRelease testDebugUnitTest compileInstrumentedAndroidTestJavaWithJavac
+
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-test-report
+          path: mobile/app/build/reports/tests/testDebugUnitTest

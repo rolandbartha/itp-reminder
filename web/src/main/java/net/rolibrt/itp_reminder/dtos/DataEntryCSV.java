@@ -29,7 +29,8 @@ public class DataEntryCSV {
     @ExcelProperty("Creator")
     private String creator;
     @ExcelProperty("Reminded")
-    private boolean reminded;
+    /** Null when the cell is empty or the column is missing: the import then keeps the stored value. */
+    private Boolean reminded;
     @ExcelProperty("Details")
     private String details;
 

@@ -5,8 +5,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import net.rolibrt.itp_reminder.dtos.DataEntryCSV;
 import net.rolibrt.itp_reminder.dtos.DataEntryDto;
+import net.rolibrt.itp_reminder.display.DisplayPreferences;
 import net.rolibrt.itp_reminder.dtos.DataEntryListDto;
 import net.rolibrt.itp_reminder.dtos.DataEntrySearchDto;
+import net.rolibrt.itp_reminder.imports.ImportProblem;
+import net.rolibrt.itp_reminder.imports.ImportResult;
+import net.rolibrt.itp_reminder.imports.VehicleImportService;
 import net.rolibrt.itp_reminder.models.*;
 import net.rolibrt.itp_reminder.services.DataEntryService;
 import net.rolibrt.itp_reminder.services.WebUserService;
@@ -20,7 +24,9 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.security.Principal;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -29,39 +35,51 @@ import java.util.stream.Collectors;
 public class EntriesController {
     private static final Logger logger = LoggerFactory.getLogger(EntriesController.class);
 
+    /** The import page lists this many problems; a longer list only gives the number of the others. */
+    static final int SHOWN_IMPORT_PROBLEMS = 100;
+
     private final DataEntryService dataEntryService;
     private final WebUserService webUserService;
+    private final VehicleImportService vehicleImportService;
 
     @Autowired
-    public EntriesController(DataEntryService dataEntryService, WebUserService webUserService) {
+    public EntriesController(DataEntryService dataEntryService, WebUserService webUserService,
+                             VehicleImportService vehicleImportService) {
         this.dataEntryService = dataEntryService;
         this.webUserService = webUserService;
+        this.vehicleImportService = vehicleImportService;
     }
 
     @GetMapping("/search")
-    public String listSearchEntries(@ModelAttribute("search") DataEntrySearchDto search, Model model) {
-        int reminderDays = dataEntryService.getReminderDays();
-        Page<DataEntryListDto> page = dataEntryService.searchDataEntries(search)
-                .map(entry -> new DataEntryListDto(entry, reminderDays));
-        model.addAttribute("page", page);
-        model.addAttribute("search", search);
-        return "entries/list";
+    public String listSearchEntries(@ModelAttribute("search") DataEntrySearchDto search,
+                                    @ModelAttribute("display") DisplayPreferences display, Model model) {
+        return showList(search, display, model);
     }
 
     @GetMapping
-    public String listEntries(Model model) {
-        int reminderDays = dataEntryService.getReminderDays();
-        DataEntrySearchDto search = new DataEntrySearchDto();
+    public String listEntries(@ModelAttribute("display") DisplayPreferences display, Model model) {
+        return showList(new DataEntrySearchDto(), display, model);
+    }
+
+    private String showList(DataEntrySearchDto search, DisplayPreferences display, Model model) {
+        int reminderDays = dataEntryService.getReminderWindow();
         Page<DataEntryListDto> page = dataEntryService.searchDataEntries(search)
                 .map(entry -> new DataEntryListDto(entry, reminderDays));
         model.addAttribute("page", page);
         model.addAttribute("search", search);
+        if (display.clarity()) {
+            // The numbers on the status chips (All, Expiring, Expired, Valid)
+            model.addAttribute("counts", dataEntryService.getVehicleCounts());
+        }
         return "entries/list";
     }
 
     @GetMapping("/add")
     public String showAddForm(Model model) {
-        model.addAttribute("entry", new DataEntryDto());
+        // Most vehicles are added on the day of their inspection
+        DataEntryDto entry = new DataEntryDto();
+        entry.setDate(LocalDate.now());
+        model.addAttribute("entry", entry);
         return "entries/add"; // templates/entries/add.html
     }
 
@@ -69,13 +87,14 @@ public class EntriesController {
     public String addEntry(@ModelAttribute("entry") @Valid DataEntryDto entry,
                            BindingResult result, Model model, Principal principal) {
         if (entry.getPhone() == null || entry.getPhone().isBlank()) {
-            result.rejectValue("phone", "error.entry.phone", "A phone number is required!");
+            result.rejectValue("phone", "entry.phone.required", "A phone number is required!");
         }
         if (entry.getTag() == null || entry.getTag().isBlank()) {
-            result.rejectValue("tag", "error.entry.tag1", "A tag is required!");
+            result.rejectValue("tag", "entry.tag.required", "A tag is required!");
         }
-        if (entry.getDate() == null) {
-            result.rejectValue("date", "error.entry.date", "A date is required!");
+        // A date that Spring cannot read (2026-02-30) is null too, but has its own message: typeMismatch.entry.date
+        if (entry.getDate() == null && !result.hasFieldErrors("date")) {
+            result.rejectValue("date", "entry.date.required", "A date is required!");
         }
         if (result.hasErrors()) {
             result.getAllErrors().forEach(error ->
@@ -94,7 +113,7 @@ public class EntriesController {
         }
         dataEntry.setPhone(entry.getPhone());
         dataEntry.setDate(entry.getDate());
-        dataEntry.setDuration(Math.min(36, Math.max(entry.getDuration(), 1)));
+        dataEntry.setDuration(Math.min(DataEntry.MAX_DURATION, Math.max(entry.getDuration(), DataEntry.MIN_DURATION)));
         dataEntry.setCreatedBy(user);
         dataEntry.setDetails(entry.getDetails());
         dataEntryService.save(dataEntry);
@@ -118,10 +137,10 @@ public class EntriesController {
     public String updateEntry(@PathVariable Long id, @ModelAttribute("entry") @Valid DataEntryDto entry,
                               BindingResult result, Model model) {
         if (entry.getPhone() == null || entry.getPhone().isBlank()) {
-            result.rejectValue("phone", "error.entry.phone", "A phone number is required!");
+            result.rejectValue("phone", "entry.phone.required", "A phone number is required!");
         }
         if (entry.getTag() == null || entry.getTag().isBlank()) {
-            result.rejectValue("tag", "error.entry.tag", "A tag is required!");
+            result.rejectValue("tag", "entry.tag.required", "A tag is required!");
         }
         if (result.hasErrors()) {
             result.getAllErrors().forEach(error ->
@@ -138,7 +157,7 @@ public class EntriesController {
         dataEntry.setPhone(entry.getPhone());
         if (!dataEntry.getTag().equals(entry.getTag())) {
             if (dataEntryService.findByTag(entry.getTag()).isPresent()) {
-                result.rejectValue("tag", "error.entry.tag", "Tag already registered!");
+                result.rejectValue("tag", "entry.tag.taken", "Tag already registered!");
                 model.addAttribute("entryId", id);
                 return "entries/edit";
             }
@@ -147,7 +166,7 @@ public class EntriesController {
         if (entry.getDate() != null) {
             dataEntry.setDate(entry.getDate());
         }
-        dataEntry.setDuration(Math.min(36, Math.max(entry.getDuration(), 1)));
+        dataEntry.setDuration(Math.min(DataEntry.MAX_DURATION, Math.max(entry.getDuration(), DataEntry.MIN_DURATION)));
         dataEntry.setReminded(entry.isReminded());
         dataEntry.setDetails(entry.getDetails());
         dataEntryService.save(dataEntry);
@@ -161,9 +180,14 @@ public class EntriesController {
     }
 
     @PostMapping("/export")
-    public void exportEntries(@RequestParam List<Long> ids, HttpServletResponse response) throws Exception {
-        List<DataEntryCSV> dataEntries = dataEntryService.findAllById(ids).stream().map(DataEntryCSV::new).toList();
-        if (dataEntries.isEmpty()) return;
+    public void exportEntries(@RequestParam(required = false) List<Long> ids, HttpServletResponse response) throws Exception {
+        List<DataEntryCSV> dataEntries = ids == null ? List.of()
+                : dataEntryService.findAllById(ids).stream().map(DataEntryCSV::new).toList();
+        if (dataEntries.isEmpty()) {
+            // Nothing selected, or the vehicles are gone: back to the list, not an error page
+            response.sendRedirect("/entries");
+            return;
+        }
         response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
         response.setCharacterEncoding("UTF-8");
         response.setHeader("Content-Disposition", "attachment; filename=\"exported-selected-entries.xlsx\"");
@@ -185,40 +209,17 @@ public class EntriesController {
     }
 
     @PostMapping("/import")
-    public String importEntries(@RequestParam("file") MultipartFile file) throws Exception {
-        if (file.isEmpty()) {
-            throw new RuntimeException("Uploaded file is empty");
+    public String importEntries(@RequestParam("file") MultipartFile file, Model model) throws IOException {
+        ImportResult result = file.isEmpty() ? ImportResult.emptyFile() : vehicleImportService.importFile(file.getInputStream());
+        if (result.wasApplied()) {
+            return "redirect:/entries";
         }
-        List<DataEntryCSV> entries = EasyExcel.read(file.getInputStream())
-                .head(DataEntryCSV.class)
-                .sheet()
-                .doReadSync();
-        Map<Long, DataEntryCSV> map = entries.stream().collect(Collectors.toMap(DataEntryCSV::getId, e -> e));
-
-        Map<Long, DataEntry> entriesPresent = dataEntryService
-                .findAllById(map.keySet().stream()
-                        .toList()).stream().collect(Collectors.toMap(DataEntry::getId, e -> e));
-        List<DataEntry> entriesUpdate = new ArrayList<>(map.size());
-        for (Map.Entry<Long, DataEntryCSV> csvEntry : map.entrySet()) {
-            DataEntry entry;
-            if (entriesPresent.containsKey(csvEntry.getKey())) {
-                entry = entriesPresent.get(csvEntry.getKey());
-                boolean creatorUpdate = entry.getCreatedBy() != null &&
-                        !entry.getCreatedBy().getUsername().equals(csvEntry.getValue().getCreator());
-                if (entry.importCSV(csvEntry.getValue())) {
-                    if (creatorUpdate) {
-                        webUserService.findByUsername(csvEntry.getValue().getCreator()).ifPresent(entry::setCreatedBy);
-                    }
-                }
-            } else {
-                entry = new DataEntry();
-                if (entry.importCSV(csvEntry.getValue())) {
-                    webUserService.findByUsername(csvEntry.getValue().getCreator()).ifPresent(entry::setCreatedBy);
-                }
-            }
-            entriesUpdate.add(entry);
-        }
-        dataEntryService.saveAll(entriesUpdate);
-        return "redirect:/entries";
+        List<ImportProblem> problems = result.problems();
+        model.addAttribute("problems", problems.subList(0, Math.min(problems.size(), SHOWN_IMPORT_PROBLEMS)));
+        model.addAttribute("moreProblems", Math.max(0, problems.size() - SHOWN_IMPORT_PROBLEMS));
+        // The display menus return to this address after a change; there is no GET /entries/import
+        model.addAttribute("returnTo", "/entries");
+        // Status 200, as the vehicle form with validation errors: the page is the normal answer
+        return "entries/import-problems";
     }
 }

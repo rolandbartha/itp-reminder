@@ -4,53 +4,329 @@
     <title>Fragments</title>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" type="image/png" th:href="@{/images/favicon.png}" />
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
 </head>
 <body>
 
-<div th:fragment="header">
+<!--/* Links for every page's <head>; the layout adds them. Page-only links go in the page's page-head block.
+     theme.js comes first: it picks the light or dark theme before the page is drawn. */-->
+<th:block th:fragment="head-links">
+    <script th:src="@{/js/theme.js}"></script>
+    <link rel="icon" type="image/png" th:href="@{/images/favicon.png}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/webjars/bootstrap-icons/font/bootstrap-icons.min.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/clarity.css}">
+</th:block>
 
-    <header class="bg-light border-bottom py-3">
+<!--/* The roles decide which menu links a user sees; the pages behind the links check the same roles. */-->
+<div th:fragment="header" th:with="authenticated=${#authorization.expression('isAuthenticated()')},
+        admin=${#authorization.expression('hasRole(''ADMIN'')')},
+        adminOrModerator=${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}">
+
+    <!--/* The new design. On phones and tablets the main menu folds into the menu button. */-->
+    <header th:if="${display.clarity()}" class="clarity-header">
+        <nav class="navbar navbar-expand-lg container-xl px-3 px-lg-4" th:aria-label="#{nav.main}">
+            <a class="clarity-brand me-3" th:href="@{/home}">
+                <span class="clarity-logo" aria-hidden="true">ITP</span>
+                <span>ITP Reminder</span>
+            </a>
+            <div class="d-flex align-items-center gap-2 ms-auto order-lg-last">
+                <div th:replace="~{fragments :: display-menus}"></div>
+                <button th:if="${authenticated}" class="navbar-toggler" type="button" data-bs-toggle="collapse"
+                        data-bs-target="#main-menu" aria-controls="main-menu" aria-expanded="false"
+                        th:aria-label="#{nav.menu}">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+            </div>
+            <div th:if="${authenticated}" class="collapse navbar-collapse" id="main-menu">
+                <ul class="navbar-nav gap-lg-1 me-auto">
+                    <li th:replace="~{fragments :: nav-item(@{/home}, #{nav.home}, '/home', true)}"></li>
+                    <li th:replace="~{fragments :: nav-item(@{/entries}, #{nav.vehicles}, '/entries', ${adminOrModerator})}"></li>
+                    <li th:replace="~{fragments :: nav-item(@{/users}, #{nav.users}, '/users', ${admin})}"></li>
+                    <li th:replace="~{fragments :: nav-item(@{/admin/settings}, #{nav.settings}, '/admin', ${admin})}"></li>
+                </ul>
+                <div class="clarity-account d-flex align-items-center gap-3 me-lg-3">
+                    <a class="clarity-user" th:href="@{/profile}" th:title="#{nav.profile}">
+                        <span class="clarity-avatar" aria-hidden="true"
+                              th:text="${#strings.toUpperCase(#strings.substring(#authentication.name, 0, 1))}">A</span>
+                        <span th:text="${#authentication.name}">admin</span>
+                    </a>
+                    <form th:action="@{/logout}" method="post" class="m-0">
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" th:text="#{nav.logout}">Log out</button>
+                    </form>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!--/* The classic design: the original header, unchanged apart from the display menus. */-->
+    <header th:unless="${display.clarity()}" class="bg-light border-bottom py-3">
         <div class="container d-flex flex-wrap align-items-center justify-content-between">
             <h1 class="h4 mb-0">
-                <img th:src="@{/images/logo.png}" alt="Logo" style="height: 40px;" />
+                <img th:src="@{/images/logo.png}" th:alt="#{nav.logo}" style="height: 40px;" />
             </h1>
 
-            <div th:if="${#authorization.expression('isAuthenticated()')}" class="d-flex align-items-center flex-wrap gap-3">
+            <div class="d-flex align-items-center flex-wrap gap-3">
+            <th:block th:if="${authenticated}">
 
                 <nav class="nav">
-                    <a class="nav-link px-2 text-dark" th:href="@{/home}">Home</a>
-
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'') or hasRole(''MODERATOR'')')}" th:href="@{/entries}">Data Entries</a>
-
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'')')}" th:href="@{/users}">Users</a>
-
-                    <a class="nav-link px-2 text-dark" th:if="${#authorization.expression('hasRole(''ADMIN'')')}" th:href="@{/admin/settings}">Settings</a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/home}, #{nav.home}, true)}"></a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/entries}, #{nav.entries}, ${adminOrModerator})}"></a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/users}, #{nav.users}, ${admin})}"></a>
+                    <a th:replace="~{fragments :: classic-nav-link(@{/admin/settings}, #{nav.settings}, ${admin})}"></a>
                 </nav>
 
                 <div class="d-flex align-items-center gap-2">
-                    <span class="fw-semibold">Welcome, <a th:href="@{/profile}" th:text="${#authentication.name}" class="fw-bold text-decoration-none">User</a></span>
+                    <span class="fw-semibold"><th:block th:text="#{nav.welcome}">Welcome,</th:block> <a th:href="@{/profile}" th:text="${#authentication.name}" class="fw-bold text-decoration-none">User</a></span>
                     <form th:action="@{/logout}" th:method="post" class="m-0">
-                        <button type="submit" class="btn btn-sm btn-outline-secondary">Logout</button>
+                        <button type="submit" class="btn btn-sm btn-outline-secondary" th:text="#{nav.logout}">Logout</button>
                     </form>
                 </div>
+            </th:block>
+                <div th:replace="~{fragments :: display-menus}"></div>
             </div>
         </div>
     </header>
 </div>
 
+<!--/* A link of the main menu (new design). "section" is the path its pages start with: the link is
+     active on all of them, for example on the vehicle list and on the vehicle form. "shown" is false
+     when the user's roles do not allow the page. */-->
+<li th:fragment="nav-item(url, label, section, shown)" th:if="${shown}" class="nav-item"
+    th:with="active=${#strings.startsWith(returnTo, section)}">
+    <a class="nav-link" th:href="${url}" th:text="${label}"
+       th:classappend="${active} ? 'active'" th:attr="aria-current=${active} ? 'page'">Home</a>
+</li>
+
+<!--/* A link of the main menu (classic design). "shown" is false when the user's roles do not allow the page. */-->
+<a th:fragment="classic-nav-link(url, label, shown)" th:if="${shown}" class="nav-link px-2 text-dark" th:href="${url}" th:text="${label}">Home</a>
+
+<!--/* Language and theme menus in the header. They also work on the login page. Each choice is a
+     small POST form, so it works without JavaScript; Bootstrap's dropdown opens the menu. */-->
+<div th:fragment="display-menus" class="d-flex align-items-center gap-2">
+    <div class="dropdown">
+        <button type="button" class="btn btn-sm btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown"
+                aria-expanded="false" th:title="#{display.language.choose}" th:aria-label="#{display.language.choose}"
+                th:text="${#strings.toUpperCase(#locale.language)}">EN</button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li th:replace="~{fragments :: language-option('en', 'English')}"></li>
+            <li th:replace="~{fragments :: language-option('ro', 'Română')}"></li>
+            <li th:replace="~{fragments :: language-option('hu', 'Magyar')}"></li>
+        </ul>
+    </div>
+    <!--/* The classic design has only the light theme, so it has no theme menu. */-->
+    <div class="dropdown" th:if="${display.clarity()}">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="dropdown" aria-expanded="false"
+                th:title="#{display.theme.choose}" th:aria-label="#{display.theme.choose}">
+            <i class="bi" th:classappend="${display.theme().value() == 'dark'} ? 'bi-moon-stars'
+                    : (${display.theme().value() == 'light'} ? 'bi-sun' : 'bi-circle-half')" aria-hidden="true"></i>
+        </button>
+        <ul class="dropdown-menu dropdown-menu-end">
+            <li th:replace="~{fragments :: theme-option('system', 'bi-circle-half')}"></li>
+            <li th:replace="~{fragments :: theme-option('light', 'bi-sun')}"></li>
+            <li th:replace="~{fragments :: theme-option('dark', 'bi-moon-stars')}"></li>
+        </ul>
+    </div>
+</div>
+
+<li th:fragment="language-option(tag, name)">
+    <form th:action="@{/preferences}" method="post">
+        <input type="hidden" name="lang" th:value="${tag}">
+        <input type="hidden" name="returnTo" th:value="${returnTo}">
+        <button type="submit" class="dropdown-item" th:lang="${tag}" th:text="${name}"
+                th:classappend="${#locale.language == tag} ? 'active'"
+                th:attr="aria-current=${#locale.language == tag} ? 'true'">English</button>
+    </form>
+</li>
+
+<li th:fragment="theme-option(value, icon)">
+    <form th:action="@{/preferences}" method="post">
+        <input type="hidden" name="theme" th:value="${value}">
+        <input type="hidden" name="returnTo" th:value="${returnTo}">
+        <button type="submit" class="dropdown-item d-flex align-items-center gap-2"
+                th:classappend="${display.theme().value() == value} ? 'active'"
+                th:attr="aria-current=${display.theme().value() == value} ? 'true'">
+            <i class="bi" th:classappend="${icon}" aria-hidden="true"></i>
+            <span th:text="#{display.theme.__${value}__}">System</span>
+        </button>
+    </form>
+</li>
+
+<!--/* How long until the expiry, as a coloured pill (new design): "Today", "4 days", "7 months",
+     "Expired 3 days ago". The texts use choice formats, because the plural forms differ by language. */-->
+<span th:fragment="days-left(entry)" class="days-pill" th:classappend="'tone-' + ${entry.tone}">
+    <th:block th:if="${entry.daysLeft == 0}" th:text="#{expiry.today}">Today</th:block>
+    <th:block th:if="${entry.daysLeft > 0 and entry.daysLeft <= 60}" th:text="#{expiry.daysLeft(${entry.daysLeft})}">4 days</th:block>
+    <th:block th:if="${entry.daysLeft > 60}" th:text="#{expiry.monthsLeft(${entry.monthsLeft})}">7 months</th:block>
+    <th:block th:if="${entry.daysLeft < 0 and entry.daysLeft >= -60}" th:text="#{expiry.expiredDaysAgo(${-entry.daysLeft})}">Expired 3 days ago</th:block>
+    <th:block th:if="${entry.daysLeft < -60}" th:text="#{expiry.expiredMonthsAgo(${-entry.monthsLeft})}">Expired 2 months ago</th:block>
+</span>
+
+<!--/* The note button next to a plate when the vehicle has details (new design). */-->
+<button th:fragment="details-button(entry)" type="button" th:if="${entry.details != null}"
+        class="btn btn-link p-0 align-baseline" data-bs-toggle="popover" data-bs-trigger="hover focus"
+        data-bs-placement="right" th:data-bs-title="#{details.title}" th:attr="data-bs-content=${entry.details}"
+        th:aria-label="#{details.show}">
+    <i class="bi bi-sticky-fill text-warning" aria-hidden="true"></i>
+</button>
+
+<!--/* The expiry status of a vehicle as a badge (classic design): Expired, Expiring (inside the
+     reminder window) or Valid. */-->
+<th:block th:fragment="status-badge(entry)">
+    <span th:if="${entry.expired}" class="badge bg-danger" th:text="#{status.expired}">Expired</span>
+    <span th:if="${entry.soon}" class="badge bg-warning" th:text="#{status.expiring}">Expiring</span>
+    <span th:if="${!entry.expired && !entry.soon}" class="badge bg-success" th:text="#{status.valid}">Valid</span>
+</th:block>
+
+<!--/* Whether the reminder of a vehicle was sent, as a Yes or No badge (classic design). */-->
+<th:block th:fragment="reminded-badge(entry)">
+    <span th:if="${entry.reminded}" class="badge bg-success" th:text="#{common.yes}">Yes</span>
+    <span th:unless="${entry.reminded}" class="badge bg-danger" th:text="#{common.no}">No</span>
+</th:block>
+
+<!--/* Whether a user account is closed, as a badge (classic design). */-->
+<th:block th:fragment="closed-badge(user)">
+    <span th:if="${user.closed}" class="badge bg-danger" th:text="#{common.closed}">Closed</span>
+    <span th:unless="${user.closed}" class="badge bg-success" th:text="#{common.active}">Active</span>
+</th:block>
+
+<!--/* Whether a user account is locked, as a badge (classic design). */-->
+<th:block th:fragment="locked-badge(user)">
+    <span th:if="${user.locked}" class="badge bg-danger" th:text="#{common.locked}">Locked</span>
+    <span th:unless="${user.locked}" class="badge bg-success" th:text="#{common.unlocked}">Unlocked</span>
+</th:block>
+
+<!--/* Brand on the login and two-step login cards (new design). */-->
+<div th:fragment="auth-brand" class="clarity-brand mb-3">
+    <span class="clarity-logo" aria-hidden="true">ITP</span>
+    <span>ITP Reminder</span>
+</div>
+
+<!--/* The list fragments below take "link", the links of the list. The page builds it once with
+     th:with="listLink=${@listLinks.of(...)}" (see ListLinks). Each link keeps the other filters. */-->
+
+<!--/* A status chip of the vehicle list (new design). It is active when the list shows this status. */-->
+<a th:fragment="status-chip(link, value, label, count)" class="chip"
+   th:with="active=${link.value('status') == value}"
+   th:classappend="${active} ? 'active'" th:attr="aria-current=${active} ? 'true'"
+   th:href="@{${link.with('status', value)}}">
+    <span th:text="${label}">All</span>
+    <span class="chip-count" th:text="${count}">8</span>
+</a>
+
+<!--/* A column header that sorts the list by "field" (new design); a second click reverses it. */-->
+<a th:fragment="sort-link(link, field, label)" class="sort-link" th:href="@{${link.sort(field)}}">
+    <span th:text="${label}">Plate</span>
+    <i th:if="${link.sortedBy(field)}" class="bi" aria-hidden="true"
+       th:classappend="${link.ascending()} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
+</a>
+
+<!--/* A column header that sorts the list by "field" (classic design); a second click reverses it. */-->
+<a th:fragment="classic-sort-link(link, field, label)" th:href="@{${link.sort(field)}}"
+   class="text-white text-decoration-none d-flex align-items-center gap-1">
+    <span th:text="${label}">Id</span>
+    <i th:if="${link.sortedBy(field)}" class="bi"
+       th:classappend="${link.ascending()} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
+</a>
+
+<!--/* The page buttons under a list table (classic design): previous, the first page, at most five
+     pages around the current one, the last page and next. Pages are numbered from 1 in the URL. */-->
+<nav th:fragment="classic-pagination(link, page)" th:if="${page != null}" th:aria-label="#{pagination.label}">
+    <ul class="pagination pagination-lg justify-content-center flex-wrap gap-2">
+        <li class="page-item" th:classappend="${page.first} ? 'disabled'">
+            <a class="page-link" th:href="@{${link.page(page.number)}}" th:aria-label="#{pagination.previous}">‹</a>
+        </li>
+        <li class="page-item" th:if="${page.number > 1 + 1}">
+            <a class="page-link" th:href="@{${link.page(1)}}" th:aria-label="#{pagination.first}">1</a>
+        </li>
+        <li th:each="i : ${#numbers.sequence(
+                page.number + 1 - 2 > 1 ? page.number + 1 - 2 : 1,
+                page.number + 1 + 2 < page.totalPages ? page.number + 1 + 2 : page.totalPages)}" class="page-item"
+            th:classappend="${i == page.number + 1} ? 'active'">
+            <a class="page-link" th:href="@{${link.page(i)}}" th:text="${i}">1</a>
+        </li>
+        <li class="page-item" th:if="${page.number < page.totalPages - 1 - 2}">
+            <a class="page-link" th:href="@{${link.page(page.totalPages)}}" th:aria-label="#{pagination.last}"><span th:text="${page.totalPages}"></span></a>
+        </li>
+        <li class="page-item" th:classappend="${page.last} ? 'disabled'">
+            <a class="page-link" th:href="@{${link.page(page.number + 2)}}" th:aria-label="#{pagination.next}">›</a>
+        </li>
+    </ul>
+</nav>
+
+<!--/* The "more actions" menu of a table row (new design). The fixed strategy keeps the menu
+     visible inside the scrolling table box. */-->
+<div th:fragment="row-actions(editUrl, deleteUrl, confirmText, label)" class="dropdown">
+    <button type="button" class="btn btn-sm btn-icon" data-bs-toggle="dropdown" aria-expanded="false"
+            data-bs-popper-config='{"strategy":"fixed"}' th:aria-label="${label}">
+        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+    </button>
+    <ul class="dropdown-menu dropdown-menu-end">
+        <li>
+            <a class="dropdown-item" th:href="${editUrl}">
+                <i class="bi bi-pencil-square" aria-hidden="true"></i> <span th:text="#{action.edit}">Edit</span>
+            </a>
+        </li>
+        <li>
+            <form th:action="${deleteUrl}" method="post" th:data-confirm="${confirmText}">
+                <button type="submit" class="dropdown-item text-danger">
+                    <i class="bi bi-trash" aria-hidden="true"></i> <span th:text="#{action.delete}">Delete</span>
+                </button>
+            </form>
+        </li>
+    </ul>
+</div>
+
+<!--/* The footer of a list table (new design): the shown range, the page size and the paging buttons.
+     The buttons and the page size belong to the page's search form (id "searchForm"), so the
+     filters stay. Pages are numbered from 1 in the URL. */-->
+<div th:fragment="list-footer(page)" class="clarity-table-foot"
+     th:with="first=${page.totalElements == 0 ? 0 : page.number * page.size + 1}, last=${page.number * page.size + page.numberOfElements}">
+    <span th:text="#{list.range(${first}, ${last}, ${page.totalElements})}">1–8 of 8</span>
+    <div class="d-flex align-items-center gap-2">
+        <label for="page-size" class="small text-body-secondary" th:text="#{list.perPage}">Per page</label>
+        <select id="page-size" name="size" form="searchForm" class="form-select form-select-sm w-auto" data-submit-on-change>
+            <option th:each="size : ${ {10, 25, 50, 100} }" th:value="${size}" th:text="${size}"
+                    th:selected="${page.size == size}">50</option>
+        </select>
+        <button type="submit" form="searchForm" name="page" th:value="${page.number}" class="btn btn-sm btn-outline-secondary"
+                th:disabled="${page.first}" th:aria-label="#{pagination.previous}">‹</button>
+        <span class="small text-body-secondary text-nowrap"
+              th:text="${page.number + 1} + ' / ' + ${page.totalPages > 0 ? page.totalPages : 1}">1 / 1</span>
+        <button type="submit" form="searchForm" name="page" th:value="${page.number + 2}" class="btn btn-sm btn-outline-secondary"
+                th:disabled="${page.last}" th:aria-label="#{pagination.next}">›</button>
+    </div>
+</div>
+
+<!--/* The body of an error page: a heading in the colour of "tone", a text and a button to a page
+     the user can open. */-->
+<div th:fragment="error-content(heading, text, linkUrl, linkText, tone)" class="container text-center mt-5">
+    <h1 class="display-4" th:classappend="${tone}" th:text="${heading}">Access Denied</h1>
+    <p class="lead" th:text="${text}">You do not have permission to access this page.</p>
+    <a th:href="${linkUrl}" class="btn btn-primary" th:text="${linkText}">Go to Home</a>
+</div>
+
 <div th:fragment="footer">
-    <footer class="bg-light border-top py-3 mt-5">
+    <footer th:class="${display.clarity()} ? 'clarity-footer' : 'bg-light border-top py-3 mt-5'">
         <div class="container text-center">
-            <p class="mb-0 text-muted">&copy; 2025 Roland-Mark Bartha. All rights reserved.</p>
+            <!--/* The current year, from the server's clock (as the expiry dates are) */-->
+            <p class="mb-0 text-muted" th:text="#{footer.copyright(${#temporals.year(#temporals.createNow())})}">&copy; 2026 Roland-Mark Bartha. All rights reserved.</p>
         </div>
     </footer>
+    <!--/* Texts for the scripts, in the page language. A script reads them from these attributes, so a
+         translated text cannot break it. */-->
+    <div id="script-texts" hidden th:data-phone-invalid="#{entries.phone.invalid}"
+         th:data-date-choose="#{date.choose}" th:data-date-today="#{date.today}" th:data-date-clear="#{date.clear}"
+         th:data-date-previous="#{date.previousMonth}" th:data-date-next="#{date.nextMonth}"
+         th:data-date-invalid="#{date.invalid('{example}')}"></div>
+    <!--/* Bootstrap's bundle includes Popper. Page scripts come after the footer, so they can use it. */-->
+    <script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <script th:src="@{/js/ping.js}"></script>
+    <script th:src="@{/js/confirm.js}"></script>
+    <script th:src="@{/js/submit-on-change.js}"></script>
+    <!--/* Before the page scripts: vehicle-form.js reads the date field that this script prepares */-->
+    <script th:src="@{/js/date-picker.js}"></script>
 </div>
 
 </body>
-<!-- Bootstrap Bundle includes Popper -->
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js" integrity="..." crossorigin="anonymous"></script>
 </html>

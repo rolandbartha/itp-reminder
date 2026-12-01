@@ -3,11 +3,12 @@ name: Development CI Pipeline
 on:
   push:
     branches: [development]
+  pull_request:
 
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
-    
+
     defaults:
       run:
         working-directory: ./web
@@ -21,12 +22,19 @@ jobs:
         with:
           java-version: '17'
           distribution: 'temurin'
+          cache: gradle
 
       - name: Grant execute permission to Gradle wrapper
         run: chmod +x gradlew
 
-      - name: Build the project
+      # Runs unit and integration tests. The integration tests start MariaDB in Docker,
+      # which the GitHub runner provides.
+      - name: Build and test
         run: ./gradlew build
 
-      - name: Run tests
-        run: ./gradlew test
+      - name: Upload test report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: web/build/reports/tests/test

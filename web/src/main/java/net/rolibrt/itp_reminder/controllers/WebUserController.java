@@ -5,6 +5,7 @@ import net.rolibrt.itp_reminder.dtos.WebUserDto;
 import net.rolibrt.itp_reminder.dtos.WebUserListDto;
 import net.rolibrt.itp_reminder.dtos.WebUserSearchDto;
 import net.rolibrt.itp_reminder.models.*;
+import net.rolibrt.itp_reminder.services.AccountLocks;
 import net.rolibrt.itp_reminder.services.WebUserService;
 import net.rolibrt.itp_reminder.utils.PasswordValidator;
 import org.slf4j.Logger;
@@ -28,11 +29,14 @@ public class WebUserController {
     private static final Logger logger = LoggerFactory.getLogger(WebUserController.class);
     private final WebUserService webUserService;
     private final BCryptPasswordEncoder passwordEncoder;
+    private final AccountLocks accountLocks;
 
     @Autowired
-    public WebUserController(WebUserService webUserService, BCryptPasswordEncoder passwordEncoder) {
+    public WebUserController(WebUserService webUserService, BCryptPasswordEncoder passwordEncoder,
+                             AccountLocks accountLocks) {
         this.webUserService = webUserService;
         this.passwordEncoder = passwordEncoder;
+        this.accountLocks = accountLocks;
     }
 
     @GetMapping("/search")
@@ -65,21 +69,21 @@ public class WebUserController {
     public String addUser(@ModelAttribute("user") @Valid WebUserDto user,
                           BindingResult result, Model model, Principal principal) {
         if (user.getPassword() == null || user.getPassword().isBlank()) {
-            result.rejectValue("password", "error.user", "A password is required.");
+            result.rejectValue("password", "user.password.required", "A password is required.");
         } else if (PasswordValidator.isWeakPassword(user.getPassword())) {
-            result.rejectValue("password", "error.user", "Password is too weak.");
+            result.rejectValue("password", "user.password.weak", "Password is too weak.");
         }
         if (user.getEmail() == null || user.getEmail().isBlank()) {
-            result.rejectValue("email", "error.user", "An email is required.");
+            result.rejectValue("email", "user.email.required", "An email is required.");
         } else if (webUserService.findByEmail(user.getEmail()).isPresent()) {
-            result.rejectValue("email", "error.user", "Email already taken!");
+            result.rejectValue("email", "user.email.taken", "Email already taken!");
         }
         if (user.getUsername() != null && !user.getUsername().isBlank()) {
             if (webUserService.findByUsername(user.getUsername()).isPresent()) {
-                result.rejectValue("username", "error.user", "Username already taken!");
+                result.rejectValue("username", "user.username.taken", "Username already taken!");
             }
         } else {
-            result.rejectValue("username", "error.user", "Username must be provided!");
+            result.rejectValue("username", "user.username.required", "Username must be provided!");
         }
         model.addAttribute("roles", List.of(Role.values()));
         if (result.hasErrors()) {
@@ -120,6 +124,7 @@ public class WebUserController {
         // Password left empty for security reasons; user can enter new password to update
         user.setRoles(webUser.getRoles());
         user.setLocked(webUser.isLocked());
+        user.setWasLocked(webUser.isLocked());
         user.setClosed(webUser.isClosed());
 
         // Add DTO and roles list to model for the form
@@ -136,7 +141,7 @@ public class WebUserController {
                              @ModelAttribute("user") @Valid WebUserDto user,
                              BindingResult result, Model model, Principal principal) {
         if (user.getPassword() != null && !user.getPassword().isBlank() && PasswordValidator.isWeakPassword(user.getPassword())) {
-            result.rejectValue("password", "error.user.password", "Password is too weak.");
+            result.rejectValue("password", "user.password.weak", "Password is too weak.");
         }
         model.addAttribute("roles", List.of(Role.values()));
         if (result.hasErrors()) {
@@ -161,7 +166,7 @@ public class WebUserController {
         if (user.getUsername() != null && !user.getUsername().isBlank()) {
             if (webUser.getUsername() == null || !webUser.getUsername().equals(user.getUsername())) {
                 if (webUserService.findByUsername(user.getUsername()).isPresent()) {
-                    result.rejectValue("username", "error.user.username", "Username already taken!");
+                    result.rejectValue("username", "user.username.taken", "Username already taken!");
                     model.addAttribute("user", user);
                     model.addAttribute("userId", id);
                     return "users/edit";
@@ -172,7 +177,7 @@ public class WebUserController {
         if (user.getEmail() != null && !user.getEmail().isBlank()) {
             if (webUser.getEmail() == null || !webUser.getEmail().equals(user.getEmail())) {
                 if (webUserService.findByEmail(user.getEmail()).isPresent()) {
-                    result.rejectValue("email", "error.user.email", "Email already taken!");
+                    result.rejectValue("email", "user.email.taken", "Email already taken!");
                     model.addAttribute("user", user);
                     model.addAttribute("userId", id);
                     return "users/edit";
@@ -183,15 +188,22 @@ public class WebUserController {
         if (user.getPassword() != null && !user.getPassword().isBlank())
             webUser.setPassword(passwordEncoder.encode(user.getPassword()));
         webUser.setRoles(user.getRoles());
-        if (webUser.isLocked() && !user.isLocked()) {
-            webUser.setFailedLoginAttempts(0);
-            webUser.setFailed2FAAttempts(0);
-            webUser.setLockTime(null);
-        }
-        webUser.setLocked(user.isLocked());
         webUser.setClosed(user.isClosed());
+        // The save does not touch the lock and the counts: with @DynamicUpdate it writes only the columns
+        // that changed here, so it does not write back the old lock that this request read.
         logger.info("{} updated user {} with roles {}", admin.getUsername(), webUser.getUsername(), webUser.getRoleList());
         webUserService.saveUser(webUser);
+        // Only a switch that the admin moved changes the lock. The form can be older than the lock: the
+        // account can lock (wrong passwords or codes) while the admin edits, for example, the email.
+        // A form without wasLocked (loaded before that field) fails closed: it can lock, but not unlock.
+        boolean lock = user.isLocked() && !Boolean.TRUE.equals(user.getWasLocked());
+        boolean unlock = !user.isLocked() && Boolean.TRUE.equals(user.getWasLocked());
+        if (lock || unlock) {
+            // Under the row lock, after the save (it reads the user again): a login try that changed the lock
+            // since this request read the user comes first, and the admin's change wins
+            accountLocks.setLockedByAdmin(id, lock);
+            logger.info("{} {} user {}", admin.getUsername(), lock ? "locked" : "unlocked", webUser.getUsername());
+        }
         return "redirect:/users";
     }
 

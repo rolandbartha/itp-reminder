@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<!--/* The answer to an import with problems: nothing was saved, and each problem has its row, its
+     plate and the reason. The form imports the corrected file. */-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main})}">
+<head>
+    <title th:text="#{import.title}">Import not applied</title>
+</head>
+<body>
+
+<main>
+    <div class="container" style="max-width: 820px;">
+        <div class="mb-4">
+            <h2 class="h4" th:text="#{import.title}">Import not applied</h2>
+            <p class="text-muted" th:text="#{import.intro}">Nothing was imported. Correct these problems in the file, then import it again.</p>
+        </div>
+
+        <div class="form-card mb-3">
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0" id="import-problems">
+                    <thead>
+                    <tr>
+                        <th scope="col" th:text="#{import.column.row}">Row</th>
+                        <th scope="col" th:text="#{import.column.plate}">Plate</th>
+                        <th scope="col" class="w-100" th:text="#{import.column.problem}">Problem</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="problem : ${problems}">
+                        <td th:text="${problem.row()} ?: '—'">5</td>
+                        <!--/* A very long plate ends with "…" (the full plate is in the title), so the Problem column stays on screen */-->
+                        <td class="text-nowrap"><span class="import-plate d-inline-block text-truncate align-bottom"
+                                                      th:title="${problem.plate()}" th:text="${problem.plate()} ?: '—'">BH 12 KLM</span></td>
+                        <!--/* text-wrap: the table cells of the new design stay on one line */-->
+                        <td class="text-wrap" th:text="${#messages.msgWithParams(problem.messageKey(), problem.arguments())}">The duration is empty.</td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p th:if="${moreProblems > 0}" class="text-muted mt-3 mb-0" th:text="#{import.more(${moreProblems})}">
+                12 more problems are not shown.</p>
+        </div>
+
+        <form th:action="@{/entries/import}" method="post" enctype="multipart/form-data"
+              class="form-card d-flex flex-wrap align-items-center gap-2 mb-3">
+            <label for="import-file" class="form-label mb-0" th:text="#{import.tryAgain}">Corrected file (.xlsx)</label>
+            <!--/* import-file: the field fits the form at phone width (style.css) */-->
+            <input id="import-file" type="file" name="file" accept=".xlsx" class="form-control import-file w-auto flex-grow-1" required>
+            <button type="submit" class="btn btn-primary" th:text="#{entries.import}">Import</button>
+        </form>
+
+        <a th:href="@{/entries}" class="btn btn-secondary" th:text="#{common.backToList}">Back to list</a>
+    </div>
+</main>
+</body>
+</html>

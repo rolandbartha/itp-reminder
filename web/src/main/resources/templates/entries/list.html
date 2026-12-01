@@ -1,29 +1,167 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
-
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{layout :: page(title=~{::title}, content=~{::main}, scripts=~{::page-scripts})}">
 <head>
-    <title>Data Entries</title>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link rel="icon" type="image/png" th:href="@{/images/favicon.png}" />
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css" rel="stylesheet">
-    <link rel="stylesheet" th:href="@{/css/style.css}" />
+    <title th:text="#{nav.entries}">Data Entries</title>
 </head>
-
 <body>
 
-    <div th:replace="~{fragments :: header}"></div>
-
     <main>
-        <div class="container">
+        <!--/* The new design: header with actions, search box with status chips, selection bar, table and footer.
+             The status chips and the sort links keep these fields of the search (see ListLinks). */-->
+        <div th:if="${display.clarity()}" class="container"
+             th:with="listLink=${@listLinks.of('/entries/search', search, 'query', 'status', 'reminded', 'fromDate', 'toDate', 'size', 'sortBy', 'direction')}">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+                <div class="d-flex align-items-baseline gap-2">
+                    <h1 class="page-title mb-0" th:text="#{nav.vehicles}">Vehicles</h1>
+                    <span class="text-body-secondary" th:text="#{entries.count(${counts.total})}">8 vehicles</span>
+                </div>
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse"
+                            data-bs-target="#import-panel" aria-expanded="false" aria-controls="import-panel">
+                        <i class="bi bi-upload" aria-hidden="true"></i> <span th:text="#{entries.import}">Import</span>
+                    </button>
+                    <div class="dropdown">
+                        <button class="btn btn-outline-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown"
+                                aria-expanded="false">
+                            <i class="bi bi-download" aria-hidden="true"></i> <span th:text="#{entries.export}">Export</span>
+                        </button>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><button class="dropdown-item" type="submit" form="export" data-export-selected disabled th:text="#{entries.exportSelected}">Export selected</button></li>
+                            <li>
+                                <form th:action="@{/entries/export-all}" method="post">
+                                    <button class="dropdown-item" type="submit" th:text="#{entries.exportAll}">Export all</button>
+                                </form>
+                            </li>
+                        </ul>
+                    </div>
+                    <a class="btn btn-primary" th:href="@{/entries/add}">
+                        <i class="bi bi-plus-lg" aria-hidden="true"></i> <span th:text="#{home.addVehicle}">Add vehicle</span>
+                    </a>
+                </div>
+            </div>
+
+            <div class="collapse mb-3" id="import-panel">
+                <form th:action="@{/entries/import}" method="post" enctype="multipart/form-data"
+                      class="clarity-panel p-3 d-flex flex-wrap align-items-center gap-2">
+                    <label for="import-file" class="form-label mb-0" th:text="#{entries.importFile}">Excel file (.xlsx)</label>
+                    <!--/* import-file: the field fits the panel at phone width (style.css) */-->
+                    <input id="import-file" type="file" name="file" accept=".xlsx" class="form-control import-file w-auto flex-grow-1" required>
+                    <button type="submit" class="btn btn-primary" th:text="#{entries.import}">Import</button>
+                </form>
+            </div>
+
+            <!--/* The selected rows are sent with this form (the checkboxes use form="export"). */-->
+            <form id="export" th:action="@{/entries/export}" method="post" class="d-none"></form>
+
+            <form th:action="@{/entries/search}" method="get" id="searchForm" class="mb-3">
+                <input type="hidden" name="status" th:value="${search.status}">
+                <input type="hidden" name="sortBy" th:value="${search.sortBy}">
+                <input type="hidden" name="direction" th:value="${search.direction}">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <label class="clarity-search">
+                        <i class="bi bi-search" aria-hidden="true"></i>
+                        <input type="search" name="query" th:value="${search.query}"
+                               th:placeholder="#{entries.searchPlaceholder}" th:aria-label="#{entries.searchPlaceholder}">
+                    </label>
+                    <div class="clarity-chips" role="group" th:aria-label="#{common.status}">
+                        <a th:replace="~{fragments :: status-chip(${listLink}, '', #{common.all}, ${counts.total})}"></a>
+                        <a th:replace="~{fragments :: status-chip(${listLink}, 'expiring', #{status.expiring}, ${counts.expiringSoon})}"></a>
+                        <a th:replace="~{fragments :: status-chip(${listLink}, 'expired', #{status.expired}, ${counts.expired})}"></a>
+                        <a th:replace="~{fragments :: status-chip(${listLink}, 'valid', #{status.valid}, ${counts.valid})}"></a>
+                    </div>
+                    <select name="reminded" class="form-select w-auto" data-submit-on-change th:aria-label="#{column.reminded}">
+                        <option value="" th:selected="${search.reminded == null}" th:text="#{entries.remindedAny}">Reminded: any</option>
+                        <option value="true" th:selected="${search.reminded == true}" th:text="#{column.reminded}">Reminded</option>
+                        <option value="false" th:selected="${search.reminded == false}" th:text="#{entries.notReminded}">Not reminded</option>
+                    </select>
+                    <button class="btn btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#date-filter"
+                            th:attr="aria-expanded=${search.fromDate != null or search.toDate != null}" aria-controls="date-filter">
+                        <i class="bi bi-calendar3" aria-hidden="true"></i> <span th:text="#{entries.date}">Inspection date</span>
+                    </button>
+                    <button type="submit" class="btn btn-primary" th:text="#{common.search}">Search</button>
+                    <a class="btn btn-link" th:href="@{/entries}" th:text="#{common.reset}">Reset</a>
+                </div>
+                <div class="collapse" id="date-filter" th:classappend="${search.fromDate != null or search.toDate != null} ? 'show'">
+                    <div class="d-flex flex-wrap align-items-center gap-2 pt-2">
+                        <label for="fromDate" class="small text-body-secondary" th:text="#{entries.fromDate}">From Date</label>
+                        <input id="fromDate" type="date" name="fromDate" class="form-control w-auto" th:value="${search.fromDate}">
+                        <label for="toDate" class="small text-body-secondary" th:text="#{entries.toDate}">To Date</label>
+                        <input id="toDate" type="date" name="toDate" class="form-control w-auto" th:value="${search.toDate}">
+                    </div>
+                </div>
+            </form>
+
+            <div class="clarity-bulk mb-3" id="selection-bar" hidden>
+                <span class="fw-semibold" data-selection-count aria-live="polite" th:data-template="#{entries.selectedCount('{n}')}">2 selected</span>
+                <button type="submit" form="export" class="btn btn-link p-0" th:text="#{entries.exportSelected}">Export selected</button>
+                <button type="button" class="btn btn-link p-0 ms-auto" data-clear-selection th:text="#{entries.clearSelection}">Clear</button>
+            </div>
+
+            <div class="clarity-panel">
+                <div class="table-responsive">
+                    <table class="table align-middle">
+                        <thead>
+                        <tr>
+                            <th scope="col" class="clarity-check">
+                                <input type="checkbox" class="form-check-input" data-select-all th:aria-label="#{entries.selectAll}">
+                            </th>
+                            <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'tag', #{column.plate})}"></a></th>
+                            <th scope="col" th:text="#{column.phone}">Phone</th>
+                            <th scope="col" class="d-none d-lg-table-cell"><a th:replace="~{fragments :: sort-link(${listLink}, 'date', #{column.inspected})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'expiryDate', #{column.expires})}"></a></th>
+                            <th scope="col" th:text="#{column.daysLeft}">Days left</th>
+                            <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'reminded', #{column.reminder})}"></a></th>
+                            <th scope="col" class="d-none d-md-table-cell" th:text="#{column.addedBy}">Added by</th>
+                            <th scope="col"><span class="visually-hidden" th:text="#{column.actions}">Actions</span></th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:if="${page.empty}">
+                            <td colspan="9" class="text-center text-body-secondary py-4" th:text="#{entries.empty}">No vehicles match the filters.</td>
+                        </tr>
+                        <tr th:each="entry : ${page.content}">
+                            <td class="clarity-check">
+                                <input form="export" type="checkbox" name="ids" class="form-check-input" data-select-row
+                                       th:value="${entry.id}" th:aria-label="#{entries.select(${entry.tag})}">
+                            </td>
+                            <td>
+                                <span class="d-inline-flex align-items-center gap-2">
+                                    <span class="plate" th:text="${entry.tag}">BH 12 KLM</span>
+                                    <button th:replace="~{fragments :: details-button(${entry})}"></button>
+                                </span>
+                            </td>
+                            <td class="text-body-secondary" th:text="${entry.phone}">+40744123456</td>
+                            <td class="d-none d-lg-table-cell text-body-secondary" th:text="${#temporals.format(entry.date, #messages.msg('format.date'))}">2 Dec 2025</td>
+                            <td th:text="${#temporals.format(entry.expiry, #messages.msg('format.date'))}">2 Dec 2026</td>
+                            <td><span th:replace="~{fragments :: days-left(${entry})}"></span></td>
+                            <td class="text-body-secondary">
+                                <th:block th:unless="${entry.reminded}" th:text="#{entries.reminder.notYet}">Not yet</th:block>
+                                <th:block th:if="${entry.reminded and entry.remindedOn != null}"
+                                          th:text="#{entries.reminder.sent(${#temporals.format(entry.remindedOn, #messages.msg('format.date'))})}">Sent 15 Nov 2026</th:block>
+                                <th:block th:if="${entry.reminded and entry.remindedOn == null}" th:text="#{entries.reminder.sentNoDate}">Sent</th:block>
+                            </td>
+                            <td class="d-none d-md-table-cell text-body-secondary" th:text="${entry.creator}">admin</td>
+                            <td class="text-end">
+                                <div th:replace="~{fragments :: row-actions(@{'/entries/edit/' + ${entry.id}}, @{'/entries/delete/' + ${entry.id}}, #{entries.confirmDelete}, #{entries.moreActions(${entry.tag})})}"></div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div th:replace="~{fragments :: list-footer(${page})}"></div>
+            </div>
+        </div>
+
+        <!--/* The sort and page links keep these fields of the search (see ListLinks). */-->
+        <div th:unless="${display.clarity()}" class="container"
+             th:with="listLink=${@listLinks.of('/entries/search', search, 'size', 'phone', 'tag', 'fromDate', 'toDate', 'reminded', 'sortBy', 'direction', 'page')}">
             <div class="d-flex flex-column flex-md-row justify-content-between align-items-start mb-3">
                 <!-- Left: Text -->
                 <div class="mb-2 mb-md-0">
-                    <h2 class="h4">Data Entries</h2>
-                    <p class="text-muted">Manage all entries.</p>
+                    <h2 class="h4" th:text="#{nav.entries}">Data Entries</h2>
+                    <p class="text-muted" th:text="#{entries.subtitle}">Manage all entries.</p>
                     <a th:href="@{/entries/add}" class="btn btn-primary">
-                        <i class="bi bi-plus-lg"></i> Add New Entry
+                        <i class="bi bi-plus-lg"></i> <span th:text="#{entries.add}">Add New Entry</span>
                     </a>
                 </div>
 
@@ -33,16 +171,16 @@
                     <form th:action="@{/entries/import}" th:method="post" enctype="multipart/form-data"
                         class="form-control form-control-sm flex-fill">
                         <input type="file" name="file" accept=".xlsx" class="form-control" required>
-                        <button type="submit" class="btn btn-success w-100">Import</button>
+                        <button type="submit" class="btn btn-success w-100" th:text="#{entries.import}">Import</button>
                     </form>
 
                     <!-- Export button group -->
                     <div class="d-flex gap-1 w-100">
                         <form id="export" th:action="@{/entries/export}" th:method="post" class="flex-fill">
-                            <button type="submit" class="btn btn-primary w-100">Export Selected</button>
+                            <button type="submit" class="btn btn-primary w-100" th:text="#{entries.exportSelected}">Export Selected</button>
                         </form>
                         <form th:action="@{/entries/export-all}" th:method="post" class="flex-fill">
-                            <button type="submit" class="btn btn-primary w-100">Export All</button>
+                            <button type="submit" class="btn btn-primary w-100" th:text="#{entries.exportAll}">Export All</button>
                         </form>
                     </div>
                 </div>
@@ -52,7 +190,7 @@
                 <input type="hidden" name="page" value="0" />
                 <!-- Search Filters -->
                 <div class="row g-3">
-                    <h3 class="h5">Filters</h3>
+                    <h3 class="h5" th:text="#{common.filters}">Filters</h3>
                     <div class="col-12 col-sm-6 col-md-4 col-lg-3">
                         <input class="form-control" type="text" name="phone" placeholder="+40712345678"
                             th:value="${search.phone}">
@@ -62,18 +200,18 @@
                             th:value="${search.tag}">
                     </div>
                     <div class="col-12 col-sm-6 col-md-4 col-lg-3">
-                        <input class="form-control" type="date" name="fromDate" placeholder="From Date"
+                        <input class="form-control" type="date" name="fromDate" th:placeholder="#{entries.fromDate}"
                             th:value="${search.fromDate}">
                     </div>
                     <div class="col-12 col-sm-6 col-md-4 col-lg-3">
-                        <input class="form-control" type="date" name="toDate" placeholder="To Date"
+                        <input class="form-control" type="date" name="toDate" th:placeholder="#{entries.toDate}"
                             th:value="${search.toDate}">
                     </div>
                     <div class="col-12 col-sm-6 col-md-4 col-lg-3">
                         <select class="form-select" name="reminded">
-                            <option th:value="null" th:selected="${search.reminded == null}">All</option>
-                            <option th:value="true" th:selected="${search.reminded == true}">Reminded</option>
-                            <option th:value="false" th:selected="${search.reminded == false}">Not Reminded</option>
+                            <option th:value="null" th:selected="${search.reminded == null}" th:text="#{common.all}">All</option>
+                            <option th:value="true" th:selected="${search.reminded == true}" th:text="#{column.reminded}">Reminded</option>
+                            <option th:value="false" th:selected="${search.reminded == false}" th:text="#{entries.notReminded}">Not Reminded</option>
                         </select>
                     </div>
                     <div class="col-12 col-sm-6 col-md-4 col-lg-3">
@@ -85,101 +223,32 @@
                         </select>
                     </div>
                     <div class="col-12 col-sm-6 col-md-4 col-lg-3">
-                        <button class="btn btn-primary w-100" type="submit">Search</button>
+                        <button class="btn btn-primary w-100" type="submit" th:text="#{common.search}">Search</button>
                     </div>
                     <div class="col-12 col-sm-6 col-md-4 col-lg-3">
-                        <a class="btn btn-secondary w-100" th:href="@{/entries}">Reset</a>
+                        <a class="btn btn-secondary w-100" th:href="@{/entries}" th:text="#{common.reset}">Reset</a>
                     </div>
                 </div>
 
                 <!-- Hidden inputs for pagination & sorting -->
-                <input type="hidden" name="page" id="pageInput" th:value="${search.page}" />
-                <input type="hidden" name="sortBy" id="sortByInput" th:value="${search.sortBy}" />
-                <input type="hidden" name="direction" id="directionInput" th:value="${search.direction}" />
+                <input type="hidden" name="page" th:value="${search.page}" />
+                <input type="hidden" name="sortBy" th:value="${search.sortBy}" />
+                <input type="hidden" name="direction" th:value="${search.direction}" />
 
-                <!-- Table -->
-                <table id="entry-table" class="table table-striped table-hover table-bordered align-middle mt-4">
+                <!-- Table: on narrow screens only the table scrolls sideways -->
+                <div class="table-responsive mt-4">
+                <table id="entry-table" class="table table-striped table-hover table-bordered align-middle">
                     <thead class="table-dark">
                         <tr>
-                            <th scope="col">
-                                <a th:href="@{/entries/search(
-                        size=${search.size},
-                        phone=${search.phone},
-                        tag=${search.tag},
-                        fromDate=${search.fromDate},
-                        toDate=${search.toDate},
-                        reminded=${search.reminded},
-                        sortBy='id',
-                        direction=${search.sortBy == 'id' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}" class="text-white text-decoration-none d-flex align-items-center gap-1">
-                                    Id
-                                    <i th:if="${search.sortBy == 'id'}" class="bi"
-                                        th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                                </a>
-                            </th>
-
-                            <th scope="col">Phone</th>
-
-                            <th scope="col">
-                                <a th:href="@{/entries/search(
-                        size=${search.size},
-                        phone=${search.phone},
-                        tag=${search.tag},
-                        fromDate=${search.fromDate},
-                        toDate=${search.toDate},
-                        reminded=${search.reminded},
-                        sortBy='tag',
-                        direction=${search.sortBy == 'tag' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}" class="text-white text-decoration-none d-flex align-items-center gap-1">
-                                    Tag
-                                    <i th:if="${search.sortBy == 'tag'}" class="bi"
-                                        th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                                </a>
-                            </th>
-
-                            <th scope="col">
-                                <a th:href="@{/entries/search(
-                        size=${search.size},
-                        phone=${search.phone},
-                        tag=${search.tag},
-                        fromDate=${search.fromDate},
-                        toDate=${search.toDate},
-                        reminded=${search.reminded},
-                        sortBy='date',
-                        direction=${search.sortBy == 'date' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}" class="text-white text-decoration-none d-flex align-items-center gap-1">
-                                    Date
-                                    <i th:if="${search.sortBy == 'date'}" class="bi"
-                                        th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                                </a>
-                            </th>
-
-                            <th scope="col">Expiry</th>
-                            <th scope="col">Added by</th>
-
-                            <th scope="col">
-                                <a th:href="@{/entries/search(
-                        size=${search.size},
-                        phone=${search.phone},
-                        tag=${search.tag},
-                        fromDate=${search.fromDate},
-                        toDate=${search.toDate},
-                        reminded=${search.reminded},
-                        sortBy='reminded',
-                        direction=${search.sortBy == 'reminded' && search.direction == 'asc' ? 'desc' : 'asc'},
-                        page=0
-                    )}" class="text-white text-decoration-none d-flex align-items-center gap-1">
-                                    Reminded
-                                    <i th:if="${search.sortBy == 'reminded'}" class="bi"
-                                        th:classappend="${search.direction == 'asc'} ? 'bi-caret-up-fill' : 'bi-caret-down-fill'"></i>
-                                </a>
-                            </th>
-                            <th scope="col">Status</th>
-
-                            <th scope="col">Actions</th>
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link(${listLink}, 'id', #{common.id})}"></a></th>
+                            <th scope="col" th:text="#{column.phone}">Phone</th>
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link(${listLink}, 'tag', #{column.tag})}"></a></th>
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link(${listLink}, 'date', #{column.date})}"></a></th>
+                            <th scope="col" th:text="#{column.expiry}">Expiry</th>
+                            <th scope="col" th:text="#{column.addedBy}">Added by</th>
+                            <th scope="col"><a th:replace="~{fragments :: classic-sort-link(${listLink}, 'reminded', #{column.reminded})}"></a></th>
+                            <th scope="col" th:text="#{common.status}">Status</th>
+                            <th scope="col" th:text="#{column.actions}">Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -191,171 +260,54 @@
                             </th>
                             <td th:text="${entry.phone}"></td>
                             <td>
-                                <span th:text="${entry.tag}"></span>
+                                <span class="plate" th:text="${entry.tag}"></span>
                                 <button type="button" th:if="${entry.details != null}"
                                         class="btn btn-link p-0 ms-1 align-baseline"
                                         data-bs-toggle="popover" data-bs-trigger="hover focus" data-bs-placement="right"
-                                        data-bs-title="Details" th:attr="data-bs-content=${entry.details}"
-                                        aria-label="Show details">
+                                        th:data-bs-title="#{details.title}" th:attr="data-bs-content=${entry.details}"
+                                        th:aria-label="#{details.show}">
                                     <i class="bi bi-sticky-fill text-warning"></i>
                                 </button>
                             </td>
-                            <td><span th:text="${#temporals.format(entry.date, 'MMMM d, yyyy')}"></span></td>
-                            <td><span th:text="${#temporals.format(entry.expiry, 'MMMM d, yyyy')}"></span></td>
+                            <td><span th:text="${#temporals.format(entry.date, #messages.msg('format.dateLong'))}"></span></td>
+                            <td><span th:text="${#temporals.format(entry.expiry, #messages.msg('format.dateLong'))}"></span></td>
                             <td th:text="${entry.creator}"></td>
-                            <td>
-                                <span th:if="${entry.reminded}" class="badge bg-success">Yes</span>
-                                <span th:unless="${entry.reminded}" class="badge bg-danger">No</span>
-                            </td>
-                            <td>
-                                <span th:if="${entry.expired}" class="badge bg-danger">Expired</span>
-                                <span th:if="${entry.soon}" class="badge bg-warning">Expiring</span>
-                                <span th:if="${!entry.expired && !entry.soon}" class="badge bg-success">Valid</span>
-                            </td>
+                            <td><th:block th:replace="~{fragments :: reminded-badge(${entry})}"></th:block></td>
+                            <td><th:block th:replace="~{fragments :: status-badge(${entry})}"></th:block></td>
                             <td>
                                 <a th:href="@{'/entries/edit/' + ${entry.id}}" class="btn btn-sm btn-warning me-2">
-                                    <i class="bi bi-pencil-square"></i> Edit
+                                    <i class="bi bi-pencil-square"></i> <span th:text="#{action.edit}">Edit</span>
                                 </a>
-                                <form th:action="@{'/entries/delete/' + ${entry.id}}" method="post"
-                                    style="display:inline;">
-                                    <button type="submit" class="btn btn-sm btn-danger"
-                                        onclick="return confirm('Are you sure you want to delete this entry?');">
-                                        <i class="bi bi-trash"></i> Delete
-                                    </button>
-                                </form>
+                                <button type="submit" class="btn btn-sm btn-danger"
+                                        th:attr="form='delete-entry-' + ${entry.id}">
+                                    <i class="bi bi-trash"></i> <span th:text="#{action.delete}">Delete</span>
+                                </button>
                             </td>
                         </tr>
                     </tbody>
                 </table>
+                </div>
 
-                <!-- Pagination -->
-                <nav th:if="${page != null}" aria-label="Page navigation">
-                    <ul class="pagination pagination-lg justify-content-center flex-wrap gap-2">
-
-                        <!-- Previous button -->
-                        <li class="page-item" th:classappend="${page.first} ? 'disabled'">
-                            <a class="page-link" th:href="@{/entries/search(
-                    page=${page.number},
-                    size=${search.size},
-                    phone=${search.phone},
-                    tag=${search.tag},
-                    fromDate=${search.fromDate},
-                    toDate=${search.toDate},
-                    reminded=${search.reminded},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                    )}" aria-label="Previous">‹</a>
-                        </li>
-
-                        <!-- Bounding buttons -->
-                        <li class="page-item" th:if="${page.number > 1 + 1}">
-                            <a class="page-link" th:href="@{/entries/search(
-                    page=${1},
-                    size=${search.size},
-                    phone=${search.phone},
-                    tag=${search.tag},
-                    fromDate=${search.fromDate},
-                    toDate=${search.toDate},
-                    reminded=${search.reminded},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                    )}" aria-label="First">1</a>
-                        </li>
-
-                        <!-- Page numbers (show max 5 pages around current) -->
-                        <li th:each="i : ${#numbers.sequence(
-                page.number + 1 - 2 > 1 ? page.number + 1 - 2 : 1,
-                page.number + 1 + 2 < page.totalPages ? page.number + 1 + 2 : page.totalPages)}" class="page-item"
-                            th:classappend="${i == page.number + 1} ? 'active'">
-                            <a class="page-link" th:href="@{/entries/search(
-                    page=${i},
-                    size=${search.size},
-                    phone=${search.phone},
-                    tag=${search.tag},
-                    fromDate=${search.fromDate},
-                    toDate=${search.toDate},
-                    reminded=${search.reminded},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                )}" th:text="${i}">1</a>
-                        </li>
-
-                        <li class="page-item" th:if="${page.number < page.totalPages - 1 - 2}">
-                            <a class="page-link" th:href="@{/entries/search(
-                    page=${page.totalPages},
-                    size=${search.size},
-                    phone=${search.phone},
-                    tag=${search.tag},
-                    fromDate=${search.fromDate},
-                    toDate=${search.toDate},
-                    reminded=${search.reminded},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                    )}" aria-label="Last"><span th:text="${page.totalPages}"></span></a>
-                        </li>
-
-                        <!-- Next button -->
-                        <li class="page-item" th:classappend="${page.last} ? 'disabled'">
-                            <a class="page-link" th:href="@{/entries/search(
-                    page=${page.number + 2},
-                    size=${search.size},
-                    phone=${search.phone},
-                    tag=${search.tag},
-                    fromDate=${search.fromDate},
-                    toDate=${search.toDate},
-                    reminded=${search.reminded},
-                    sortBy=${search.sortBy},
-                    direction=${search.direction}
-                )}" aria-label="Next">›</a>
-                        </li>
-
-                    </ul>
-                </nav>
+                <nav th:replace="~{fragments :: classic-pagination(${listLink}, ${page})}"></nav>
 
                 <!-- Page info -->
                 <div th:if="${page != null}" class="text-center mt-3">
-                    <small class="text-muted">
-                        Page <strong th:text="${page.number + 1}">1</strong>
-                        of <strong th:text="${page.totalPages}">1</strong>,
-                        Total entries: <strong th:text="${page.totalElements}">0</strong>
-                    </small>
+                    <small class="text-muted"
+                           th:text="#{pagination.entries(${page.number + 1}, ${page.totalPages}, ${page.totalElements})}">
+                        Page 1 of 1, Total entries: 0</small>
                 </div>
 
             </form>
+            <!--/* The delete forms are outside the search form: a form inside a form is not valid HTML,
+                 and the browser drops the first one. The Delete buttons point here with form="...". */-->
+            <form th:each="entry : ${page?.content}" th:id="'delete-entry-' + ${entry.id}" class="d-none"
+                  th:action="@{'/entries/delete/' + ${entry.id}}" method="post" th:data-confirm="#{entries.confirmDelete}"></form>
         </div>
     </main>
 
-    <div th:replace="~{fragments :: footer}"></div>
-
-</body>
-<script>
-    document.getElementById('searchForm').addEventListener('submit', function(e) {
-        const csrfInput = this.querySelector('input[name="_csrf"]');
-        if(csrfInput) csrfInput.remove();
-    });
-
-    function setSort(column) {
-        const sortByInput = document.getElementById('sortByInput');
-        const directionInput = document.getElementById('directionInput');
-        const pageInput = document.getElementById('pageInput');
-
-        if (sortByInput.value === column) {
-            directionInput.value = directionInput.value === 'asc' ? 'desc' : 'asc';
-        } else {
-            sortByInput.value = column;
-            directionInput.value = 'asc';
-        }
-
-        pageInput.value = 0; // Reset to first page
-        document.getElementById('searchForm').submit();
-    }
-
-    function setPage(pageNumber) {
-        document.getElementById('pageInput').value = pageNumber;
-        document.getElementById('searchForm').submit();
-    }
-</script>
-<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+<th:block th:fragment="page-scripts">
 <script th:src="@{/js/details.js}"></script>
-
+<script th:src="@{/js/lists.js}"></script>
+</th:block>
+</body>
 </html>

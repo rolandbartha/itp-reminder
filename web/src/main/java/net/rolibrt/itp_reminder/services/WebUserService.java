@@ -5,15 +5,22 @@ import net.rolibrt.itp_reminder.models.*;
 import net.rolibrt.itp_reminder.repositories.WebUserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
+import net.rolibrt.itp_reminder.utils.ListPages;
+import net.rolibrt.itp_reminder.utils.ListSort;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
+
+import java.util.Set;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;
 
 @Service
 public class WebUserService {
+
+    /** The columns the user list may be sorted by. */
+    private static final Set<String> SORTABLE = Set.of("id", "username", "email", "locked", "closed");
+
     private final WebUserRepository webUserRepository;
 
     @Autowired
@@ -22,15 +29,17 @@ public class WebUserService {
     }
 
 
+    /** The page of the search; a page after the last one gives the last page (see ListPages). */
     public Page<WebUser> searchDataEntries(WebUserSearchDto search) {
-        int safePage = Math.max(0, search.getPage() - 1);
-        int safeSize = Math.min(Math.max(search.getSize(), 1), 100);
-        Sort sort = search.getDirection() != null
-                && search.getDirection().equalsIgnoreCase("asc")
-                ? Sort.by(search.getSortBy()).ascending()
-                : Sort.by(search.getSortBy()).descending();
-        Pageable pageable = PageRequest.of(safePage, safeSize, sort);
-        return webUserRepository.findAll(WebUserSearchDto.filter(search), pageable);
+        Sort sort = ListSort.of(search.getSortBy(), search.getDirection(), SORTABLE);
+        Specification<WebUser> filter = WebUserSearchDto.filter(search);
+        Page<WebUser> page = ListPages.find(search.getPage(), search.getSize(), sort,
+                pageable -> webUserRepository.findAll(filter, pageable));
+        if (page.getNumber() + 1 < search.getPage()) {
+            // The forms of the list send the page again: the page that is shown
+            search.setPage(page.getNumber() + 1);
+        }
+        return page;
     }
 
     public Optional<WebUser> findById(Long id) {

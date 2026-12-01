@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<!--/* The user form, shared by the add and the edit page. editing=true (edit page) posts to
+     /users/edit/{userId}, keeps the password when the field stays empty, and adds the Closed and
+     Locked switches. The pages pass these fragments to the layout:
+
+       content=~{users/form :: user-form(editing=...)}, scripts=~{users/form :: user-scripts}
+
+     The fragment names must not be element names: "form" would also select the <form>. */-->
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>User form</title>
+</head>
+<body>
+
+<main th:fragment="user-form(editing)">
+    <div class="container" style="max-width: 500px;">
+        <div class="mb-4">
+            <h2 class="h4" th:text="${editing} ? #{users.editTitle} : #{users.addTitle}">Add User</h2>
+            <p class="text-muted" th:text="${editing} ? #{users.editSubtitle} : #{users.addSubtitle}">
+                Fill out the form below to add a user.</p>
+        </div>
+
+        <form th:action="${editing} ? @{'/users/edit/' + ${userId}} : @{/users/add}" th:object="${user}"
+              th:method="post" class="needs-validation form-card" novalidate>
+            <div class="mb-3">
+                <label for="username" class="form-label" th:text="#{common.username}">Username</label>
+                <input type="text" th:field="*{username}" id="username" class="form-control" required
+                       th:classappend="${#fields.hasErrors('username')} ? 'is-invalid'"/>
+                <div class="invalid-feedback" th:errors="*{username}"></div>
+            </div>
+
+            <div class="mb-3">
+                <label for="email" class="form-label" th:text="#{common.email}">Email</label>
+                <input type="email" th:field="*{email}" id="email" class="form-control" required
+                       th:classappend="${#fields.hasErrors('email')} ? 'is-invalid'"/>
+                <div class="invalid-feedback" th:errors="*{email}"></div>
+            </div>
+
+            <div class="mb-3">
+                <!--/* password.js checks the strength; data-optional: on the edit page an empty field keeps the password */-->
+                <label for="password" class="form-label" th:text="#{common.password}">Password</label>
+                <input type="password" autocomplete="new-password" th:field="*{password}" id="password"
+                       class="form-control" th:required="${!editing}" th:data-optional="${editing}"
+                       th:classappend="${#fields.hasErrors('password')} ? 'is-invalid'"/>
+                <div class="invalid-feedback" th:errors="*{password}"></div>
+            </div>
+
+            <div class="mb-3">
+                <div class="progress">
+                    <div id="passwordStrengthBar" class="progress-bar" role="progressbar" style="width: 0%"></div>
+                </div>
+                <small id="passwordStrengthText" class="form-text text-muted" th:data-labels="#{password.strength}"></small>
+            </div>
+
+            <div class="mb-3">
+                <label for="roles" class="form-label" th:text="#{common.roles}">Roles</label>
+                <select multiple th:field="*{roles}" id="roles" class="form-select" size="4">
+                    <option th:each="role : ${T(net.rolibrt.itp_reminder.models.Role).values()}"
+                            th:value="${role}"
+                            th:text="${role}">
+                    </option>
+                </select>
+            </div>
+
+            <th:block th:if="${editing}">
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="closed" th:field="*{closed}">
+                    <label class="form-check-label" for="closed" th:text="#{common.closed}">Closed</label>
+                </div>
+
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" id="locked" th:field="*{locked}">
+                    <label class="form-check-label" for="locked" th:text="#{common.locked}">Locked</label>
+                    <!--/* The switch as it was shown: the lock changes only when the admin moves the switch */-->
+                    <input type="hidden" th:field="*{wasLocked}">
+                </div>
+            </th:block>
+
+            <button type="submit" class="btn btn-primary" id="submitBtn" th:text="#{common.save}">Save</button>
+            <a th:href="@{/users}" class="btn btn-secondary ms-2" th:text="#{common.backToList}">Back to list</a>
+        </form>
+    </div>
+</main>
+
+<th:block th:fragment="user-scripts">
+    <script th:src="@{/js/password.js}"></script>
+</th:block>
+</body>
+</html>

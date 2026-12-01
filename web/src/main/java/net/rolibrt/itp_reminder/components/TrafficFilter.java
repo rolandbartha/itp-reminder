@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.WebUserRepository;
+import net.rolibrt.itp_reminder.services.AccountLocks;
 import net.rolibrt.itp_reminder.services.SettingsService;
 import net.rolibrt.itp_reminder.services.TrustedDeviceService;
 import org.slf4j.Logger;
@@ -17,6 +18,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import java.io.IOException;
 
@@ -29,6 +31,8 @@ public class TrafficFilter extends OncePerRequestFilter {
     @Autowired
     private SettingsService settingsService;
     @Autowired
+    private AccountLocks accountLocks;
+    @Autowired
     private AppVariables appVariables;
     @Autowired
     private TrustedDeviceService trustedDeviceService;
@@ -38,11 +42,13 @@ public class TrafficFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain)
             throws ServletException, IOException {
-        String path = request.getRequestURI();
+        // The path as Spring Security and Spring MVC route it: decoded and without ";..." parts. The raw
+        // URI let "/%61pi/entries" skip the API key check, while the request still reached the API.
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
         String method = request.getMethod();
         if (!appVariables.isProduction()) {
             String queryString = request.getQueryString();
-            logger.info("Incoming Request: {} {}{}", method, path, (queryString != null ? "?" + queryString : ""));
+            logger.info("Incoming Request: {} {}{}", method, request.getRequestURI(), (queryString != null ? "?" + queryString : ""));
         }
         if (path.startsWith("/api/")) {
             String apiKey = request.getHeader(settingsService.getString("api-header-name", "X-API-KEY"));
@@ -73,18 +79,15 @@ public class TrafficFilter extends OncePerRequestFilter {
                     response.sendRedirect("/error/account-closed");
                     return;
                 }
-                if (user.isLocked()) {
-                    if (user.isAccountLocked()) {
-                        request.getSession().invalidate();
-                        SecurityContextHolder.clearContext();
-                        response.sendRedirect("/error/account-locked");
-                        return;
-                    } else {
-                        userRepository.save(user);
-                    }
-                } else if (user.getFailedLoginAttempts() > 0) {
-                    user.setFailedLoginAttempts(0);
-                    userRepository.save(user);
+                // The change (an expired lock opens) goes through AccountLocks: a filter runs outside
+                // open-in-view, so a save of this detached user would write all its columns, also a lock or a
+                // count that is newer. A page view does not clear the wrong passwords: only the right password
+                // does (LimitedTriesAuthenticationProvider), or tries against an active user would never lock.
+                if (user.isLocked() && accountLocks.isLocked(user.getId())) {
+                    request.getSession().invalidate();
+                    SecurityContextHolder.clearContext();
+                    response.sendRedirect("/error/account-locked");
+                    return;
                 }
                 if (user.isTwoFactorEnabled()) {
                     Boolean verified2FA = (Boolean) request.getSession().getAttribute("TWO_FACTOR_AUTHENTICATED");
@@ -108,6 +111,8 @@ public class TrafficFilter extends OncePerRequestFilter {
                 path.startsWith("/css") ||
                 path.startsWith("/js") ||
                 path.startsWith("/images") ||
+                path.startsWith("/webjars/") ||
+                path.equals("/preferences") ||
                 ("/error".equals(path) && "POST".equalsIgnoreCase(method));
     }
 }
