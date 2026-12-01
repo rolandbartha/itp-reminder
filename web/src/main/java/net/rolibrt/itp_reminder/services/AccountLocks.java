@@ -119,4 +119,24 @@ public class AccountLocks {
             return true;
         }).orElse(false);
     }
+
+    /**
+     * An admin locks or unlocks the account. The change starts from the row as it is under the row lock, not
+     * from the copy that the admin's request read before: a password try or a 2FA code that changed the lock
+     * or a count since then comes before this change, and the admin's change wins. An admin lock has no
+     * lockTime, so it does not run out, and the right password does not open it ({@link #loginSucceeded}).
+     * Both changes set the counts of wrong passwords and wrong codes back to 0.
+     * <p>
+     * The user that the request read (open-in-view) is read again here, and changes to it that are not saved
+     * get lost: save the other columns first.
+     */
+    @Transactional
+    public void setLockedByAdmin(long userId, boolean locked) {
+        lockRow(userId).ifPresent(user -> {
+            user.setLocked(locked);
+            user.setLockTime(null); // an admin lock does not run out, and an open account has no lock time
+            user.setFailedLoginAttempts(0);
+            user.setFailed2FAAttempts(0);
+        });
+    }
 }

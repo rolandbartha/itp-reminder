@@ -5,6 +5,7 @@ import net.rolibrt.itp_reminder.dtos.WebUserDto;
 import net.rolibrt.itp_reminder.dtos.WebUserListDto;
 import net.rolibrt.itp_reminder.dtos.WebUserSearchDto;
 import net.rolibrt.itp_reminder.models.*;
+import net.rolibrt.itp_reminder.services.AccountLocks;
 import net.rolibrt.itp_reminder.services.WebUserService;
 import net.rolibrt.itp_reminder.utils.PasswordValidator;
 import org.slf4j.Logger;
@@ -28,11 +29,14 @@ public class WebUserController {
     private static final Logger logger = LoggerFactory.getLogger(WebUserController.class);
     private final WebUserService webUserService;
     private final BCryptPasswordEncoder passwordEncoder;
+    private final AccountLocks accountLocks;
 
     @Autowired
-    public WebUserController(WebUserService webUserService, BCryptPasswordEncoder passwordEncoder) {
+    public WebUserController(WebUserService webUserService, BCryptPasswordEncoder passwordEncoder,
+                             AccountLocks accountLocks) {
         this.webUserService = webUserService;
         this.passwordEncoder = passwordEncoder;
+        this.accountLocks = accountLocks;
     }
 
     @GetMapping("/search")
@@ -184,23 +188,22 @@ public class WebUserController {
         if (user.getPassword() != null && !user.getPassword().isBlank())
             webUser.setPassword(passwordEncoder.encode(user.getPassword()));
         webUser.setRoles(user.getRoles());
+        webUser.setClosed(user.isClosed());
+        // The save does not touch the lock and the counts: with @DynamicUpdate it writes only the columns
+        // that changed here, so it does not write back the old lock that this request read.
+        logger.info("{} updated user {} with roles {}", admin.getUsername(), webUser.getUsername(), webUser.getRoleList());
+        webUserService.saveUser(webUser);
         // Only a switch that the admin moved changes the lock. The form can be older than the lock: the
         // account can lock (wrong passwords or codes) while the admin edits, for example, the email.
         // A form without wasLocked (loaded before that field) fails closed: it can lock, but not unlock.
         boolean lock = user.isLocked() && !Boolean.TRUE.equals(user.getWasLocked());
         boolean unlock = !user.isLocked() && Boolean.TRUE.equals(user.getWasLocked());
-        if (lock) {
-            webUser.setLocked(true);
-            webUser.setLockTime(null); // an admin lock does not run out
-        } else if (unlock) {
-            webUser.setLocked(false);
-            webUser.setFailedLoginAttempts(0);
-            webUser.setFailed2FAAttempts(0);
-            webUser.setLockTime(null);
+        if (lock || unlock) {
+            // Under the row lock, after the save (it reads the user again): a login try that changed the lock
+            // since this request read the user comes first, and the admin's change wins
+            accountLocks.setLockedByAdmin(id, lock);
+            logger.info("{} {} user {}", admin.getUsername(), lock ? "locked" : "unlocked", webUser.getUsername());
         }
-        webUser.setClosed(user.isClosed());
-        logger.info("{} updated user {} with roles {}", admin.getUsername(), webUser.getUsername(), webUser.getRoleList());
-        webUserService.saveUser(webUser);
         return "redirect:/users";
     }
 

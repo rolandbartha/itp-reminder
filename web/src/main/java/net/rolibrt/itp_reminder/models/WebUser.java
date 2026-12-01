@@ -19,7 +19,8 @@ import java.util.stream.Collectors;
 @Entity
 // An UPDATE writes only the columns that changed since the user was read. A controller (open-in-view keeps the
 // user it read) that changes, for example, the email thus does not write an old lock or failed-try count back
-// over a newer one. Outside a controller, the lock and the counts change only through AccountLocks.
+// over a newer one. The lock and the counts change only under the row lock (AccountLocks.lockRow), also an
+// admin's lock or unlock (AccountLocks.setLockedByAdmin).
 @DynamicUpdate
 @Getter
 @Setter
