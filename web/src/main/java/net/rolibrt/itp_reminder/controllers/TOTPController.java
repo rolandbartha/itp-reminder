@@ -4,12 +4,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import net.rolibrt.itp_reminder.components.AppVariables;
-import net.rolibrt.itp_reminder.components.TwoFactorCache;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.WebUserRepository;
 import net.rolibrt.itp_reminder.services.SettingsService;
 import net.rolibrt.itp_reminder.services.TrustedDeviceService;
-import net.rolibrt.itp_reminder.utils.TOTPUtil;
+import net.rolibrt.itp_reminder.services.TwoFactorAttempts;
+import net.rolibrt.itp_reminder.services.TwoFactorAttempts.Outcome;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,7 +26,6 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.security.Principal;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.Optional;
 
 @Controller
@@ -36,7 +35,7 @@ public class TOTPController {
     @Autowired
     private WebUserRepository userRepository;
     @Autowired
-    private TwoFactorCache twoFactorCache;
+    private TwoFactorAttempts twoFactorAttempts;
     @Autowired
     private TrustedDeviceService trustedDeviceService;
     @Autowired
@@ -74,73 +73,56 @@ public class TOTPController {
             return "redirect:/2fa/enter-code";
         }
         WebUser user = optionalUser.get();
-        if (isLockedNow(user)) {
-            // Locked by wrong codes or passwords: no code is checked, or the lock would not stop guessing
-            return endLockedSession(request);
+        Outcome outcome = twoFactorAttempts.checkLoginCode(user.getId(), verificationCode);
+        if (outcome != Outcome.VALID) {
+            return refused(outcome, "redirect:/2fa/enter-code", request, redirectAttributes);
         }
-        if (twoFactorCache.isCodeUsed(user.getUsername(), verificationCode)) {
-            redirectAttributes.addFlashAttribute("error", "twofa.error.codeUsed");
-            return "redirect:/2fa/enter-code";
+        // The valid result is committed: only now the session passes 2FA and the device becomes trusted
+        request.getSession().setAttribute("TWO_FACTOR_AUTHENTICATED", true);
+        if (trustDevice) {
+            Duration duration = Duration.ofDays(settingsService.getInt("trusted_device_time", 7));
+            String token = trustedDeviceService.createToken(request, user.getId(), duration);
+            ResponseCookie cookie = ResponseCookie.from("trusted_device", token)
+                    .httpOnly(true)
+                    .secure(appVariables.isProduction())
+                    .path("/")
+                    .maxAge(duration)
+                    .sameSite("Strict")
+                    .build();
+            response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
         }
-        boolean valid = TOTPUtil.isCodeValid(user.getSecret(), verificationCode);
-        if (valid) {
-            if (user.getFailed2FAAttempts() > 0) {
-                user.setFailed2FAAttempts(0);
-                userRepository.save(user);
-            }
-            twoFactorCache.markCodeUsed(user.getUsername(), verificationCode);
-            request.getSession().setAttribute("TWO_FACTOR_AUTHENTICATED", true);
-            if (trustDevice) {
-                Duration duration = Duration.ofDays(settingsService.getInt("trusted_device_time", 7));
-                String token = trustedDeviceService.createToken(request, user.getId(), duration);
-                ResponseCookie cookie = ResponseCookie.from("trusted_device", token)
-                        .httpOnly(true)
-                        .secure(appVariables.isProduction())
-                        .path("/")
-                        .maxAge(duration)
-                        .sameSite("Strict")
-                        .build();
-                response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
-            }
-            return "redirect:/home";
-        } else {
-            int fails = user.getFailed2FAAttempts() + 1;
-            user.setFailed2FAAttempts(fails);
-            if (fails >= 5) {
-                user.setLocked(true);
-                user.setLockTime(Instant.now());
-                userRepository.save(user);
-                return endLockedSession(request); // no more tries in this session
-            }
-            redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
-            userRepository.save(user);
-            return "redirect:/2fa/enter-code";
-        }
-    }
-
-    /** Whether the account is locked now. A lock whose time is over is opened here and saved. */
-    private boolean isLockedNow(WebUser user) {
-        if (!user.isLocked()) {
-            return false;
-        }
-        if (user.isAccountLocked(settingsService.getAccountLockDuration())) {
-            return true;
-        }
-        userRepository.save(user);
-        return false;
+        return "redirect:/home";
     }
 
     /**
-     * A locked account gets no more tries: the session ends and the user sees the locked page, as
-     * TrafficFilter does for the other pages. TrafficFilter lets /2fa through, so this controller checks it.
+     * The answer to a code that was not accepted. A locked or closed account gets no more tries: its session
+     * ends and the user sees the locked or closed page, as TrafficFilter does for the other pages.
+     * TrafficFilter lets /2fa through, so this controller does it.
      */
-    private static String endLockedSession(HttpServletRequest request) {
+    private static String refused(Outcome outcome, String page, HttpServletRequest request,
+                                  RedirectAttributes redirectAttributes) {
+        return switch (outcome) {
+            case LOCKED, NOW_LOCKED -> endSession(request, "redirect:/error/account-locked");
+            case CLOSED -> endSession(request, "redirect:/error/account-closed");
+            case CODE_USED -> {
+                redirectAttributes.addFlashAttribute("error", "twofa.error.codeUsed");
+                yield page;
+            }
+            case INVALID -> {
+                redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
+                yield page;
+            }
+            case VALID -> throw new IllegalArgumentException("A valid code is not refused");
+        };
+    }
+
+    private static String endSession(HttpServletRequest request, String page) {
         HttpSession session = request.getSession(false);
         if (session != null) {
             session.invalidate();
         }
         SecurityContextHolder.clearContext();
-        return "redirect:/error/account-locked";
+        return page;
     }
 
     @PostMapping("/enable")
@@ -165,36 +147,13 @@ public class TOTPController {
             return "redirect:/profile";
         }
         WebUser user = optionalUser.get();
-        if (isLockedNow(user)) {
-            // Locked by wrong codes or passwords: no code is checked, or the lock would not stop guessing
-            return endLockedSession(request);
+        Outcome outcome = twoFactorAttempts.enable(user.getId(), verificationCode);
+        logger.info("Enabling 2FA for user {}: {}", user.getUsername(), outcome);
+        if (outcome != Outcome.VALID) {
+            return refused(outcome, "redirect:/profile", request, redirectAttributes);
         }
-        if (twoFactorCache.isCodeUsed(user.getUsername(), verificationCode)) {
-            redirectAttributes.addFlashAttribute("error", "twofa.error.codeUsed");
-            return "redirect:/profile";
-        }
-        logger.info("Enabling 2FA for user: {} with code: {}", user.getUsername(), verificationCode);
-
-        boolean valid = TOTPUtil.isCodeValid(user.getSecret(), verificationCode);
-        logger.info("Is code valid? {}", valid);
-        if (valid) {
-            user.setTwoFactorEnabled(true);
-            user.setFailed2FAAttempts(0);
-            twoFactorCache.markCodeUsed(user.getUsername(), verificationCode);
-            request.getSession().setAttribute("TWO_FACTOR_AUTHENTICATED", true);
-            redirectAttributes.addFlashAttribute("success", "twofa.enabled");
-        } else {
-            int fails = user.getFailed2FAAttempts() + 1;
-            user.setFailed2FAAttempts(fails);
-            if (fails >= 5) {
-                user.setLocked(true);
-                user.setLockTime(Instant.now());
-                userRepository.save(user);
-                return endLockedSession(request); // no more tries in this session
-            }
-            redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
-        }
-        userRepository.save(user);
+        request.getSession().setAttribute("TWO_FACTOR_AUTHENTICATED", true);
+        redirectAttributes.addFlashAttribute("success", "twofa.enabled");
         return "redirect:/profile";
     }
 
@@ -223,40 +182,13 @@ public class TOTPController {
         }
 
         WebUser user = optionalUser.get();
-        if (isLockedNow(user)) {
-            // Locked by wrong codes or passwords: no code is checked, or the lock would not stop guessing
-            return endLockedSession(request);
+        Outcome outcome = twoFactorAttempts.disable(user.getId(), verificationCode);
+        logger.info("Disabling 2FA for user {}: {}", user.getUsername(), outcome);
+        if (outcome != Outcome.VALID) {
+            return refused(outcome, "redirect:/profile", request, redirectAttributes);
         }
-        if (twoFactorCache.isCodeUsed(user.getUsername(), verificationCode)) {
-            redirectAttributes.addFlashAttribute("error", "twofa.error.codeUsed");
-            return "redirect:/profile";
-        }
-        logger.info("Disabling 2FA for user: {} with code: {}", user.getUsername(), verificationCode);
-
-        boolean valid = TOTPUtil.isCodeValid(user.getSecret(), verificationCode);
-        logger.info("Is code valid? {}", valid);
-        if (valid) {
-            twoFactorCache.markCodeUsed(user.getUsername(), verificationCode);
-            trustedDeviceService.clearDevicesForUser(user.getId());
-            request.getSession().removeAttribute("TWO_FACTOR_AUTHENTICATED");
-            user.setFailed2FAAttempts(0);
-            user.setTwoFactorEnabled(false);
-            user.setSecret(null);
-            redirectAttributes.addFlashAttribute("success", "twofa.disabled");
-        } else {
-            int fails = user.getFailed2FAAttempts() + 1;
-            user.setFailed2FAAttempts(fails);
-            if (fails >= 5) {
-                user.setLocked(true);
-                user.setLockTime(Instant.now());
-                userRepository.save(user);
-                return endLockedSession(request); // no more tries in this session
-            }
-            redirectAttributes.addFlashAttribute("error", "twofa.error.invalidCode");
-        }
-        userRepository.save(user);
+        request.getSession().removeAttribute("TWO_FACTOR_AUTHENTICATED");
+        redirectAttributes.addFlashAttribute("success", "twofa.disabled");
         return "redirect:/profile";
     }
-
-
 }

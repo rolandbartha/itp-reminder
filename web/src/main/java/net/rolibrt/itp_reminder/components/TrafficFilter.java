@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.WebUserRepository;
+import net.rolibrt.itp_reminder.services.AccountLocks;
 import net.rolibrt.itp_reminder.services.SettingsService;
 import net.rolibrt.itp_reminder.services.TrustedDeviceService;
 import org.slf4j.Logger;
@@ -29,6 +30,8 @@ public class TrafficFilter extends OncePerRequestFilter {
     private WebUserRepository userRepository;
     @Autowired
     private SettingsService settingsService;
+    @Autowired
+    private AccountLocks accountLocks;
     @Autowired
     private AppVariables appVariables;
     @Autowired
@@ -76,18 +79,17 @@ public class TrafficFilter extends OncePerRequestFilter {
                     response.sendRedirect("/error/account-closed");
                     return;
                 }
+                // The changes go through AccountLocks: a filter runs outside open-in-view, so a save of this
+                // detached user would write all its columns, also a lock or a 2FA count that is newer
                 if (user.isLocked()) {
-                    if (user.isAccountLocked(settingsService.getAccountLockDuration())) {
+                    if (accountLocks.isLocked(user.getId())) {
                         request.getSession().invalidate();
                         SecurityContextHolder.clearContext();
                         response.sendRedirect("/error/account-locked");
                         return;
-                    } else {
-                        userRepository.save(user);
                     }
                 } else if (user.getFailedLoginAttempts() > 0) {
-                    user.setFailedLoginAttempts(0);
-                    userRepository.save(user);
+                    accountLocks.clearFailedLogins(user.getId());
                 }
                 if (user.isTwoFactorEnabled()) {
                     Boolean verified2FA = (Boolean) request.getSession().getAttribute("TWO_FACTOR_AUTHENTICATED");

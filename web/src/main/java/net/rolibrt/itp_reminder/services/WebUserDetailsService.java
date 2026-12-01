@@ -15,7 +15,7 @@ public class WebUserDetailsService implements UserDetailsService {
     @Autowired
     private WebUserRepository repository;
     @Autowired
-    private SettingsService settingsService;
+    private AccountLocks accountLocks;
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
@@ -28,15 +28,13 @@ public class WebUserDetailsService implements UserDetailsService {
         }
 
         WebUser user = optionalUser.get();
-        if (user.isLocked() && !user.isAccountLocked(settingsService.getAccountLockDuration())) {
-            // The lock time (setting account_lock_minutes) has run out: isAccountLocked() cleared it, so store that
-            repository.save(user);
-        }
+        // A lock whose time (setting account_lock_minutes) has run out is opened and saved there
+        boolean locked = user.isLocked() && accountLocks.isLocked(user.getId());
         return User.builder()
                 .username(user.getUsername())
                 .password(user.getPassword())
                 .roles(user.getRoles().stream().map(Role::toString).toArray(String[]::new))
-                .accountLocked(user.isLocked())
+                .accountLocked(locked)
                 .disabled(user.isClosed())
                 .build();
     }

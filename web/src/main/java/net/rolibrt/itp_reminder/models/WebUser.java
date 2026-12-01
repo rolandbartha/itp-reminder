@@ -6,6 +6,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import net.rolibrt.itp_reminder.utils.RoleSetConverter;
+import org.hibernate.annotations.DynamicUpdate;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
@@ -16,6 +17,10 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 @Entity
+// An UPDATE writes only the columns that changed since the user was read. A controller (open-in-view keeps the
+// user it read) that changes, for example, the email thus does not write an old lock or failed-try count back
+// over a newer one. Outside a controller, the lock and the counts change only through AccountLocks.
+@DynamicUpdate
 @Getter
 @Setter
 @AllArgsConstructor
