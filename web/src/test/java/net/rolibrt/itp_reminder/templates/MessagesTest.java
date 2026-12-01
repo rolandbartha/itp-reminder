@@ -74,22 +74,106 @@ class MessagesTest {
     }
 
     /**
-     * The formal "you" of Romanian: verbs such as Alegeți, Introduceți, importați-l, the auxiliary
-     * "Ați" ("Ați introdus"), and dumneavoastră, dvs., vă. A plural noun with the same ending (băieți,
-     * frați) is not a verb; a plural participle ("utilizatori blocați") must be reworded. (?U): \b and
-     * case folding for ă, ț, ș.
+     * Formal verb forms (imperative or second person plural) that a text of the site could use. Only these
+     * verbs are found: a general ending such as "-ați" or "-iți" also finds the informal "you" of verbs with a
+     * stem in -t ("să trimiți", "repeți") and plural nouns and participles (soldați, "utilizatori blocați").
+     * The verbs that are also a usual plural participle on this site (conectați, înregistrați, blocați) are
+     * not in the list. A listed verb that is used as a participle ("utilizatori selectați") must be reworded.
      */
-    private static final Pattern FORMAL_ROMANIAN = Pattern.compile(
-            "(?iU)\\b(?!(?:băieți|bărbați|frați|pereți)\\b)(?:\\p{L}*(?:eți|ați|iți)|dumneavoastră|dvs|vă)\\b|\\bv-");
+    private static final List<String> FORMAL_ROMANIAN_VERBS = List.of("alegeți", "introduceți", "folosiți",
+            "corectați", "salvați", "încercați", "reîncercați", "verificați", "selectați", "apăsați", "contactați",
+            "completați", "confirmați", "reveniți", "trimiteți", "accesați", "adăugați", "ștergeți", "modificați",
+            "importați", "exportați", "așteptați", "scanați", "activați", "dezactivați", "coborâți", "hotărâți",
+            "editați", "căutați", "schimbați", "descărcați", "deschideți", "închideți", "rețineți",
+            "aveți", "sunteți", "puteți", "doriți", "vreți", "faceți", "dați");
+
+    /**
+     * The formal "you" of Romanian, found in a text after {@link #withCommaBelow}. The pattern finds:
+     * <ul>
+     *     <li>the pronouns dumneavoastră, d-voastră, dvs. (with or without the period) and dv. (with the
+     *     period), also without diacritics (dumneavoastra);</li>
+     *     <li>the clitic "vă" ("Vă rugăm", "Conectați-vă"); without the diacritic, "va" only before a verb
+     *     in the first person ("va rugam", "va multumim", "va rog") or after a hyphen ("conectati-va"), as
+     *     "va" is also the auxiliary of the future tense ("va fi", "va trebui"), which is not formal;</li>
+     *     <li>the clitic "vi" before "se" or "s-" or with a hyphen ("Vi se va trimite", "Vi s-a trimis",
+     *     "vi-l"), and "v-" before a letter ("V-am trimis", "v-ați"); "VI" in capitals is a Roman number;</li>
+     *     <li>the auxiliary "ați" as a word ("Ați introdus"); without the diacritic, "ati" or "Ati" before a
+     *     word ("Ati introdus"), as "ATI" is also an abbreviation;</li>
+     *     <li>the verbs of {@link #FORMAL_ROMANIAN_VERBS}, with or without each diacritic (Ștergeți, Stergeti),
+     *     also with a clitic after a hyphen (importați-l, Salvați-le, Trimiteți-o, Adăugați-i), because \b
+     *     ends the word at the hyphen.</li>
+     * </ul>
+     * Not found: the informal "you" (să trimiți, Dacă repeți, Alege, importă-l), plural nouns and
+     * participles (soldați, invitați, poeți, "utilizatori conectați"), and a formal verb that is not in the
+     * list. (?U): \b and case folding for ă, â, î, ș, ț.
+     */
+    private static final Pattern FORMAL_ROMANIAN = Pattern.compile("(?iU)"
+            + "\\b(?:" + withOrWithoutDiacritics("dumneavoastră") + "|" + withOrWithoutDiacritics("d-voastră")
+            + "|dvs|vă|ați)\\b|\\bdvs?\\."
+            + "|\\bva\\s+(?:rog|voi|\\p{L}+m)\\b|-va\\b"
+            + "|\\b(?-i:[Vv]i)(?:\\s+se\\b|\\s+s-|-)|\\bv-\\p{L}"
+            + "|\\b(?-i:[Aa]ti)\\s+\\p{L}"
+            + "|\\b(?:" + String.join("|", FORMAL_ROMANIAN_VERBS.stream().map(MessagesTest::withOrWithoutDiacritics).toList())
+            + ")\\b");
+
+    /** The word as a regular expression in which each letter with a diacritic can also be the letter without it. */
+    private static String withOrWithoutDiacritics(String word) {
+        StringBuilder regex = new StringBuilder();
+        for (char letter : word.toCharArray()) {
+            regex.append(switch (letter) {
+                case 'ă', 'â' -> "[" + letter + "a]";
+                case 'î' -> "[îi]";
+                case 'ș' -> "[șs]";
+                case 'ț' -> "[țt]";
+                default -> String.valueOf(letter);
+            });
+        }
+        return regex.toString();
+    }
+
+    /** ş and ţ with a cedilla (U+015F, U+0163: older keyboards and fonts) as ș and ț with a comma below. */
+    private static String withCommaBelow(String text) {
+        return text.replace('ş', 'ș').replace('Ş', 'Ș').replace('ţ', 'ț').replace('Ţ', 'Ț');
+    }
+
+    private static boolean formalRomanian(String text) {
+        return FORMAL_ROMANIAN.matcher(withCommaBelow(text)).find();
+    }
 
     @Test
-    void theFormalRomanianPatternFindsTheFormalYouButNotPluralNouns() {
-        assertThat(List.of("Alegeți o dată", "Ați introdus un cod greșit", "Salvați, apoi importați-l",
-                "contul dvs.", "Vă rugăm", "dumneavoastră", "V-am trimis"))
-                .allSatisfy(text -> assertThat(text).containsPattern(FORMAL_ROMANIAN));
+    void theFormalRomanianCheckFindsTheFormalYou() {
+        assertThat(List.of("Alegeți o dată", "Ați introdus un cod greșit", "Salvați, apoi importați-l", "contul dvs.",
+                "Vă rugăm", "dumneavoastră", "V-am trimis", "v-ați conectat", "Conectați-vă din nou",
+                // ş and ţ with a cedilla
+                "Alegeţi o dată", "Aţi introdus", "Ştergeţi vehiculul",
+                // verbs in -âți
+                "Coborâți", "Hotărâți",
+                // the clitic "vi"
+                "Vi se va trimite un cod", "Vi s-a trimis un cod", "Vi-l trimitem",
+                // without diacritics, and the short forms
+                "dumneavoastra", "Va rugam", "va multumim", "Va rog", "Conectati-va", "D-voastră", "contul d-voastra",
+                "contul Dv.", "contul dvs", "Ati introdus un cod gresit", "Alegeti o data", "Stergeti vehiculul",
+                "Incercati din nou", "Introduceți codul",
+                // the listed verbs with a clitic
+                "Salvați-le", "Trimiteți-o", "Adăugați-i", "importati-l",
+                "Nu aveți permisiunea", "Sunteți sigur?", "Puteți alege"))
+                .allSatisfy(text -> assertThat(formalRomanian(text)).as(text).isTrue());
+    }
+
+    @Test
+    void theFormalRomanianCheckDoesNotFindTheInformalYouOrPluralNouns() {
         assertThat(List.of("Alege o dată", "Introdu codul", "importă-l", "Contul tău", "câți", "clienți",
-                "băieți", "frați", "Ai introdus"))
-                .allSatisfy(text -> assertThat(text).doesNotContainPattern(FORMAL_ROMANIAN));
+                "băieți", "frați", "Ai introdus",
+                // the informal "you" of verbs with a stem in -t, also with a cedilla
+                "Trebuie să trimiți mesajul", "Dacă repeți parola", "Ce permiți", "îl transmiți", "Dacă omiți un câmp",
+                "Când bați", "să trimiţi",
+                // plural nouns and participles
+                "soldați", "avocați", "candidați", "invitați", "angajați", "poeți", "utilizatori conectați",
+                "utilizatori înregistrați", "utilizatori blocați",
+                // the future tense, a Roman number, an abbreviation, a word with "v-" inside
+                "Codul va fi trimis", "la reactivare va trebui să scanezi", "Codul va expira", "Capitolul VI se termină",
+                "secția ATI a spitalului", "TV-ul"))
+                .allSatisfy(text -> assertThat(formalRomanian(text)).as(text).isFalse());
     }
 
     @Test
@@ -98,7 +182,7 @@ class MessagesTest {
 
         // "Contul tău", "Alege", "Introdu codul": a formal text in between reads as another author
         assertThat(romanian.stringPropertyNames()).allSatisfy(key ->
-                assertThat(romanian.getProperty(key)).as(key).doesNotContainPattern(FORMAL_ROMANIAN));
+                assertThat(formalRomanian(romanian.getProperty(key))).as(key + ": " + romanian.getProperty(key)).isFalse());
     }
 
     /** Polite imperatives without an object (Jelentkezzen be, Válasszon, Lépjen be): formal wherever they are. */

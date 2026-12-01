@@ -92,7 +92,8 @@ public class EntriesController {
         if (entry.getTag() == null || entry.getTag().isBlank()) {
             result.rejectValue("tag", "entry.tag.required", "A tag is required!");
         }
-        if (entry.getDate() == null) {
+        // A date that Spring cannot read (2026-02-30) is null too, but has its own message: typeMismatch.entry.date
+        if (entry.getDate() == null && !result.hasFieldErrors("date")) {
             result.rejectValue("date", "entry.date.required", "A date is required!");
         }
         if (result.hasErrors()) {
