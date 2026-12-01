@@ -23,14 +23,15 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 
 /**
  * Base class for integration tests: the whole application with security, a real MariaDB, the
- * embedded server on a random port, {@link MockMvc} and a plain HTTP client. Keep the annotations
+ * embedded server on a random port, {@link MockMvc}, a plain HTTP client and a password encoder that a test
+ * can stop ({@link HoldablePasswordEncoder}). Keep the annotations
  * identical in every subclass, so Spring can reuse one application context (and one database
  * container) for all of them.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@Import({TestcontainersConfiguration.class, TestData.class})
+@Import({TestcontainersConfiguration.class, TestData.class, HoldablePasswordEncoder.Config.class})
 @Tag("integration")
 public abstract class IntegrationTest {
 

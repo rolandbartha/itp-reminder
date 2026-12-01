@@ -4,13 +4,20 @@ import jakarta.servlet.http.Cookie;
 import net.rolibrt.itp_reminder.models.Role;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.WebUserRepository;
+import net.rolibrt.itp_reminder.services.AccountLocks;
+import net.rolibrt.itp_reminder.support.HoldablePasswordEncoder;
 import net.rolibrt.itp_reminder.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.time.Instant;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static net.rolibrt.itp_reminder.services.AccountLocks.MAX_FAILED_TRIES;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -31,6 +38,9 @@ class UsersIT extends IntegrationTest {
 
     @Autowired
     private BCryptPasswordEncoder passwordEncoder;
+
+    @Autowired
+    private AccountLocks accountLocks;
 
     private ResultActions addUser(String username, String email, String password) throws Exception {
         return mvc.perform(post("/users/add").with(loggedInAs(data.admin())).with(csrf())
@@ -188,6 +198,113 @@ class UsersIT extends IntegrationTest {
 
         WebUser after = users.findById(ion.getId()).orElseThrow();
         assertThat(after.isLocked()).isTrue();
+        assertThat(after.getLockTime()).isNotNull();
+        assertThat(after.getFailedLoginAttempts()).isEqualTo(MAX_FAILED_TRIES);
+    }
+
+    private static final String NEW_PASSWORD = "N3wPassword";
+
+    /** Password tries (each one counts as wrong until the right password clears it). */
+    private void loginTries(String username, int tries) {
+        for (int attempt = 0; attempt < tries; attempt++) {
+            assertThat(accountLocks.reserveLoginTry(username)).as("a try").isTrue();
+        }
+    }
+
+    /**
+     * The edit form of the user with a new password. {@code wasLocked} is the Locked switch as the form showed
+     * it, {@code locked} the switch as the admin sends it.
+     */
+    private MockHttpServletRequestBuilder editWithNewPassword(WebUser user, boolean wasLocked, boolean locked) {
+        MockHttpServletRequestBuilder form = post("/users/edit/" + user.getId()).with(loggedInAs(data.admin())).with(csrf())
+                .param("username", user.getUsername())
+                .param("email", user.getEmail())
+                .param("password", NEW_PASSWORD)
+                .param("roles", "MODERATOR")
+                .param("wasLocked", String.valueOf(wasLocked));
+        return locked ? form.param("locked", "true") : form; // an unchecked box sends nothing
+    }
+
+    /**
+     * Sends the form in another thread and stops the request while it encodes the new password: the request
+     * read the user, but did not save yet. Then {@code meanwhile} runs (and commits), and the request goes on.
+     */
+    private void saveWhile(MockHttpServletRequestBuilder form, Runnable meanwhile) throws Exception {
+        ExecutorService adminThread = Executors.newSingleThreadExecutor();
+        try (HoldablePasswordEncoder.Hold hold = ((HoldablePasswordEncoder) passwordEncoder).hold(NEW_PASSWORD)) {
+            Future<ResultActions> save = adminThread.submit(() -> mvc.perform(form));
+            hold.awaitReached();
+            meanwhile.run();
+            hold.release();
+            save.get(60, TimeUnit.SECONDS).andExpect(redirectedUrl("/users"));
+        } finally {
+            adminThread.shutdownNow();
+        }
+    }
+
+    /** The account has an admin lock: it has no lockTime, so it does not run out, and the right password does not open it. */
+    private void assertAdminLock(WebUser user) {
+        WebUser after = users.findById(user.getId()).orElseThrow();
+        assertThat(after.isLocked()).as("locked").isTrue();
+        assertThat(after.getLockTime()).as("an admin lock does not run out").isNull();
+        assertThat(passwordEncoder.matches(NEW_PASSWORD, after.getPassword())).as("the new password").isTrue();
+        assertThat(accountLocks.loginSucceeded(user.getUsername())).as("the right password opens the lock").isFalse();
+        assertThat(accountLocks.isLocked(user.getId())).as("locked after the right password").isTrue();
+    }
+
+    @Test
+    void anAdminLockStaysAnAdminLockWhenWrongPasswordsLockDuringTheSave() throws Exception {
+        WebUser ion = data.user("ion", Role.MODERATOR);
+        loginTries("ion", MAX_FAILED_TRIES - 1);
+
+        // The admin locks the account. Meanwhile the last wrong password locks it for a time.
+        saveWhile(editWithNewPassword(ion, false, true), () -> loginTries("ion", 1));
+
+        assertAdminLock(ion);
+    }
+
+    @Test
+    void anAdminLockStaysWhenTheRightPasswordOpensDuringTheSave() throws Exception {
+        WebUser ion = data.user("ion", Role.MODERATOR);
+        loginTries("ion", MAX_FAILED_TRIES); // the last try locks, and its password check is still running
+
+        // The admin's form showed the account open, and the admin locks it. Meanwhile the password of the last
+        // try is right, and it opens the lock that the tries set.
+        saveWhile(editWithNewPassword(ion, false, true),
+                () -> assertThat(accountLocks.loginSucceeded("ion")).as("open").isTrue());
+
+        assertAdminLock(ion);
+    }
+
+    @Test
+    void anAdminUnlockOpensALockThatWrongPasswordsSetDuringTheSave() throws Exception {
+        WebUser ion = data.user("ion", Role.MODERATOR);
+        loginTries("ion", MAX_FAILED_TRIES - 1);
+
+        // The admin's form showed the account locked (the lock opened since), and the admin unlocks it.
+        // Meanwhile the last wrong password locks it again.
+        saveWhile(editWithNewPassword(ion, true, false), () -> loginTries("ion", 1));
+
+        WebUser after = users.findById(ion.getId()).orElseThrow();
+        assertThat(after.isLocked()).as("locked").isFalse();
+        assertThat(after.getLockTime()).isNull();
+        assertThat(after.getFailedLoginAttempts()).isZero();
+        assertThat(after.getFailed2FAAttempts()).isZero();
+        assertThat(passwordEncoder.matches(NEW_PASSWORD, after.getPassword())).as("the new password").isTrue();
+        assertThat(accountLocks.isLocked(ion.getId())).as("locked").isFalse();
+    }
+
+    @Test
+    void aSaveThatKeepsTheSwitchKeepsALockSetDuringTheSave() throws Exception {
+        WebUser ion = data.user("ion", Role.MODERATOR);
+        loginTries("ion", MAX_FAILED_TRIES - 1);
+
+        // The admin changes only the password. Meanwhile the last wrong password locks the account.
+        saveWhile(editWithNewPassword(ion, false, false), () -> loginTries("ion", 1));
+
+        WebUser after = users.findById(ion.getId()).orElseThrow();
+        assertThat(passwordEncoder.matches(NEW_PASSWORD, after.getPassword())).as("the new password").isTrue();
+        assertThat(after.isLocked()).as("the save wrote no lock columns").isTrue();
         assertThat(after.getLockTime()).isNotNull();
         assertThat(after.getFailedLoginAttempts()).isEqualTo(MAX_FAILED_TRIES);
     }

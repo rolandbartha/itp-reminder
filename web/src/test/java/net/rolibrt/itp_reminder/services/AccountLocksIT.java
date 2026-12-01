@@ -106,6 +106,46 @@ class AccountLocksIT extends IntegrationTest {
     }
 
     @Test
+    void anAdminLockReplacesALockFromWrongPasswords() {
+        WebUser maria = lockedBy(MAX_FAILED_TRIES, 0, Instant.now().minus(Duration.ofDays(1)));
+
+        accountLocks.setLockedByAdmin(maria.getId(), true);
+
+        WebUser after = reload(maria);
+        assertThat(after.isLocked()).isTrue();
+        assertThat(after.getLockTime()).as("an admin lock does not run out").isNull();
+        assertThat(after.getFailedLoginAttempts()).isZero();
+        assertThat(after.getFailed2FAAttempts()).isZero();
+        assertThat(accountLocks.isLocked(maria.getId())).as("locked after the time of the old lock").isTrue();
+        assertThat(accountLocks.reserveLoginTry("maria")).as("a try").isFalse();
+        assertThat(accountLocks.loginSucceeded("maria")).as("open").isFalse();
+    }
+
+    @Test
+    void anAdminUnlockOpensALockFromWrongCodes() {
+        WebUser maria = lockedBy(1, MAX_FAILED_TRIES, Instant.now());
+
+        accountLocks.setLockedByAdmin(maria.getId(), false);
+
+        WebUser after = reload(maria);
+        assertThat(after.isLocked()).isFalse();
+        assertThat(after.getLockTime()).isNull();
+        assertThat(after.getFailedLoginAttempts()).isZero();
+        assertThat(after.getFailed2FAAttempts()).isZero();
+        assertThat(accountLocks.reserveLoginTry("maria")).as("a try").isTrue();
+    }
+
+    @Test
+    void anAdminLockOfAUserThatIsGoneChangesNothing() {
+        WebUser maria = data.user("maria", Role.MODERATOR);
+        users.deleteById(maria.getId());
+
+        accountLocks.setLockedByAdmin(maria.getId(), true);
+
+        assertThat(users.findById(maria.getId())).isEmpty();
+    }
+
+    @Test
     void aSaveOfOtherColumnsDoesNotUndoANewerLock() {
         WebUser maria = data.user("maria", Role.MODERATOR);
         TransactionTemplate transaction = new TransactionTemplate(transactionManager);
