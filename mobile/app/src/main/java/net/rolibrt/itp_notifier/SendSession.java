@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +33,11 @@ public class SendSession extends ViewModel {
     String server;
     /** The POST /update of the send: its server's address, header name and API key at the start. */
     UpdateTarget target;
-    /** Copies of the vehicles that the send did not handle yet, as they were at the start. */
+    /**
+     * Copies of the vehicles that the send did not handle yet, as they were at the start. The copies of
+     * the vehicles that are taken out stay here until the end of the send, also after next() passed
+     * them: checked again, they get their SMS.
+     */
     final Queue<DataEntry> queue = new LinkedList<>();
     /** The vehicles of the send that the user unchecked during it: they get no SMS. */
     private final Set<Long> takenOut = new HashSet<>();
@@ -91,7 +96,7 @@ public class SendSession extends ViewModel {
                 vehicle.getExpiry(), vehicle.getCreator(), false, vehicle.isExpired(), true, vehicle.getDetails());
     }
 
-    /** The ids of the vehicles that the send did not handle yet. */
+    /** The ids of the vehicles that the send did not handle yet (also the ones that are taken out). */
     Set<Long> queuedIds() {
         Set<Long> ids = new HashSet<>();
         for (DataEntry entry : queue) {
@@ -102,7 +107,8 @@ public class SendSession extends ViewModel {
 
     /**
      * The user checked or unchecked a vehicle of the list of the send's server during the send. An
-     * unchecked vehicle of the send gets no SMS; checked again, it gets one.
+     * unchecked vehicle of the send gets no SMS; checked again, it gets one (also when the send went
+     * past it meanwhile). A vehicle that the send handed out already is no longer in it.
      */
     void userSelected(long id, boolean selected) {
         if (!sending || !queuedIds().contains(id)) {
@@ -194,13 +200,31 @@ public class SendSession extends ViewModel {
         return sending && queuedIds().contains(id) && !takenOut.contains(id);
     }
 
-    /** The next copy to handle, or null at the end; the vehicles the user took out are skipped. */
+    /**
+     * The next copy to handle, or null at the end. A copy is handed out once: it leaves the queue. The
+     * copies of the vehicles that are taken out are passed, but they stay in the queue in their place:
+     * checked again later, they still get their SMS. The send ends when only such copies are left.
+     */
     DataEntry next() {
-        DataEntry next = queue.poll();
-        while (next != null && takenOut.contains(next.getId())) {
-            next = queue.poll();
+        Iterator<DataEntry> copies = queue.iterator();
+        while (copies.hasNext()) {
+            DataEntry copy = copies.next();
+            if (!takenOut.contains(copy.getId())) {
+                copies.remove();
+                return copy;
+            }
         }
-        return next;
+        return null;
+    }
+
+    /**
+     * A bar closed the result of a send (read or timed out): forget it, but only if it is still that
+     * result. The exit animation of an older bar can end after a newer result was stored.
+     */
+    void resultClosed(String text, long until) {
+        if (text != null && text.equals(result) && until == resultUntil) {
+            result = null;
+        }
     }
 
     /** A POST /update starts. */
