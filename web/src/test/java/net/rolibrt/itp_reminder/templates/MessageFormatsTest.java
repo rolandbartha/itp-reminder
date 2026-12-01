@@ -8,6 +8,8 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.boot.autoconfigure.context.MessageSourceProperties;
 import org.springframework.context.MessageSource;
 
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -87,6 +89,38 @@ class MessageFormatsTest {
                 .isEqualTo("duminică, 29 noiembrie 2026 · fereastra de reamintire: până la 10 dec. 2026");
         assertThat(text("hu", "home.subtitle", "2026. november 29., vasárnap", "2026. dec. 10."))
                 .isEqualTo("2026. november 29., vasárnap · emlékeztetési időszak vége: 2026. dec. 10.");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            // English is day first, as the date fields (dd/mm/yyyy) and the new design: not "September 30, 2025"
+            "en | format.dateLong | 30 September 2025",
+            "en | format.dateTime | 30 September 2025, 14:05",
+            "ro | format.dateLong | 30 septembrie 2025",
+            "ro | format.dateTime | 30 septembrie 2025, 14:05",
+            "hu | format.dateLong | 2025. szeptember 30.",
+            "hu | format.dateTime | 2025. szeptember 30. 14:05"})
+    void theClassicDatesUseTheDateOrderOfThePageLanguage(String language, String key, String expected) {
+        Locale locale = SupportedLocales.parse(language).orElseThrow();
+        DateTimeFormatter format = DateTimeFormatter.ofPattern(MESSAGES.getMessage(key, null, locale), locale);
+
+        assertThat(format.format(LocalDateTime.of(2025, 9, 30, 14, 5))).isEqualTo(expected);
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+            "en | © 2026 Roland-Mark Bartha. All rights reserved.",
+            "ro | © 2026 Roland-Mark Bartha. Toate drepturile rezervate.",
+            "hu | © 2026 Roland-Mark Bartha. Minden jog fenntartva."})
+    void theFooterShowsTheYearItIsGivenWithoutAThousandsSeparator(String language, String expected) {
+        // The footer passes the year as a number (#temporals.year); a plain {0} would write 2,026 or 2.026
+        assertThat(text(language, "footer.copyright", 2026)).isEqualTo(expected);
+    }
+
+    @Test
+    void theHungarianDateProblemOfTheImportUsesTheInformalYou() {
+        assertThat(text("hu", "import.problem.badDate", "31.02.2025"))
+                .isEqualTo("A(z) „31.02.2025” nem dátum. Használd az év-hónap-nap formátumot, például 2025-12-02.");
     }
 
     @Test

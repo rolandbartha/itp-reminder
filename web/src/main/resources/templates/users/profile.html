@@ -127,8 +127,11 @@
                 <div class="card shadow mt-4 w-100" th:if="${is2FA}">
                     <div class="card-body">
                         <h5 class="card-title" th:text="#{profile.devices}">Your devices</h5>
+                        <!--/* Without a trusted device, both designs show this text instead of an empty list or table. */-->
+                        <p th:if="${devices.isEmpty()}" id="no-devices" class="text-body-secondary mb-0" th:text="#{profile.devices.none}">
+                            You have no trusted devices. When you enter a code at login, you can trust that device.</p>
                         <!--/* The new design: one row per device with its browser, system and end date. */-->
-                        <div th:if="${display.clarity()}" class="device-list">
+                        <div th:if="${display.clarity() and !devices.isEmpty()}" class="device-list">
                             <div th:each="device : ${devices}" class="device-row">
                                 <div>
                                     <div class="fw-semibold" th:text="${device.browser} + ' · ' + ${device.operatingSystem}">Chrome · Windows</div>
@@ -142,7 +145,7 @@
                                 </form>
                             </div>
                         </div>
-                        <div th:unless="${display.clarity()}" class="table-responsive">
+                        <div th:if="${!display.clarity() and !devices.isEmpty()}" class="table-responsive">
                             <table class="table table-bordered table-striped">
                                 <thead class="table-dark">
                                 <tr>

@@ -10,7 +10,11 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.time.LocalDate;
+import java.time.Year;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -50,6 +54,33 @@ class ClarityLayoutIT extends IntegrationTest {
         assertThat(entries)
                 .contains("images/logo", "Data Entries", "Welcome,", "class=\"bg-light border-top py-3 mt-5\"")
                 .doesNotContain("clarity-header", "clarity-footer");
+    }
+
+    @Test
+    void theFooterShowsTheCurrentYearInBothDesigns() throws Exception {
+        String copyright = "© " + Year.now().getValue() + " Roland-Mark Bartha. All rights reserved.";
+
+        List<String> pages = List.of(page(get("/home").with(admin())), page(get("/home").with(admin()).cookie(CLASSIC)),
+                page(get("/login")), page(get("/login").cookie(CLASSIC)));
+
+        assertThat(pages).allSatisfy(html -> assertThat(html).contains(copyright));
+    }
+
+    @Test
+    void theClassicListsWriteEnglishDatesDayFirst() throws Exception {
+        data.entry("BH 12 KLM", LocalDate.of(2025, 9, 30), 12, false);
+        data.entryExpiringIn("CJ 45 DOR", 4, false);
+        String due = LocalDate.now().plusDays(4).format(DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.ENGLISH));
+
+        String list = page(get("/entries").with(admin()).cookie(CLASSIC));
+        String home = page(get("/home").with(admin()).cookie(CLASSIC));
+
+        // The inspection date and the expiry, as the date fields (dd/mm/yyyy): not "September 30, 2025"
+        assertThat(list).contains("<span>30 September 2025</span>", "<span>30 September 2026</span>",
+                "<span>" + due + "</span>");
+        assertThat(home).contains("<span>" + due + "</span>");
+        assertThat(List.of(list, home)).allSatisfy(html ->
+                assertThat(html).doesNotContainPattern("[A-Z][a-z]+ \\d{1,2}, \\d{4}"));
     }
 
     @Test

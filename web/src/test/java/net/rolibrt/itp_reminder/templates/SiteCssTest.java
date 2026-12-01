@@ -25,4 +25,12 @@ class SiteCssTest {
         // With text-truncate on the span, a longer plate ends with "…" (import-problems.html)
         assertThat(css).containsPattern("\\.import-plate \\{\\s*max-width: \\d+rem;");
     }
+
+    @Test
+    void theImportFileFieldCanBeNarrowerThanItsContentSoItFitsAPhone() throws IOException {
+        String css = new ClassPathResource("static/css/style.css").getContentAsString(StandardCharsets.UTF_8);
+
+        // A flex item is at least as wide as its content (the file button and "No file chosen") without it
+        assertThat(css).containsPattern("\\.import-file \\{\\s*min-width: 0;");
+    }
 }

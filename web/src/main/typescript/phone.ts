@@ -9,6 +9,35 @@
     // There is no lookup of the visitor's country by IP address: it sent every visitor's address to a
     // third party (ipapi.co), and that service often refused (an error in the console on every form).
     const COUNTRY = 'ro';
+    const lang = document.documentElement.lang;
+
+    // The country names in the page language. The library has only English names, but the browser
+    // knows the names of the regions in many languages. English pages keep the library's names, and so
+    // do browsers without Intl.DisplayNames (Safari before 14.1).
+    // The library lets a page change its country data (getCountryData()) before the first field is made.
+    // The script changes the names there and sorts the countries in the order of the page language, so
+    // the list has this order on computers and on phones. (The localizedCountries option would sort the
+    // names by their character codes: a name that starts with an accented letter, such as Észtország or
+    // Țările de Jos, would come after Z.) Romania stays at the top as the preferred country.
+    const translateCountries = () => {
+        if (!lang || lang === 'en' || !Intl.DisplayNames || !window.intlTelInputGlobals) {
+            return;
+        }
+        try {
+            // fallback 'none': no name (undefined) for a code that the browser does not know
+            const regions = new Intl.DisplayNames([lang], { type: 'region', fallback: 'none' });
+            const countries = window.intlTelInputGlobals.getCountryData();
+            // All the names first: if the browser refuses a code, no country is changed
+            const names = countries.map((country) => regions.of(country.iso2.toUpperCase()));
+            countries.forEach((country, i) => {
+                country.name = names[i] || country.name;
+            });
+            countries.sort((a, b) => a.name.localeCompare(b.name, lang));
+        } catch (error) {
+            // A language or a code that the browser does not accept (RangeError): keep the library's names
+        }
+    };
+    translateCountries();
 
     // A stored number with a known code (+49...) takes the country of that code; any other number
     // starts with Romania. A number with an unknown code (+999...) fails the check below.

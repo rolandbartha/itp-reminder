@@ -44,7 +44,8 @@
                 <form th:action="@{/entries/import}" method="post" enctype="multipart/form-data"
                       class="clarity-panel p-3 d-flex flex-wrap align-items-center gap-2">
                     <label for="import-file" class="form-label mb-0" th:text="#{entries.importFile}">Excel file (.xlsx)</label>
-                    <input id="import-file" type="file" name="file" accept=".xlsx" class="form-control w-auto flex-grow-1" required>
+                    <!--/* import-file: the field fits the panel at phone width (style.css) */-->
+                    <input id="import-file" type="file" name="file" accept=".xlsx" class="form-control import-file w-auto flex-grow-1" required>
                     <button type="submit" class="btn btn-primary" th:text="#{entries.import}">Import</button>
                 </form>
             </div>
