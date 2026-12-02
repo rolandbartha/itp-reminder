@@ -40,6 +40,17 @@ header, footer {
 .date-field > .form-control {
     padding-right: 2.5rem;
 }
+/* The Today button (data-today-button) sits between the text and the calendar button */
+.date-field-with-today > .form-control {
+    padding-right: 6.5rem;
+}
+.date-field > .date-field-today {
+    position: absolute;
+    top: 50%;
+    right: 2.5rem;
+    padding: 0.125rem 0.5rem;
+    transform: translateY(-50%);
+}
 /* The calendar button sits where Bootstrap draws the error icon */
 .date-field > .form-control.is-invalid {
     background-image: none;

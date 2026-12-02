@@ -49,6 +49,17 @@ class SharedFormsIT extends IntegrationTest {
     }
 
     @ParameterizedTest
+    @ValueSource(strings = {"clarity", "classic"})
+    void onlyTheDateOfTheVehicleFormHasATodayButton(String design) throws Exception {
+        DataEntry entry = data.entry("BH 12 KLM", LocalDate.of(2025, 12, 2), 12, false);
+
+        assertThat(page(get("/entries/add"), design)).containsPattern("id=\"date\"[^>]*data-today-button");
+        assertThat(page(get("/entries/edit/" + entry.getId()), design)).containsPattern("id=\"date\"[^>]*data-today-button");
+        // The date filters of the list stay as they are
+        assertThat(page(get("/entries"), design)).contains("type=\"date\"").doesNotContain("data-today-button");
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = {"en", "ro", "hu"})
     void theDatePickerTextsAreInThePageLanguage(String lang) throws Exception {
         String add = mvc.perform(get("/entries/add").with(loggedInAs(data.admin())).cookie(new Cookie("lang", lang)))

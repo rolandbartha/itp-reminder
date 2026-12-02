@@ -1,6 +1,7 @@
 package net.rolibrt.itp_reminder.display;
 
 import jakarta.servlet.http.Cookie;
+import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.models.Role;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.WebUserRepository;
@@ -15,6 +16,7 @@ import java.time.Year;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -132,7 +134,7 @@ class ClarityLayoutIT extends IntegrationTest {
     }
 
     @Test
-    void theNewVehicleListHasASearchBoxStatusChipsAndRowMenus() throws Exception {
+    void theNewVehicleListHasASearchBoxAndStatusChips() throws Exception {
         data.entryExpiringIn("SOON", 4, false);
         data.entryExpiringIn("OLD", -10, true);
         data.entryExpiringIn("LATER", 90, false);
@@ -141,11 +143,38 @@ class ClarityLayoutIT extends IntegrationTest {
 
         assertThat(clarity)
                 .contains("class=\"clarity-search\"", "name=\"query\"", "id=\"selection-bar\"", "data-select-all",
-                        "data-bs-popper-config", "1–1 of 1", "3 vehicles", "/js/lists-")
+                        "1–1 of 1", "3 vehicles", "/js/lists-")
                 .containsPattern("<a class=\"chip active\"[^>]*status=expiring[^>]*>\\s*<span>Expiring</span>\\s*<span class=\"chip-count\">1</span>")
                 .containsPattern("<span>Expired</span>\\s*<span class=\"chip-count\">1</span>")
                 .containsPattern("<span>Valid</span>\\s*<span class=\"chip-count\">1</span>")
                 .contains("SOON").doesNotContain(">OLD<", ">LATER<");
+    }
+
+    @Test
+    void everyRowOfTheNewListsHasAnEditAndADeleteButton() throws Exception {
+        DataEntry vehicle = data.entryExpiringIn("SOON", 4, false);
+        WebUser maria = data.user("maria", Role.MODERATOR);
+
+        assertRowButtons(page(get("/home").with(admin())), "/entries", vehicle.getId(), "SOON", "Delete this vehicle?");
+        assertRowButtons(page(get("/entries").with(admin())), "/entries", vehicle.getId(), "SOON", "Are you sure");
+        assertRowButtons(page(get("/users").with(admin())), "/users", maria.getId(), "maria", "Are you sure");
+    }
+
+    /** Both buttons are in the row itself, not in a menu. They name their row, and Delete asks first. */
+    private static void assertRowButtons(String html, String path, Long id, String name, String question) {
+        assertThat(html)
+                .containsPattern("<a href=\"" + path + "/edit/" + id + "\" class=\"btn [^\"]*\"" + label("Edit", name))
+                // Only the hidden CSRF field is between the form and its button
+                .containsPattern("<form action=\"" + path + "/delete/" + id + "\" method=\"post\" data-confirm=\"" + Pattern.quote(question)
+                        + "[^\"]*\">\\s*(?:<input type=\"hidden\"[^>]*>\\s*)?<button type=\"submit\" class=\"btn [^\"]*\"" + label("Delete", name))
+                .contains("class=\"table-responsive fixed-actions\"")
+                .doesNotContain("bi-three-dots-vertical");
+    }
+
+    /** The rest of a row button: its name for a screen reader starts with the visible text. */
+    private static String label(String text, String name) {
+        String label = Pattern.quote(text + ": " + name);
+        return " title=\"" + label + "\" aria-label=\"" + label + "\">\\s*<i [^>]*></i>\\s*<span class=\"d-none d-(?:lg|xl)-inline\">" + text + "</span>";
     }
 
     @Test

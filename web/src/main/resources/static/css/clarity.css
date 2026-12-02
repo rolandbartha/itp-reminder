@@ -51,6 +51,9 @@
     --c-search-width: 260px;
     --c-search-min-width: 220px;
     --c-header-height: 64px;
+    /* At least the column with the Edit and Delete buttons: as icons, and with their text (Hungarian) */
+    --c-actions-width: 7rem;
+    --c-actions-width-text: 15rem;
     /* The logo box and the user's initials. rem, so the letters in them always fit. */
     --c-icon-size: 2rem;
     --c-line-width: 1px;
@@ -439,6 +442,40 @@
     margin-bottom: 0;
 }
 
+/* The Edit and Delete buttons (the last column) stay at the right edge while the other columns scroll
+   under them. The row "No vehicles match" has one wide cell, which does not stay. */
+.ui-clarity .fixed-actions thead th:last-child,
+.ui-clarity .fixed-actions tbody td:last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+}
+
+/* A link that gets the focus under the buttons scrolls into the free part of the box. The buttons are
+   always in view, so they take this space back: without that, the table would jump at each Tab key. */
+.ui-clarity .fixed-actions {
+    scroll-padding-right: var(--c-actions-width);
+}
+
+.ui-clarity .fixed-actions td:last-child .btn {
+    scroll-margin-right: calc(-1 * var(--c-actions-width));
+}
+
+/* From this width the buttons can show their text (row-actions in fragments.html) */
+@media (min-width: 992px) {
+    .ui-clarity .fixed-actions {
+        --c-actions-width: var(--c-actions-width-text);
+    }
+}
+
+/* The line where the other columns go under the buttons. A shadow, because a border of a table with
+   collapsed borders does not move with a sticky cell. */
+@media (max-width: 1199.98px) {
+    .ui-clarity .fixed-actions thead th:last-child,
+    .ui-clarity .fixed-actions tbody td:last-child:not([colspan]) {
+        box-shadow: inset var(--c-line-width) 0 0 var(--c-border);
+    }
+}
+
 /* ---------- Badges and the days-left pill ---------- */
 
 .ui-clarity .badge {
@@ -786,17 +823,6 @@
 
 .ui-clarity .sort-link:hover {
     color: var(--c-text);
-}
-
-.ui-clarity .btn-icon {
-    --bs-btn-color: var(--c-muted);
-    --bs-btn-border-color: transparent;
-    --bs-btn-hover-color: var(--c-text);
-    --bs-btn-hover-bg: var(--c-surface2);
-    --bs-btn-hover-border-color: transparent;
-    --bs-btn-active-bg: var(--c-surface2);
-    --bs-btn-active-border-color: transparent;
-    --bs-btn-padding-x: var(--c-space-6);
 }
 
 .ui-clarity .clarity-table-foot {

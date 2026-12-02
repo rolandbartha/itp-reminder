@@ -98,7 +98,7 @@
             </div>
 
             <div class="clarity-panel">
-                <div class="table-responsive">
+                <div class="table-responsive fixed-actions">
                     <table class="table align-middle">
                         <thead>
                         <tr>
@@ -112,7 +112,7 @@
                             <th scope="col" th:text="#{column.daysLeft}">Days left</th>
                             <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'reminded', #{column.reminder})}"></a></th>
                             <th scope="col" class="d-none d-md-table-cell" th:text="#{column.addedBy}">Added by</th>
-                            <th scope="col"><span class="visually-hidden" th:text="#{column.actions}">Actions</span></th>
+                            <th scope="col" class="text-end" th:text="#{column.actions}">Actions</th>
                         </tr>
                         </thead>
                         <tbody>
@@ -142,7 +142,7 @@
                             </td>
                             <td class="d-none d-md-table-cell text-body-secondary" th:text="${entry.creator}">admin</td>
                             <td class="text-end">
-                                <div th:replace="~{fragments :: row-actions(@{'/entries/edit/' + ${entry.id}}, @{'/entries/delete/' + ${entry.id}}, #{entries.confirmDelete}, #{entries.moreActions(${entry.tag})})}"></div>
+                                <div th:replace="~{fragments :: row-actions(@{'/entries/edit/' + ${entry.id}}, @{'/entries/delete/' + ${entry.id}}, #{entries.confirmDelete}, ${entry.tag}, 'xl')}"></div>
                             </td>
                         </tr>
                         </tbody>
