@@ -212,7 +212,8 @@
         <!--/* The delete forms are outside the search form: a form inside a form is not valid HTML,
              and the browser drops the first one. The Delete buttons point here with form="...". */-->
         <form th:each="user : ${page?.content}" th:id="'delete-user-' + ${user.id}" class="d-none"
-              th:action="@{'/users/delete/' + ${user.id}}" method="post" th:data-confirm="#{users.confirmDelete}"></form>
+              th:action="@{'/users/delete/' + ${user.id}}" method="post" th:data-confirm="#{users.confirmDelete}"
+              th:data-confirm-item="${user.username}"></form>
     </div>
 </main>
 

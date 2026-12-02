@@ -910,6 +910,42 @@
     margin-top: var(--c-space-8);
 }
 
+/* ---------- The question before a delete (confirm.js) ---------- */
+
+.ui-clarity .modal {
+    --bs-modal-bg: var(--c-surface);
+    --bs-modal-color: var(--c-text);
+    --bs-modal-border-color: var(--c-border);
+    --bs-modal-border-radius: var(--c-radius-xl);
+    --bs-modal-padding: var(--c-space-20);
+    --bs-modal-footer-border-width: 0;
+}
+
+.ui-clarity .modal-content {
+    box-shadow: var(--c-shadow-popup);
+}
+
+.ui-clarity .modal-footer {
+    padding-top: 0;
+}
+
+/* The answer that deletes is the one filled button, so the two answers do not look the same */
+.ui-clarity .modal .btn-danger {
+    --bs-btn-color: var(--c-accent-text);
+    --bs-btn-bg: var(--c-danger);
+    --bs-btn-border-color: var(--c-danger);
+    --bs-btn-hover-color: var(--c-accent-text);
+    --bs-btn-hover-bg: var(--c-danger);
+    --bs-btn-hover-border-color: var(--c-danger);
+    --bs-btn-active-color: var(--c-accent-text);
+    --bs-btn-active-bg: var(--c-danger);
+    --bs-btn-active-border-color: var(--c-danger);
+}
+
+.ui-clarity .modal .btn-danger:hover {
+    filter: brightness(0.92);
+}
+
 /* ---------- Date fields (date-picker.js; the layout is in style.css) ---------- */
 
 .ui-clarity .date-field-toggle {
