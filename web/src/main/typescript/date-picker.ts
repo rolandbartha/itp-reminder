@@ -3,7 +3,8 @@
 // text field that shows and reads the date as the page's language writes it (29.11.2026, 2026. 11. 29.,
 // 29/11/2026), with a calendar in the same language. The original field stays in the form as a hidden
 // field with the value yyyy-MM-dd, so the server, the other scripts (vehicle-form.js reads #date) and the
-// page without JavaScript work as before.
+// page without JavaScript work as before. A field with data-today-button also has a Today button inside
+// it, which sets today's date without the calendar.
 (function () {
     const fields = document.querySelectorAll<HTMLInputElement>('input[type="date"]');
     if (!fields.length || !window.Intl) {
@@ -190,6 +191,16 @@
         field.type = 'hidden';
         field.required = false;
         wrapper.append(input, toggle, field, popup);
+        const buttons = [toggle];
+        if (field.dataset.todayButton !== undefined) {
+            const todayInField = element('button', 'btn btn-sm btn-outline-secondary date-field-today');
+            todayInField.type = 'button';
+            todayInField.textContent = text('dateToday', 'Today');
+            todayInField.addEventListener('click', () => choose(today()));
+            wrapper.classList.add('date-field-with-today');
+            input.after(todayInField);
+            buttons.push(todayInField);
+        }
         if (serverMessage && field.classList.contains('is-invalid')) {
             serverMessage.classList.add('d-block');
         }
@@ -308,9 +319,9 @@
         }
 
         show(fromIso(field.value));
-        // A mouse press on the calendar or its button keeps the focus where it is. Safari and Firefox on
+        // A mouse press on the calendar or a button of the field keeps the focus where it is. Safari and Firefox on
         // macOS do not focus a clicked button, so without this the calendar would close before the click.
-        [popup, toggle].forEach((target) => target.addEventListener('mousedown', (event) => event.preventDefault()));
+        [popup, ...buttons].forEach((target) => target.addEventListener('mousedown', (event) => event.preventDefault()));
         toggle.addEventListener('click', () => (popup.hidden ? open() : close(true)));
         // A month step draws the days again; the focus moves to the same day in the new month
         const stepMonth = (months: number) => focusDay(addMonths(focused, months));

@@ -59,7 +59,7 @@
                         <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'username', #{column.user})}"></a></th>
                         <th scope="col" th:text="#{common.roles}">Roles</th>
                         <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'locked', #{common.status})}"></a></th>
-                        <th scope="col"><span class="visually-hidden" th:text="#{column.actions}">Actions</span></th>
+                        <th scope="col" class="text-end" th:text="#{column.actions}">Actions</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -81,7 +81,7 @@
                             <span th:if="${!user.closed and !user.locked}" class="badge bg-success" th:text="#{common.active}">Active</span>
                         </td>
                         <td class="text-end">
-                            <div th:replace="~{fragments :: row-actions(@{'/users/edit/' + ${user.id}}, @{'/users/delete/' + ${user.id}}, #{users.confirmDelete}, #{users.moreActions(${user.username})})}"></div>
+                            <div th:replace="~{fragments :: row-actions(@{'/users/edit/' + ${user.id}}, @{'/users/delete/' + ${user.id}}, #{users.confirmDelete})}"></div>
                         </td>
                     </tr>
                     </tbody>

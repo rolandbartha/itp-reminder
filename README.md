@@ -31,7 +31,7 @@ A full-featured Spring Boot web application to manage expiring periodic technica
   - The list of vehicles to remind inside the reminder window, sorted by days left
 - 🚗 **Vehicles**
   - Add, edit and delete vehicles: phone (country picker, Romania first), plate, inspection date, duration and optional details
-  - The *date field* has a calendar in the page language and starts with today
+  - The *date field* has a calendar in the page language, starts with today and has a **Today** button
   - Duration buttons (6 months, 1, 2 or 3 years) and the *expiry date* while you type
   - *Search* by plate or phone, *status filters* (expiring, expired, valid), the reminder state, a date range, *sorting* and *pagination*
 - ⬇️⬆️ **Import and export (XLSX)**

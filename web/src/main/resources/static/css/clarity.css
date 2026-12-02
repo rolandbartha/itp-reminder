@@ -439,6 +439,29 @@
     margin-bottom: 0;
 }
 
+/* The vehicle list has the most columns. Its Edit and Delete buttons stay at the right edge while the
+   other columns scroll under them; on narrower windows they show only their icons. */
+.ui-clarity .vehicle-table > thead th:last-child,
+.ui-clarity .vehicle-table > tbody > tr > td:last-child:not([colspan]) {
+    position: sticky;
+    right: 0;
+}
+
+@media (max-width: 1199.98px) {
+    .ui-clarity .vehicle-table > thead th:last-child,
+    .ui-clarity .vehicle-table > tbody > tr > td:last-child:not([colspan]) {
+        border-left: var(--c-line);
+    }
+
+    /* Hidden for the eye only: the text is still the name of the button for a screen reader */
+    .ui-clarity .vehicle-table td:last-child .btn > span {
+        position: absolute;
+        width: var(--c-line-width);
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+}
+
 /* ---------- Badges and the days-left pill ---------- */
 
 .ui-clarity .badge {
@@ -786,17 +809,6 @@
 
 .ui-clarity .sort-link:hover {
     color: var(--c-text);
-}
-
-.ui-clarity .btn-icon {
-    --bs-btn-color: var(--c-muted);
-    --bs-btn-border-color: transparent;
-    --bs-btn-hover-color: var(--c-text);
-    --bs-btn-hover-bg: var(--c-surface2);
-    --bs-btn-hover-border-color: transparent;
-    --bs-btn-active-bg: var(--c-surface2);
-    --bs-btn-active-border-color: transparent;
-    --bs-btn-padding-x: var(--c-space-6);
 }
 
 .ui-clarity .clarity-table-foot {

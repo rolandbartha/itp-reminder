@@ -47,7 +47,8 @@
 
             <div class="mb-3">
                 <label for="date" class="form-label" th:text="#{entries.date}">Inspection Date</label>
-                <input type="date" th:field="*{date}" id="date" class="form-control" required
+                <!--/* data-today-button: date-picker.ts adds a Today button inside the field */-->
+                <input type="date" th:field="*{date}" id="date" class="form-control" required data-today-button
                        th:classappend="${#fields.hasErrors('date')} ? 'is-invalid'"/>
                 <div class="invalid-feedback" th:errors="*{date}"></div>
             </div>
