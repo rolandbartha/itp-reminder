@@ -7,6 +7,8 @@ import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.WebUserRepository;
 import net.rolibrt.itp_reminder.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -166,7 +168,7 @@ class ClarityLayoutIT extends IntegrationTest {
                 .containsPattern("<a href=\"" + path + "/edit/" + id + "\" class=\"btn [^\"]*\"" + label("Edit", name))
                 // Only the hidden CSRF field is between the form and its button
                 .containsPattern("<form action=\"" + path + "/delete/" + id + "\" method=\"post\" data-confirm=\"" + Pattern.quote(question)
-                        + "[^\"]*\">\\s*(?:<input type=\"hidden\"[^>]*>\\s*)?<button type=\"submit\" class=\"btn [^\"]*\"" + label("Delete", name))
+                        + "[^\"]*\" data-confirm-item=\"" + name + "\">\\s*(?:<input type=\"hidden\"[^>]*>\\s*)?<button type=\"submit\" class=\"btn [^\"]*\"" + label("Delete", name))
                 .contains("class=\"table-responsive fixed-actions\"")
                 .doesNotContain("bi-three-dots-vertical");
     }
@@ -207,6 +209,34 @@ class ClarityLayoutIT extends IntegrationTest {
         String clarity = page(get("/admin/settings").with(admin()));
 
         assertThat(clarity).contains("class=\"settings-field\"", "id=\"setting-reminder_days\"").doesNotContain("<table");
+    }
+
+    @Test
+    void theClassicDeleteFormsNameWhatTheyDelete() throws Exception {
+        data.entryExpiringIn("BH 12 KLM", 4, false);
+        data.user("maria", Role.MODERATOR);
+
+        for (String path : List.of("/home", "/entries")) {
+            assertThat(page(get(path).with(admin()).cookie(CLASSIC))).as(path)
+                    .containsPattern("data-confirm=\"Are you sure you want to delete this entry\\?\"\\s+data-confirm-item=\"BH 12 KLM\"");
+        }
+        assertThat(page(get("/users").with(admin()).cookie(CLASSIC)))
+                .containsPattern("data-confirm=\"Are you sure you want to delete this user\\?\"\\s+data-confirm-item=\"maria\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en, Cancel", "ro, Anulează", "hu, Mégse"})
+    void theQuestionOpensInThePageInThePageLanguage(String lang, String cancel) throws Exception {
+        for (String design : List.of("clarity", "classic")) {
+            String home = page(get("/home").with(admin()).cookie(new Cookie("lang", lang), new Cookie("design", design)));
+
+            assertThat(home).as(design).containsOnlyOnce("id=\"confirm-dialog\"").containsOnlyOnce("data-confirm-yes")
+                    .contains("data-bs-dismiss=\"modal\">" + cancel + "</button>");
+            // With the class "fade" Bootstrap ignores Cancel while the dialog opens
+            assertThat(home).as(design).contains("id=\"confirm-dialog\" class=\"modal\"");
+            // confirm.js looks for the dialog when it loads
+            assertThat(home.indexOf("id=\"confirm-dialog\"")).isLessThan(home.indexOf("/js/confirm-"));
+        }
     }
 
     @Test

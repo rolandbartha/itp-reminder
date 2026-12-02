@@ -8,6 +8,13 @@ declare namespace bootstrap {
     class Popover {
         constructor(element: Element | string, options?: object);
     }
+
+    /** https://getbootstrap.com/docs/5.3/components/modal/ */
+    class Modal {
+        static getOrCreateInstance(element: Element | string): Modal;
+        show(): void;
+        hide(): void;
+    }
 }
 
 /** intl-tel-input 18.1.1, loaded from jsDelivr by the vehicle form (entries/form.html). */

@@ -30,6 +30,10 @@ class PageScriptsTest {
     private static final Pattern SCRIPT_URL = Pattern.compile("@\\{/js/([\\w.-]+)\\.js}");
     /** An import or export statement: the templates load the scripts as classic scripts, which cannot have one. */
     private static final Pattern MODULE_SYNTAX = Pattern.compile("(?m)^\\s*(?:import|export)\\b|\\bexports\\.|\\brequire\\(");
+    /** alert(), confirm() and prompt(), also with window. in front; not a function of another object. */
+    private static final Pattern BROWSER_BOX = Pattern.compile("(?:\\bwindow\\.|(?<![\\w.]))(?:alert|confirm|prompt)\\(");
+    /** A block comment, or the rest of a line after //, but not the // of a URL. */
+    private static final Pattern COMMENT = Pattern.compile("(?s:/\\*.*?\\*/)|(?<!:)//.*");
     // Gradle runs the tests in the project folder (web/)
     private static final Path TYPESCRIPT_SOURCES = Path.of("src/main/typescript");
     private static final Path OLD_SCRIPT_FOLDER = Path.of("src/main/resources/static/js");
@@ -76,6 +80,17 @@ class PageScriptsTest {
             String script = new ClassPathResource(compiled(name)).getContentAsString(StandardCharsets.UTF_8);
 
             assertThat(script).as(compiled(name)).doesNotContainPattern(MODULE_SYNTAX);
+        }
+    }
+
+    @Test
+    void noScriptOpensABoxOfTheBrowser() throws IOException {
+        for (String name : typeScriptSources()) {
+            String source = Files.readString(TYPESCRIPT_SOURCES.resolve(name + ".ts"));
+
+            // A question is a form with data-confirm: confirm.ts asks it inside the page, in the page's theme.
+            // Only the code counts: a comment can name confirm().
+            assertThat(COMMENT.matcher(source).replaceAll("")).as(name).doesNotContainPattern(BROWSER_BOX);
         }
     }
 
