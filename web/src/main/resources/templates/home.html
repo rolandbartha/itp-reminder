@@ -51,7 +51,7 @@
                 <span class="small text-body-secondary" th:text="#{home.sorted}">Sorted by days left</span>
             </div>
             <div class="table-responsive">
-                <table class="table align-middle">
+                <table class="table align-middle fixed-actions">
                     <thead>
                     <tr>
                         <th scope="col" th:text="#{column.plate}">Plate</th>
@@ -79,7 +79,7 @@
                         <td><span th:replace="~{fragments :: days-left(${entry})}"></span></td>
                         <td class="d-none d-md-table-cell text-body-secondary" th:text="${entry.creator}">admin</td>
                         <td class="text-end">
-                            <div th:replace="~{fragments :: row-actions(@{'/entries/edit/' + ${entry.id}}, @{'/entries/delete/' + ${entry.id}}, #{confirm.deleteVehicle})}"></div>
+                            <div th:replace="~{fragments :: row-actions(@{'/entries/edit/' + ${entry.id}}, @{'/entries/delete/' + ${entry.id}}, #{confirm.deleteVehicle}, ${entry.tag}, 'lg')}"></div>
                         </td>
                     </tr>
                     </tbody>

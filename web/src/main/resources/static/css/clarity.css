@@ -51,6 +51,8 @@
     --c-search-width: 260px;
     --c-search-min-width: 220px;
     --c-header-height: 64px;
+    /* At least the widest column with the Edit and Delete buttons (Hungarian) */
+    --c-actions-width: 15rem;
     /* The logo box and the user's initials. rem, so the letters in them always fit. */
     --c-icon-size: 2rem;
     --c-line-width: 1px;
@@ -439,26 +441,26 @@
     margin-bottom: 0;
 }
 
-/* The vehicle list has the most columns. Its Edit and Delete buttons stay at the right edge while the
-   other columns scroll under them; on narrower windows they show only their icons. */
-.ui-clarity .vehicle-table > thead th:last-child,
-.ui-clarity .vehicle-table > tbody > tr > td:last-child:not([colspan]) {
+/* The Edit and Delete buttons (the last column) stay at the right edge while the other columns scroll
+   under them. The row "No vehicles match" has one wide cell, which does not stay. */
+.ui-clarity .fixed-actions > thead th:last-child,
+.ui-clarity .fixed-actions > tbody > tr > td:last-child:not([colspan]) {
     position: sticky;
     right: 0;
 }
 
-@media (max-width: 1199.98px) {
-    .ui-clarity .vehicle-table > thead th:last-child,
-    .ui-clarity .vehicle-table > tbody > tr > td:last-child:not([colspan]) {
-        border-left: var(--c-line);
-    }
+/* A link or field that gets the focus scrolls out from under the buttons */
+.ui-clarity .fixed-actions th a,
+.ui-clarity .fixed-actions td:not(:last-child) :is(a, button, input) {
+    scroll-margin-right: var(--c-actions-width);
+}
 
-    /* Hidden for the eye only: the text is still the name of the button for a screen reader */
-    .ui-clarity .vehicle-table td:last-child .btn > span {
-        position: absolute;
-        width: var(--c-line-width);
-        overflow: hidden;
-        clip-path: inset(50%);
+/* The line where the other columns go under the buttons. A shadow, because a border of a table with
+   collapsed borders does not move with a sticky cell. */
+@media (max-width: 1199.98px) {
+    .ui-clarity .fixed-actions > thead th:last-child,
+    .ui-clarity .fixed-actions > tbody > tr > td:last-child:not([colspan]) {
+        box-shadow: inset var(--c-line-width) 0 0 var(--c-border);
     }
 }
 

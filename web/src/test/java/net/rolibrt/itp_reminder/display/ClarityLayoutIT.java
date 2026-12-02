@@ -155,19 +155,26 @@ class ClarityLayoutIT extends IntegrationTest {
         DataEntry vehicle = data.entryExpiringIn("SOON", 4, false);
         WebUser maria = data.user("maria", Role.MODERATOR);
 
-        assertRowButtons(page(get("/home").with(admin())), "/entries", vehicle.getId(), "Delete this vehicle?");
-        assertRowButtons(page(get("/entries").with(admin())), "/entries", vehicle.getId(), "Are you sure");
-        assertRowButtons(page(get("/users").with(admin())), "/users", maria.getId(), "Are you sure");
+        assertRowButtons(page(get("/home").with(admin())), "/entries", vehicle.getId(), "SOON", "Delete this vehicle?");
+        assertRowButtons(page(get("/entries").with(admin())), "/entries", vehicle.getId(), "SOON", "Are you sure");
+        assertRowButtons(page(get("/users").with(admin())), "/users", maria.getId(), "maria", "Are you sure");
     }
 
-    /** Both buttons are in the row itself, not in a menu, and Delete asks first. */
-    private static void assertRowButtons(String html, String path, Long id, String question) {
+    /** Both buttons are in the row itself, not in a menu. They name their row, and Delete asks first. */
+    private static void assertRowButtons(String html, String path, Long id, String name, String question) {
         assertThat(html)
-                .containsPattern("<a href=\"" + path + "/edit/" + id + "\" class=\"btn [^\"]*\" title=\"Edit\">\\s*<i [^>]*></i>\\s*<span>Edit</span>")
+                .containsPattern("<a href=\"" + path + "/edit/" + id + "\" class=\"btn [^\"]*\"" + label("Edit", name))
                 // Only the hidden CSRF field is between the form and its button
                 .containsPattern("<form action=\"" + path + "/delete/" + id + "\" method=\"post\" data-confirm=\"" + Pattern.quote(question)
-                        + "[^\"]*\">\\s*(?:<input type=\"hidden\"[^>]*>\\s*)?<button type=\"submit\" class=\"btn [^\"]*\" title=\"Delete\">\\s*<i [^>]*></i>\\s*<span>Delete</span>")
+                        + "[^\"]*\">\\s*(?:<input type=\"hidden\"[^>]*>\\s*)?<button type=\"submit\" class=\"btn [^\"]*\"" + label("Delete", name))
+                .contains("class=\"table align-middle fixed-actions\"")
                 .doesNotContain("bi-three-dots-vertical");
+    }
+
+    /** The rest of a row button: its name for a screen reader starts with the visible text. */
+    private static String label(String text, String name) {
+        String label = Pattern.quote(text + ": " + name);
+        return " title=\"" + label + "\" aria-label=\"" + label + "\">\\s*<i [^>]*></i>\\s*<span class=\"d-none d-(?:lg|xl)-inline\">" + text + "</span>";
     }
 
     @Test

@@ -254,14 +254,17 @@
     </ul>
 </nav>
 
-<!--/* The Edit and Delete buttons of a table row (new design) */-->
-<div th:fragment="row-actions(editUrl, deleteUrl, confirmText)" class="d-inline-flex gap-1 text-nowrap">
-    <a th:href="${editUrl}" class="btn btn-sm btn-outline-secondary" th:title="#{action.edit}">
-        <i class="bi bi-pencil-square" aria-hidden="true"></i> <span th:text="#{action.edit}">Edit</span>
+<!--/* The Edit and Delete buttons of a table row (new design). "name" is the plate or the user name: the
+     buttons of all rows look the same, so a screen reader and the tooltip say which row it is. The text
+     shows from the Bootstrap breakpoint "textFrom" (lg, xl); on narrower windows only the icons show. */-->
+<div th:fragment="row-actions(editUrl, deleteUrl, confirmText, name, textFrom)" class="d-inline-flex gap-1 text-nowrap"
+     th:with="editLabel=${#messages.msg('action.edit') + ': ' + name}, deleteLabel=${#messages.msg('action.delete') + ': ' + name}">
+    <a th:href="${editUrl}" class="btn btn-sm btn-outline-secondary" th:title="${editLabel}" th:aria-label="${editLabel}">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i> <span th:class="|d-none d-${textFrom}-inline|" th:text="#{action.edit}">Edit</span>
     </a>
     <form th:action="${deleteUrl}" method="post" th:data-confirm="${confirmText}">
-        <button type="submit" class="btn btn-sm btn-outline-danger" th:title="#{action.delete}">
-            <i class="bi bi-trash" aria-hidden="true"></i> <span th:text="#{action.delete}">Delete</span>
+        <button type="submit" class="btn btn-sm btn-outline-danger" th:title="${deleteLabel}" th:aria-label="${deleteLabel}">
+            <i class="bi bi-trash" aria-hidden="true"></i> <span th:class="|d-none d-${textFrom}-inline|" th:text="#{action.delete}">Delete</span>
         </button>
     </form>
 </div>

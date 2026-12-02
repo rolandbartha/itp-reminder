@@ -99,7 +99,7 @@
 
             <div class="clarity-panel">
                 <div class="table-responsive">
-                    <table class="table align-middle vehicle-table">
+                    <table class="table align-middle fixed-actions">
                         <thead>
                         <tr>
                             <th scope="col" class="clarity-check">
@@ -142,7 +142,7 @@
                             </td>
                             <td class="d-none d-md-table-cell text-body-secondary" th:text="${entry.creator}">admin</td>
                             <td class="text-end">
-                                <div th:replace="~{fragments :: row-actions(@{'/entries/edit/' + ${entry.id}}, @{'/entries/delete/' + ${entry.id}}, #{entries.confirmDelete})}"></div>
+                                <div th:replace="~{fragments :: row-actions(@{'/entries/edit/' + ${entry.id}}, @{'/entries/delete/' + ${entry.id}}, #{entries.confirmDelete}, ${entry.tag}, 'xl')}"></div>
                             </td>
                         </tr>
                         </tbody>
