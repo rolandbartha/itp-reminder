@@ -254,27 +254,19 @@
     </ul>
 </nav>
 
-<!--/* The "more actions" menu of a table row (new design). The fixed strategy keeps the menu
-     visible inside the scrolling table box. */-->
-<div th:fragment="row-actions(editUrl, deleteUrl, confirmText, label)" class="dropdown">
-    <button type="button" class="btn btn-sm btn-icon" data-bs-toggle="dropdown" aria-expanded="false"
-            data-bs-popper-config='{"strategy":"fixed"}' th:aria-label="${label}">
-        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
-    </button>
-    <ul class="dropdown-menu dropdown-menu-end">
-        <li>
-            <a class="dropdown-item" th:href="${editUrl}">
-                <i class="bi bi-pencil-square" aria-hidden="true"></i> <span th:text="#{action.edit}">Edit</span>
-            </a>
-        </li>
-        <li>
-            <form th:action="${deleteUrl}" method="post" th:data-confirm="${confirmText}">
-                <button type="submit" class="dropdown-item text-danger">
-                    <i class="bi bi-trash" aria-hidden="true"></i> <span th:text="#{action.delete}">Delete</span>
-                </button>
-            </form>
-        </li>
-    </ul>
+<!--/* The Edit and Delete buttons of a table row (new design). "name" is the plate or the user name: the
+     buttons of all rows look the same, so a screen reader and the tooltip say which row it is. The text
+     shows from the Bootstrap breakpoint "textFrom" (lg, xl); on narrower windows only the icons show. */-->
+<div th:fragment="row-actions(editUrl, deleteUrl, confirmText, name, textFrom)" class="d-inline-flex gap-1 text-nowrap"
+     th:with="editLabel=${#messages.msg('action.edit') + ': ' + name}, deleteLabel=${#messages.msg('action.delete') + ': ' + name}">
+    <a th:href="${editUrl}" class="btn btn-sm btn-outline-secondary" th:title="${editLabel}" th:aria-label="${editLabel}">
+        <i class="bi bi-pencil-square" aria-hidden="true"></i> <span th:class="|d-none d-${textFrom}-inline|" th:text="#{action.edit}">Edit</span>
+    </a>
+    <form th:action="${deleteUrl}" method="post" th:data-confirm="${confirmText}" th:data-confirm-item="${name}">
+        <button type="submit" class="btn btn-sm btn-outline-danger" th:title="${deleteLabel}" th:aria-label="${deleteLabel}">
+            <i class="bi bi-trash" aria-hidden="true"></i> <span th:class="|d-none d-${textFrom}-inline|" th:text="#{action.delete}">Delete</span>
+        </button>
+    </form>
 </div>
 
 <!--/* The footer of a list table (new design): the shown range, the page size and the paging buttons.
@@ -319,6 +311,24 @@
          th:data-date-choose="#{date.choose}" th:data-date-today="#{date.today}" th:data-date-clear="#{date.clear}"
          th:data-date-previous="#{date.previousMonth}" th:data-date-next="#{date.nextMonth}"
          th:data-date-invalid="#{date.invalid('{example}')}"></div>
+    <!--/* The question before a form with data-confirm is sent. confirm.ts fills in the question, what it is
+         about and the text of the second button. Not class "fade": Bootstrap ignores a click on Cancel until
+         that animation ends. style.css has a fade that only the eye sees. */-->
+    <div id="confirm-dialog" class="modal" tabindex="-1" aria-labelledby="confirm-question"
+         aria-describedby="confirm-item" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-body">
+                    <h2 id="confirm-question" class="h5 mb-0"></h2>
+                    <p id="confirm-item" class="mt-2 mb-0 fw-semibold text-break" hidden></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal" th:text="#{action.cancel}">Cancel</button>
+                    <button type="button" class="btn btn-danger" data-confirm-yes></button>
+                </div>
+            </div>
+        </div>
+    </div>
     <!--/* Bootstrap's bundle includes Popper. Page scripts come after the footer, so they can use it. */-->
     <script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
     <script th:src="@{/js/ping.js}"></script>

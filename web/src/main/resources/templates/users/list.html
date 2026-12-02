@@ -6,7 +6,7 @@
 <body>
 
 <main>
-    <!--/* The new design: header with the count, compact filters, and a table with one status pill and a row menu.
+    <!--/* The new design: header with the count, compact filters, and a table with one status pill and the row buttons.
          The sort links keep these fields of the search (see ListLinks). */-->
     <div th:if="${display.clarity()}" class="container"
          th:with="listLink=${@listLinks.of('/users/search', search, 'username', 'email', 'role', 'closed', 'locked', 'size', 'sortBy', 'direction')}">
@@ -52,14 +52,14 @@
         </form>
 
         <div class="clarity-panel">
-            <div class="table-responsive">
+            <div class="table-responsive fixed-actions">
                 <table class="table align-middle">
                     <thead>
                     <tr>
                         <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'username', #{column.user})}"></a></th>
                         <th scope="col" th:text="#{common.roles}">Roles</th>
                         <th scope="col"><a th:replace="~{fragments :: sort-link(${listLink}, 'locked', #{common.status})}"></a></th>
-                        <th scope="col"><span class="visually-hidden" th:text="#{column.actions}">Actions</span></th>
+                        <th scope="col" class="text-end" th:text="#{column.actions}">Actions</th>
                     </tr>
                     </thead>
                     <tbody>
@@ -81,7 +81,7 @@
                             <span th:if="${!user.closed and !user.locked}" class="badge bg-success" th:text="#{common.active}">Active</span>
                         </td>
                         <td class="text-end">
-                            <div th:replace="~{fragments :: row-actions(@{'/users/edit/' + ${user.id}}, @{'/users/delete/' + ${user.id}}, #{users.confirmDelete}, #{users.moreActions(${user.username})})}"></div>
+                            <div th:replace="~{fragments :: row-actions(@{'/users/edit/' + ${user.id}}, @{'/users/delete/' + ${user.id}}, #{users.confirmDelete}, ${user.username}, 'lg')}"></div>
                         </td>
                     </tr>
                     </tbody>
@@ -212,7 +212,8 @@
         <!--/* The delete forms are outside the search form: a form inside a form is not valid HTML,
              and the browser drops the first one. The Delete buttons point here with form="...". */-->
         <form th:each="user : ${page?.content}" th:id="'delete-user-' + ${user.id}" class="d-none"
-              th:action="@{'/users/delete/' + ${user.id}}" method="post" th:data-confirm="#{users.confirmDelete}"></form>
+              th:action="@{'/users/delete/' + ${user.id}}" method="post" th:data-confirm="#{users.confirmDelete}"
+              th:data-confirm-item="${user.username}"></form>
     </div>
 </main>
 

@@ -1,11 +1,14 @@
 package net.rolibrt.itp_reminder.display;
 
 import jakarta.servlet.http.Cookie;
+import net.rolibrt.itp_reminder.models.DataEntry;
 import net.rolibrt.itp_reminder.models.Role;
 import net.rolibrt.itp_reminder.models.WebUser;
 import net.rolibrt.itp_reminder.repositories.WebUserRepository;
 import net.rolibrt.itp_reminder.support.IntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
@@ -15,6 +18,7 @@ import java.time.Year;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -132,7 +136,7 @@ class ClarityLayoutIT extends IntegrationTest {
     }
 
     @Test
-    void theNewVehicleListHasASearchBoxStatusChipsAndRowMenus() throws Exception {
+    void theNewVehicleListHasASearchBoxAndStatusChips() throws Exception {
         data.entryExpiringIn("SOON", 4, false);
         data.entryExpiringIn("OLD", -10, true);
         data.entryExpiringIn("LATER", 90, false);
@@ -141,11 +145,38 @@ class ClarityLayoutIT extends IntegrationTest {
 
         assertThat(clarity)
                 .contains("class=\"clarity-search\"", "name=\"query\"", "id=\"selection-bar\"", "data-select-all",
-                        "data-bs-popper-config", "1–1 of 1", "3 vehicles", "/js/lists-")
+                        "1–1 of 1", "3 vehicles", "/js/lists-")
                 .containsPattern("<a class=\"chip active\"[^>]*status=expiring[^>]*>\\s*<span>Expiring</span>\\s*<span class=\"chip-count\">1</span>")
                 .containsPattern("<span>Expired</span>\\s*<span class=\"chip-count\">1</span>")
                 .containsPattern("<span>Valid</span>\\s*<span class=\"chip-count\">1</span>")
                 .contains("SOON").doesNotContain(">OLD<", ">LATER<");
+    }
+
+    @Test
+    void everyRowOfTheNewListsHasAnEditAndADeleteButton() throws Exception {
+        DataEntry vehicle = data.entryExpiringIn("SOON", 4, false);
+        WebUser maria = data.user("maria", Role.MODERATOR);
+
+        assertRowButtons(page(get("/home").with(admin())), "/entries", vehicle.getId(), "SOON", "Delete this vehicle?");
+        assertRowButtons(page(get("/entries").with(admin())), "/entries", vehicle.getId(), "SOON", "Are you sure");
+        assertRowButtons(page(get("/users").with(admin())), "/users", maria.getId(), "maria", "Are you sure");
+    }
+
+    /** Both buttons are in the row itself, not in a menu. They name their row, and Delete asks first. */
+    private static void assertRowButtons(String html, String path, Long id, String name, String question) {
+        assertThat(html)
+                .containsPattern("<a href=\"" + path + "/edit/" + id + "\" class=\"btn [^\"]*\"" + label("Edit", name))
+                // Only the hidden CSRF field is between the form and its button
+                .containsPattern("<form action=\"" + path + "/delete/" + id + "\" method=\"post\" data-confirm=\"" + Pattern.quote(question)
+                        + "[^\"]*\" data-confirm-item=\"" + name + "\">\\s*(?:<input type=\"hidden\"[^>]*>\\s*)?<button type=\"submit\" class=\"btn [^\"]*\"" + label("Delete", name))
+                .contains("class=\"table-responsive fixed-actions\"")
+                .doesNotContain("bi-three-dots-vertical");
+    }
+
+    /** The rest of a row button: its name for a screen reader starts with the visible text. */
+    private static String label(String text, String name) {
+        String label = Pattern.quote(text + ": " + name);
+        return " title=\"" + label + "\" aria-label=\"" + label + "\">\\s*<i [^>]*></i>\\s*<span class=\"d-none d-(?:lg|xl)-inline\">" + text + "</span>";
     }
 
     @Test
@@ -178,6 +209,34 @@ class ClarityLayoutIT extends IntegrationTest {
         String clarity = page(get("/admin/settings").with(admin()));
 
         assertThat(clarity).contains("class=\"settings-field\"", "id=\"setting-reminder_days\"").doesNotContain("<table");
+    }
+
+    @Test
+    void theClassicDeleteFormsNameWhatTheyDelete() throws Exception {
+        data.entryExpiringIn("BH 12 KLM", 4, false);
+        data.user("maria", Role.MODERATOR);
+
+        for (String path : List.of("/home", "/entries")) {
+            assertThat(page(get(path).with(admin()).cookie(CLASSIC))).as(path)
+                    .containsPattern("data-confirm=\"Are you sure you want to delete this entry\\?\"\\s+data-confirm-item=\"BH 12 KLM\"");
+        }
+        assertThat(page(get("/users").with(admin()).cookie(CLASSIC)))
+                .containsPattern("data-confirm=\"Are you sure you want to delete this user\\?\"\\s+data-confirm-item=\"maria\"");
+    }
+
+    @ParameterizedTest
+    @CsvSource({"en, Cancel", "ro, Anulează", "hu, Mégse"})
+    void theQuestionOpensInThePageInThePageLanguage(String lang, String cancel) throws Exception {
+        for (String design : List.of("clarity", "classic")) {
+            String home = page(get("/home").with(admin()).cookie(new Cookie("lang", lang), new Cookie("design", design)));
+
+            assertThat(home).as(design).containsOnlyOnce("id=\"confirm-dialog\"").containsOnlyOnce("data-confirm-yes")
+                    .contains("data-bs-dismiss=\"modal\">" + cancel + "</button>");
+            // With the class "fade" Bootstrap ignores Cancel while the dialog opens
+            assertThat(home).as(design).contains("id=\"confirm-dialog\" class=\"modal\"");
+            // confirm.js looks for the dialog when it loads
+            assertThat(home.indexOf("id=\"confirm-dialog\"")).isLessThan(home.indexOf("/js/confirm-"));
+        }
     }
 
     @Test
