@@ -167,7 +167,7 @@ class ClarityLayoutIT extends IntegrationTest {
                 // Only the hidden CSRF field is between the form and its button
                 .containsPattern("<form action=\"" + path + "/delete/" + id + "\" method=\"post\" data-confirm=\"" + Pattern.quote(question)
                         + "[^\"]*\">\\s*(?:<input type=\"hidden\"[^>]*>\\s*)?<button type=\"submit\" class=\"btn [^\"]*\"" + label("Delete", name))
-                .contains("class=\"table align-middle fixed-actions\"")
+                .contains("class=\"table-responsive fixed-actions\"")
                 .doesNotContain("bi-three-dots-vertical");
     }
 
