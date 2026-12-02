@@ -51,8 +51,9 @@
     --c-search-width: 260px;
     --c-search-min-width: 220px;
     --c-header-height: 64px;
-    /* At least the column with the Edit and Delete buttons as icons */
+    /* At least the column with the Edit and Delete buttons: as icons, and with their text (Hungarian) */
     --c-actions-width: 7rem;
+    --c-actions-width-text: 15rem;
     /* The logo box and the user's initials. rem, so the letters in them always fit. */
     --c-icon-size: 2rem;
     --c-line-width: 1px;
@@ -457,6 +458,13 @@
 
 .ui-clarity .fixed-actions td:last-child .btn {
     scroll-margin-right: calc(-1 * var(--c-actions-width));
+}
+
+/* From this width the buttons can show their text (row-actions in fragments.html) */
+@media (min-width: 992px) {
+    .ui-clarity .fixed-actions {
+        --c-actions-width: var(--c-actions-width-text);
+    }
 }
 
 /* The line where the other columns go under the buttons. A shadow, because a border of a table with
